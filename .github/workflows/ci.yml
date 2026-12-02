@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-server:
+    name: Lint & Test Server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r server/requirements.txt
+      - name: Lint with Ruff
+        run: ruff check server/app/
+      - name: Run tests
+        # pytest exits 5 when it finds no tests; the server has none until Phase 3,
+        # so treat "no tests collected" as a pass rather than a failure.
+        run: pytest server/tests/ -v || [ $? -eq 5 ]
+
+  lint-dashboard:
+    name: Lint & Build Dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Install dependencies
+        run: cd dashboard && npm ci
+      - name: Lint
+        run: cd dashboard && npm run lint
+      - name: Build
+        run: cd dashboard && npm run build

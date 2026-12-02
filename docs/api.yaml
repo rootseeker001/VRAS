@@ -1,0 +1,666 @@
+openapi: 3.1.0
+
+info:
+  title: VRAS API
+  version: 1.0.0
+  description: |
+    **Vulnerability Risk Assessment System — REST API v1**
+
+    ## Two client types
+    - **Agents** (Python executables on managed machines): authenticate with a Bearer token
+      issued at registration. Token is stored locally in agent config.
+    - **Dashboard** (React web app): authenticate with a Supabase JWT from user login.
+
+    ## Base URL
+    All paths are relative to `/api/v1`
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development
+  - url: https://your-app.onrender.com/api/v1
+    description: Production (Render.com)
+
+# ============================================================
+# AUTHENTICATION
+# ============================================================
+components:
+  securitySchemes:
+
+    AgentToken:
+      type: http
+      scheme: bearer
+      description: |
+        HMAC-signed token issued when an agent registers.
+        Stored in the agent's local config file. Used for all
+        subsequent inventory submissions.
+
+    UserJWT:
+      type: http
+      scheme: bearer
+      description: |
+        Supabase JWT issued after user login. The dashboard gets
+        this automatically from Supabase Auth SDK and attaches it
+        to every API request. Encodes the user's org membership and role.
+
+  # ============================================================
+  # REUSABLE SCHEMAS
+  # ============================================================
+  schemas:
+
+    Error:
+      type: object
+      description: Standard error response
+      properties:
+        detail:
+          type: string
+          example: "Invalid agent token"
+        code:
+          type: string
+          example: "AUTH_INVALID_TOKEN"
+
+    # ---- Agent Registration ----
+
+    AgentRegisterRequest:
+      type: object
+      required: [org_token, hostname, os_type]
+      properties:
+        org_token:
+          type: string
+          description: One-time invite token generated in the dashboard (Settings → Add Machine)
+          example: "vras_org_abc123xyz"
+        hostname:
+          type: string
+          example: "prod-web-01"
+        os_type:
+          type: string
+          enum: [linux, windows, macos]
+        os_version:
+          type: string
+          example: "Ubuntu 22.04.3 LTS"
+        ip_address:
+          type: string
+          format: ipv4
+          example: "10.0.1.42"
+
+    AgentRegisterResponse:
+      type: object
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          example: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+        agent_token:
+          type: string
+          description: |
+            **Save this immediately.** This token is returned only once and is never
+            stored in plaintext on the server. The agent must persist it to its local
+            config file for all future API calls.
+          example: "vras_agent_eyJhb..."
+        registered_at:
+          type: string
+          format: date-time
+
+    # ---- Inventory ----
+
+    Package:
+      type: object
+      required: [name, version]
+      properties:
+        name:
+          type: string
+          example: "openssl"
+        version:
+          type: string
+          example: "1.1.1k"
+        vendor:
+          type: string
+          example: "OpenSSL Software Foundation"
+          nullable: true
+        source_package:
+          type: string
+          description: |
+            Upstream/source package name, sent only when it differs from `name`.
+            Distro binary packages are often named differently from the NVD product
+            (Ubuntu's `libssl3t64` is built from source package `openssl`), so the
+            server's CPE matcher tries this name before falling back to `name`.
+          example: "openssl"
+          nullable: true
+        install_source:
+          type: string
+          enum: [dpkg, rpm, pip, npm, wmi, registry, manual]
+          example: "dpkg"
+
+    InventorySubmitRequest:
+      type: object
+      required: [packages]
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Package'
+          minItems: 1
+          maxItems: 10000
+        collected_at:
+          type: string
+          format: date-time
+          description: When the agent collected this data (defaults to server receive time)
+
+    InventorySubmitResponse:
+      type: object
+      properties:
+        snapshot_id:
+          type: string
+          format: uuid
+        packages_received:
+          type: integer
+          example: 347
+        message:
+          type: string
+          example: "Inventory accepted. Risk scores will be updated within 60 seconds."
+
+    # ---- Risk Scores ----
+
+    RiskScore:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        cve_id:
+          type: string
+          example: "CVE-2021-44228"
+        cve_description:
+          type: string
+          example: "Apache Log4j2 allows remote code execution via JNDI..."
+        package_name:
+          type: string
+          example: "log4j-core"
+        package_version:
+          type: string
+          example: "2.14.1"
+        agent_id:
+          type: string
+          format: uuid
+        hostname:
+          type: string
+          example: "prod-web-01"
+        # Score breakdown (so the dashboard can show "why is this HIGH?")
+        cvss_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 10
+          example: 10.0
+        epss_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Probability of exploitation in next 30 days (FIRST.org EPSS)
+          example: 0.97567
+        has_exploit:
+          type: boolean
+          description: A public PoC exploit exists in ExploitDB or Metasploit
+          example: true
+        final_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          description: |
+            Computed risk score 0–100.
+            Formula: (cvss_score × 7) + (epss_score × 100 × 2) + (has_exploit ? 10 : 0), capped at 100
+          example: 97.5
+        severity_label:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, CRITICAL]
+          example: "CRITICAL"
+        status:
+          type: string
+          enum: [open, acknowledged, resolved, false_positive]
+          example: "open"
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        computed_at:
+          type: string
+          format: date-time
+
+    RisksListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskScore'
+        total:
+          type: integer
+          example: 143
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 50
+
+    # ---- Machines ----
+
+    Machine:
+      type: object
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+        hostname:
+          type: string
+          example: "prod-db-02"
+        os_type:
+          type: string
+          enum: [linux, windows, macos]
+        os_version:
+          type: string
+          example: "Ubuntu 22.04"
+        ip_address:
+          type: string
+          nullable: true
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+        risk_summary:
+          type: object
+          description: Count of open findings per severity for this machine
+          properties:
+            critical: { type: integer, example: 2 }
+            high:     { type: integer, example: 7 }
+            medium:   { type: integer, example: 14 }
+            low:      { type: integer, example: 31 }
+
+    # ---- Dashboard Summary ----
+
+    DashboardSummary:
+      type: object
+      properties:
+        total_machines:
+          type: integer
+          example: 12
+        active_machines:
+          type: integer
+          description: Machines seen in the last 24 hours
+          example: 11
+        open_risks:
+          type: object
+          properties:
+            critical: { type: integer, example: 3 }
+            high:     { type: integer, example: 18 }
+            medium:   { type: integer, example: 45 }
+            low:      { type: integer, example: 112 }
+        top_cves:
+          type: array
+          description: Most impactful CVEs across the org (top 5)
+          items:
+            type: object
+            properties:
+              cve_id:            { type: string }
+              description:       { type: string }
+              affected_machines: { type: integer }
+              final_score:       { type: number }
+              severity_label:    { type: string }
+        risk_trend:
+          type: array
+          description: Open critical+high counts for the last 30 days (for the trend chart)
+          items:
+            type: object
+            properties:
+              date:     { type: string, format: date }
+              critical: { type: integer }
+              high:     { type: integer }
+
+# ============================================================
+# ENDPOINTS
+# ============================================================
+paths:
+
+  # ----------------------------------------------------------
+  # AGENT ENDPOINTS
+  # Called by Python executables running on managed machines
+  # ----------------------------------------------------------
+
+  /agents/register:
+    post:
+      operationId: registerAgent
+      summary: Register a new agent (called once at install time)
+      description: |
+        The agent calls this exactly once when first installed on a machine.
+        It exchanges an org-level invite token (from the dashboard) for a
+        machine-specific agent token stored locally in the agent's config.
+
+        **Security note**: The org_token is single-use and expires after 24 hours.
+        The returned agent_token is stored hashed on the server — if lost, the
+        admin must deregister and re-register.
+      tags: [🤖 Agent]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRegisterRequest'
+            example:
+              org_token: "vras_org_abc123"
+              hostname: "prod-web-01"
+              os_type: "linux"
+              os_version: "Ubuntu 22.04.3 LTS"
+              ip_address: "10.0.1.42"
+      responses:
+        '201':
+          description: Agent registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRegisterResponse'
+        '400':
+          description: Missing fields or malformed request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Invalid or expired org_token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Agent with this hostname already registered in this org
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /inventory:
+    post:
+      operationId: submitInventory
+      summary: Submit software inventory from an agent
+      description: |
+        Agents call this on a schedule (default: every hour).
+        The server:
+        1. Stores the package list as an inventory snapshot
+        2. Runs the CPE matcher to find CVE candidates
+        3. Computes risk scores (CVSS + EPSS + exploit flag)
+        4. Upserts findings into risk_scores
+        5. Checks alert rules and sends emails if thresholds are crossed
+
+        Processing happens in a background Celery task.
+        The HTTP response is immediate (202 Accepted).
+      tags: [🤖 Agent]
+      security:
+        - AgentToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventorySubmitRequest'
+            example:
+              packages:
+                - { name: "openssl", version: "1.1.1k", install_source: "dpkg" }
+                - { name: "python3", version: "3.10.6",  install_source: "dpkg" }
+                - { name: "log4j-core", version: "2.14.1", install_source: "manual" }
+              collected_at: "2025-07-22T10:30:00Z"
+      responses:
+        '202':
+          description: Inventory accepted — processing happens asynchronously
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventorySubmitResponse'
+        '401':
+          description: Invalid or missing agent token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Package list empty or malformed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  # ----------------------------------------------------------
+  # DASHBOARD ENDPOINTS
+  # Called by the React frontend after user login
+  # ----------------------------------------------------------
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      summary: Overview stats for the dashboard home page
+      description: Returns machine counts, open risk counts by severity, top CVEs, and the 30-day risk trend.
+      tags: [📊 Dashboard]
+      security:
+        - UserJWT: []
+      responses:
+        '200':
+          description: Dashboard summary data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+        '401':
+          description: Missing or expired user JWT
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /risks:
+    get:
+      operationId: listRisks
+      summary: List all vulnerability findings for the org
+      description: |
+        Paginated list of risk findings. Supports filtering by severity,
+        status, and specific machine. Used by the main vulnerability table.
+      tags: [📊 Dashboard]
+      security:
+        - UserJWT: []
+      parameters:
+        - name: severity
+          in: query
+          description: Filter to a single severity level
+          schema:
+            type: string
+            enum: [LOW, MEDIUM, HIGH, CRITICAL]
+        - name: status
+          in: query
+          description: Filter by resolution status
+          schema:
+            type: string
+            enum: [open, acknowledged, resolved, false_positive]
+        - name: agent_id
+          in: query
+          description: Filter to a specific machine's findings
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          description: Search CVE ID or package name
+          schema:
+            type: string
+            example: "log4j"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 10
+            maximum: 200
+      responses:
+        '200':
+          description: Paginated list of risk findings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RisksListResponse'
+
+  /risks/{risk_id}:
+    patch:
+      operationId: updateRiskStatus
+      summary: Acknowledge, resolve, or mark a finding as false positive
+      description: |
+        Lets IT admins triage findings. Updating to `resolved` sets `resolved_at`
+        and `resolved_by` automatically.
+      tags: [📊 Dashboard]
+      security:
+        - UserJWT: []
+      parameters:
+        - name: risk_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [open, acknowledged, resolved, false_positive]
+      responses:
+        '200':
+          description: Updated risk finding
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskScore'
+        '404':
+          description: Risk finding not found (or belongs to a different org)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /machines:
+    get:
+      operationId: listMachines
+      summary: List all monitored machines for the org
+      description: Returns all registered agents with their last-seen status and risk summary counts.
+      tags: [📊 Dashboard]
+      security:
+        - UserJWT: []
+      responses:
+        '200':
+          description: List of machines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Machine'
+                  total:
+                    type: integer
+
+  /alerts/rules:
+    get:
+      operationId: listAlertRules
+      summary: List all alert rules for the org
+      tags: [🔔 Alerts]
+      security:
+        - UserJWT: []
+      responses:
+        '200':
+          description: List of alert rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:                  { type: string, format: uuid }
+                    name:                { type: string }
+                    severity_threshold:  { type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL] }
+                    notify_email:        { type: array, items: { type: string } }
+                    is_active:           { type: boolean }
+                    created_at:          { type: string, format: date-time }
+
+    post:
+      operationId: createAlertRule
+      summary: Create a new alert rule
+      description: |
+        Example: "Email security@acme.com when any CRITICAL CVE is detected on any machine"
+      tags: [🔔 Alerts]
+      security:
+        - UserJWT: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, severity_threshold, notify_email]
+              properties:
+                name:
+                  type: string
+                  example: "Critical CVE Alert"
+                severity_threshold:
+                  type: string
+                  enum: [LOW, MEDIUM, HIGH, CRITICAL]
+                  example: "CRITICAL"
+                notify_email:
+                  type: array
+                  items:
+                    type: string
+                    format: email
+                  example: ["security@acme.com", "cto@acme.com"]
+      responses:
+        '201':
+          description: Alert rule created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:      { type: string, format: uuid }
+                  message: { type: string, example: "Alert rule created successfully" }
+
+  /alerts/events:
+    get:
+      operationId: listAlertEvents
+      summary: List past alert notifications sent to this org
+      tags: [🔔 Alerts]
+      security:
+        - UserJWT: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+      responses:
+        '200':
+          description: Recent alert events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:       { type: string, format: uuid }
+                    cve_id:   { type: string }
+                    hostname: { type: string }
+                    rule_name: { type: string }
+                    sent_at:  { type: string, format: date-time }
