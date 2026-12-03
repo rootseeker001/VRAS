@@ -84,5 +84,16 @@ database tests are skipped locally and **fail** in CI. `docs/api.yaml` is genera
   so some findings are false positives. Users can mark them `false_positive`; that survives re-scans.
 * **Windows matching is weak**: software names in the registry rarely match CPE names.
 * NVD conditions of the form "AND running on ..." are ignored (matching is by product + version range).
-* The NVD and EPSS parsers were tested against fixtures in the documented formats; the first real
-  sync is the true test (watch the `sync_jobs` table / workflow log).
+* "Public exploit" comes only from ExploitDB (about 3,000 of 225,000 CVEs), so well-known exploited
+  bugs that ExploitDB lacks (e.g. CVE-2023-4966) get no +10. Adding CISA's Known Exploited
+  Vulnerabilities list is the obvious next improvement.
+* About 15,000 recent CVEs have no CVSS score yet (NVD has not analysed them), so they are scored
+  from EPSS and the exploit flag only.
+
+## Measured on real data (December 2026)
+
+First full sync from 2023: 225,700 CVEs, 850,000 CPE matches, 225,000 EPSS scores, about 3,000
+exploit references = **445 MB** of the 500 MB free tier, about 13 minutes of NVD downloading with an
+API key. That leaves little room: upgrade the Supabase plan (or raise `NVD_MIN_YEAR` to 2024) before
+adding many customers. The sync runs `VACUUM` itself afterwards and stops at `DB_SIZE_LIMIT_MB`.
+Interrupted first downloads resume from the date window that failed.

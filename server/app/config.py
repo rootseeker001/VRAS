@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # Feeds
     nvd_api_key: str = ""
     nvd_min_year: int = 2023
-    db_size_limit_mb: int = 420  # feed syncs stop before the 500 MB free tier fills up; 0 = no limit
+    db_size_limit_mb: int = 480  # feed syncs stop before the 500 MB free tier fills up; 0 = no limit
     nvd_base_url: str = "https://services.nvd.nist.gov/rest/json/cves/2.0"
     epss_urls: str = (
         "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz,"

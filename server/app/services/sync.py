@@ -80,6 +80,15 @@ async def check_db_size(engine: AsyncEngine, limit_mb: int) -> None:
         )
 
 
+async def vacuum_feed_tables(engine: AsyncEngine) -> None:
+    """Re-use the space left by updated rows. Postgres' automatic cleanup lags behind a big sync,
+    and on the 500 MB free tier that lag is the difference between fitting and not fitting."""
+    async with engine.connect() as conn:
+        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")  # VACUUM can't run in a transaction
+        for table in ("cves", "cpe_matches"):
+            await conn.execute(text(f"VACUUM (ANALYZE) {table}"))
+
+
 # ------------------------------------------------------------------ NVD
 
 

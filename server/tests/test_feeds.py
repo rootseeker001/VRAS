@@ -432,3 +432,7 @@ async def test_resume_is_ignored_when_the_cve_tables_were_cleared(db):
     async with httpx.AsyncClient(transport=httpx.MockTransport(healthy)) as client:
         await sync.sync_nvd(db, settings, client, now=now, sleep=no_sleep)
     assert seen[0]["pubStartDate"].startswith("2018-01-01")  # starts over, nothing skipped
+
+
+async def test_vacuum_after_sync_runs_outside_a_transaction(db):
+    await sync.vacuum_feed_tables(db)  # would raise "VACUUM cannot run inside a transaction block"

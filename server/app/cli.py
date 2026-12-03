@@ -33,6 +33,7 @@ async def _run(args: argparse.Namespace) -> int:
         async with httpx.AsyncClient(headers={"User-Agent": "vras-sync/0.1"}) as client:
             if args.feed in ("nvd", "all"):
                 print("nvd:", await sync.sync_nvd(engine, settings, client, full=args.full), "CVEs")
+                await sync.vacuum_feed_tables(engine)
             if args.feed in ("epss", "all"):
                 print("epss:", await sync.sync_epss(engine, settings, client), "scores")
             if args.feed in ("exploitdb", "all"):
