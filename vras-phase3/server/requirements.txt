@@ -1,0 +1,22 @@
+# Web framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# Database (we talk to Supabase's Postgres directly with plain SQL)
+sqlalchemy[asyncio]==2.0.35
+asyncpg==0.30.0           # async PostgreSQL driver
+
+# Auth: verifies the Supabase login JWT sent by the dashboard
+PyJWT[crypto]==2.9.0
+
+# Background jobs (optional: the API also works without Celery/Redis; see README)
+celery==5.4.0
+redis==5.1.1
+
+# HTTP client (NVD, EPSS, ExploitDB downloads, email provider)
+httpx==0.27.2
+
+# Data validation / settings
+pydantic==2.9.2
+pydantic-settings==2.5.2  # loads .env into the Settings class
+email-validator==2.2.0    # validates alert-rule email addresses

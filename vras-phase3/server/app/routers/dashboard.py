@@ -1,0 +1,253 @@
+"""Dashboard endpoints (called by the React app with the user's login token)."""
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from app.db import get_conn
+from app.deps import OrgCtx, current_org, require_role
+from app.errors import ApiError
+from app.schemas.api import (
+    DashboardSummary,
+    MachineOut,
+    MachinesResponse,
+    RiskScoreOut,
+    RisksListResponse,
+    RiskStatusUpdate,
+    RiskSummary,
+    TopCve,
+    TrendPoint,
+)
+from app.services.pipeline import refresh_daily_counts
+
+router = APIRouter(tags=["Dashboard"])
+
+SEVERITIES = ("critical", "high", "medium", "low")
+
+_RISK_SELECT = """
+    SELECT r.id, r.cve_id, c.description AS cve_description,
+           p.name AS package_name, p.version AS package_version,
+           r.agent_id, a.hostname, r.cvss_score, r.epss_score, r.has_exploit,
+           r.final_score, r.severity_label, r.status, r.resolved_at, r.computed_at
+    FROM risk_scores r
+    JOIN cves c ON c.cve_id = r.cve_id
+    JOIN installed_packages p ON p.id = r.package_id
+    JOIN agents a ON a.id = r.agent_id
+"""
+
+
+def _risk_out(r) -> RiskScoreOut:
+    return RiskScoreOut(
+        id=r.id,
+        cve_id=r.cve_id,
+        cve_description=r.cve_description,
+        package_name=r.package_name,
+        package_version=r.package_version,
+        agent_id=r.agent_id,
+        hostname=r.hostname,
+        cvss_score=float(r.cvss_score) if r.cvss_score is not None else None,
+        epss_score=float(r.epss_score) if r.epss_score is not None else None,
+        has_exploit=r.has_exploit,
+        final_score=float(r.final_score),
+        severity_label=r.severity_label,
+        status=r.status,
+        resolved_at=r.resolved_at,
+        computed_at=r.computed_at,
+    )
+
+
+def _like_pattern(term: str) -> str:
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+@router.get("/dashboard/summary", response_model=DashboardSummary)
+async def dashboard_summary(
+    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn)
+) -> DashboardSummary:
+    machines = (
+        await conn.execute(
+            text(
+                """SELECT count(*) AS total,
+                          count(*) FILTER (WHERE last_seen_at > NOW() - INTERVAL '24 hours') AS active
+                   FROM agents WHERE org_id = :o AND is_active"""
+            ),
+            {"o": org.org_id},
+        )
+    ).one()
+    counts = (
+        await conn.execute(
+            text(
+                """SELECT count(*) FILTER (WHERE severity_label = 'CRITICAL') AS critical,
+                          count(*) FILTER (WHERE severity_label = 'HIGH') AS high,
+                          count(*) FILTER (WHERE severity_label = 'MEDIUM') AS medium,
+                          count(*) FILTER (WHERE severity_label = 'LOW') AS low
+                   FROM risk_scores WHERE org_id = :o AND status = 'open'"""
+            ),
+            {"o": org.org_id},
+        )
+    ).one()
+    top = await conn.execute(
+        text(
+            """SELECT r.cve_id, c.description, count(DISTINCT r.agent_id) AS affected_machines,
+                      max(r.final_score) AS final_score,
+                      (array_agg(r.severity_label ORDER BY r.final_score DESC))[1] AS severity_label
+               FROM risk_scores r JOIN cves c ON c.cve_id = r.cve_id
+               WHERE r.org_id = :o AND r.status = 'open'
+               GROUP BY r.cve_id, c.description
+               ORDER BY max(r.final_score) DESC, count(DISTINCT r.agent_id) DESC, r.cve_id
+               LIMIT 5"""
+        ),
+        {"o": org.org_id},
+    )
+    trend = await conn.execute(
+        text(
+            """SELECT day, critical, high FROM risk_daily_counts
+               WHERE org_id = :o AND day > CURRENT_DATE - 30 ORDER BY day"""
+        ),
+        {"o": org.org_id},
+    )
+    return DashboardSummary(
+        total_machines=machines.total,
+        active_machines=machines.active,
+        open_risks=RiskSummary(**{s: getattr(counts, s) for s in SEVERITIES}),
+        top_cves=[
+            TopCve(
+                cve_id=t.cve_id,
+                description=t.description,
+                affected_machines=t.affected_machines,
+                final_score=float(t.final_score),
+                severity_label=t.severity_label,
+            )
+            for t in top
+        ],
+        risk_trend=[TrendPoint(date=t.day, critical=t.critical, high=t.high) for t in trend],
+    )
+
+
+@router.get("/risks", response_model=RisksListResponse)
+async def list_risks(
+    severity: str | None = Query(default=None, pattern="^(LOW|MEDIUM|HIGH|CRITICAL)$"),
+    status: str | None = Query(
+        default=None, pattern="^(open|acknowledged|resolved|false_positive)$"
+    ),
+    agent_id: UUID | None = None,
+    search: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=10, le=200),
+    org: OrgCtx = Depends(current_org),
+    conn: AsyncConnection = Depends(get_conn),
+) -> RisksListResponse:
+    where = ["r.org_id = :org"]
+    params: dict = {"org": org.org_id}
+    if severity:
+        where.append("r.severity_label = :sev")
+        params["sev"] = severity
+    if status:
+        where.append("r.status = :status")
+        params["status"] = status
+    if agent_id:
+        where.append("r.agent_id = :agent")
+        params["agent"] = agent_id
+    if search and search.strip():
+        where.append("(r.cve_id ILIKE :q ESCAPE '\\' OR p.name ILIKE :q ESCAPE '\\')")
+        params["q"] = _like_pattern(search.strip())
+    clause = " WHERE " + " AND ".join(where)
+
+    total = (
+        await conn.execute(
+            text(
+                "SELECT count(*) FROM risk_scores r JOIN installed_packages p ON p.id = r.package_id"
+                + clause
+            ),
+            params,
+        )
+    ).scalar_one()
+    rows = await conn.execute(
+        text(
+            _RISK_SELECT
+            + clause
+            + " ORDER BY r.final_score DESC, r.cve_id, r.id LIMIT :lim OFFSET :off"
+        ),
+        {**params, "lim": page_size, "off": (page - 1) * page_size},
+    )
+    return RisksListResponse(
+        items=[_risk_out(r) for r in rows], total=total, page=page, page_size=page_size
+    )
+
+
+@router.patch("/risks/{risk_id}", response_model=RiskScoreOut)
+async def update_risk_status(
+    risk_id: UUID,
+    body: RiskStatusUpdate,
+    org: OrgCtx = Depends(require_role("analyst")),
+    conn: AsyncConnection = Depends(get_conn),
+) -> RiskScoreOut:
+    updated = await conn.execute(
+        text(
+            """UPDATE risk_scores SET
+                   status = :s,
+                   resolved_at = CASE WHEN :s = 'resolved' THEN NOW() ELSE NULL END,
+                   resolved_by = CASE WHEN :s = 'resolved' THEN CAST(:u AS uuid) ELSE NULL END
+               WHERE id = :id AND org_id = :o RETURNING id"""
+        ),
+        {"s": body.status, "u": org.user_id, "id": risk_id, "o": org.org_id},
+    )
+    if updated.first() is None:
+        raise ApiError(404, "RISK_NOT_FOUND", "Risk finding not found")
+    await refresh_daily_counts(conn, org.org_id)  # keep today's trend point in step with triage
+    row = (
+        await conn.execute(text(_RISK_SELECT + " WHERE r.id = :id"), {"id": risk_id})
+    ).one()
+    return _risk_out(row)
+
+
+@router.get("/machines", response_model=MachinesResponse)
+async def list_machines(
+    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn)
+) -> MachinesResponse:
+    rows = await conn.execute(
+        text(
+            """SELECT a.id, a.hostname, a.os_type, a.os_version, host(a.ip_address) AS ip_address,
+                      a.last_seen_at, a.is_active,
+                      count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'CRITICAL') AS critical,
+                      count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'HIGH') AS high,
+                      count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'MEDIUM') AS medium,
+                      count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'LOW') AS low
+               FROM agents a LEFT JOIN risk_scores r ON r.agent_id = a.id
+               WHERE a.org_id = :o
+               GROUP BY a.id ORDER BY lower(a.hostname)"""
+        ),
+        {"o": org.org_id},
+    )
+    items = [
+        MachineOut(
+            agent_id=r.id,
+            hostname=r.hostname,
+            os_type=r.os_type,
+            os_version=r.os_version,
+            ip_address=r.ip_address,
+            last_seen_at=r.last_seen_at,
+            is_active=r.is_active,
+            risk_summary=RiskSummary(critical=r.critical, high=r.high, medium=r.medium, low=r.low),
+        )
+        for r in rows
+    ]
+    return MachinesResponse(items=items, total=len(items))
+
+
+@router.delete("/machines/{agent_id}", status_code=204)
+async def remove_machine(
+    agent_id: UUID,
+    org: OrgCtx = Depends(require_role("admin")),
+    conn: AsyncConnection = Depends(get_conn),
+) -> None:
+    """Deregister a machine (also how you recover from a lost agent token)."""
+    deleted = await conn.execute(
+        text("DELETE FROM agents WHERE id = :a AND org_id = :o RETURNING id"),
+        {"a": agent_id, "o": org.org_id},
+    )
+    if deleted.first() is None:
+        raise ApiError(404, "MACHINE_NOT_FOUND", "Machine not found")

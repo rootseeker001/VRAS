@@ -1,0 +1,57 @@
+name: Sync threat feeds
+
+# Downloads CVEs (NVD), exploit probabilities (EPSS) and public-exploit flags
+# (ExploitDB) into the database, then re-scores every machine.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   DATABASE_URL  - the Supabase *session pooler* connection string
+#                   (GitHub runners have no IPv6, so the direct db.<ref>.supabase.co host won't work)
+#   NVD_API_KEY   - free from https://nvd.nist.gov/developers/request-an-api-key (optional but ~8x faster)
+
+on:
+  schedule:
+    - cron: "37 2 * * *" # daily, 07:37 in Pakistan
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Re-download every CVE (slow), not just recent changes"
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-feeds
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - name: Install dependencies
+        run: pip install -r server/requirements.txt
+      - name: Check secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Repository secret DATABASE_URL is not set"; exit 1
+          fi
+      - name: Sync feeds and re-score
+        working-directory: server
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_FROM_EMAIL: ${{ secrets.ALERT_FROM_EMAIL }}
+          FULL: ${{ inputs.full }}
+        run: |
+          if [ "$FULL" = "true" ]; then
+            python -m app.cli sync all --full
+          else
+            python -m app.cli sync all
+          fi

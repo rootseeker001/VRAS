@@ -1,0 +1,91 @@
+"""Who am I, create my organization, and invite machines."""
+
+import re
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from app.config import get_settings
+from app.db import get_conn
+from app.deps import OrgCtx, UserCtx, current_user, require_role
+from app.errors import ApiError
+from app.schemas.api import MeResponse, OrgCreate, OrgOut, OrgTokenCreated
+from app.security import ORG_TOKEN_PREFIX, hash_token, new_token
+
+router = APIRouter(tags=["Organization"])
+
+MAX_PENDING_TOKENS = 100
+
+
+def make_slug(name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "org"
+    return f"{base}-{secrets.token_hex(3)}"  # random suffix keeps slugs unique
+
+
+async def _orgs_for(conn: AsyncConnection, user_id) -> list[OrgOut]:
+    rows = await conn.execute(
+        text(
+            """SELECT o.id, o.name, o.slug, o.plan, m.role
+               FROM org_members m JOIN organizations o ON o.id = m.org_id
+               WHERE m.user_id = :u ORDER BY m.joined_at"""
+        ),
+        {"u": user_id},
+    )
+    return [OrgOut(id=r.id, name=r.name, slug=r.slug, plan=r.plan, role=r.role) for r in rows]
+
+
+@router.get("/me", response_model=MeResponse)
+async def me(
+    user: UserCtx = Depends(current_user), conn: AsyncConnection = Depends(get_conn)
+) -> MeResponse:
+    return MeResponse(user_id=user.user_id, email=user.email, orgs=await _orgs_for(conn, user.user_id))
+
+
+@router.post("/orgs", status_code=201, response_model=OrgOut)
+async def create_org(
+    body: OrgCreate,
+    user: UserCtx = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> OrgOut:
+    """First-login onboarding: create your organization; you become its admin."""
+    org = (
+        await conn.execute(
+            text("INSERT INTO organizations (name, slug) VALUES (:n, :s) RETURNING id, name, slug, plan"),
+            {"n": body.name, "s": make_slug(body.name)},
+        )
+    ).one()
+    await conn.execute(
+        text("INSERT INTO org_members (org_id, user_id, role) VALUES (:o, :u, 'admin')"),
+        {"o": org.id, "u": user.user_id},
+    )
+    return OrgOut(id=org.id, name=org.name, slug=org.slug, plan=org.plan, role="admin")
+
+
+@router.post("/org/tokens", status_code=201, response_model=OrgTokenCreated)
+async def create_org_token(
+    org: OrgCtx = Depends(require_role("admin")), conn: AsyncConnection = Depends(get_conn)
+) -> OrgTokenCreated:
+    """Dashboard 'Add Machine': a single-use token the install script exchanges for an agent token."""
+    pending = (
+        await conn.execute(
+            text(
+                "SELECT count(*) FROM org_tokens WHERE org_id = :o AND used_at IS NULL AND expires_at > NOW()"
+            ),
+            {"o": org.org_id},
+        )
+    ).scalar_one()
+    if pending >= MAX_PENDING_TOKENS:
+        raise ApiError(429, "TOO_MANY_TOKENS", "Too many unused invite tokens; wait for some to expire")
+    token = new_token(ORG_TOKEN_PREFIX)
+    expires = datetime.now(UTC) + timedelta(hours=get_settings().org_token_ttl_hours)
+    await conn.execute(
+        text(
+            """INSERT INTO org_tokens (org_id, token_hash, created_by, expires_at)
+               VALUES (:o, :h, :u, :e)"""
+        ),
+        {"o": org.org_id, "h": hash_token(token), "u": org.user_id, "e": expires},
+    )
+    return OrgTokenCreated(org_token=token, expires_at=expires)

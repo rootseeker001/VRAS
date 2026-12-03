@@ -1,0 +1,146 @@
+"""Feed sync jobs. Each run is logged in the `sync_jobs` table so you can see
+what ran, how many records it touched and why it failed.
+
+Run them from the command line (see app/cli.py), e.g. daily from GitHub Actions.
+"""
+
+import asyncio
+import json
+import logging
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import httpx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.config import Settings
+from app.services.feeds import epss, exploitdb, nvd
+
+log = logging.getLogger(__name__)
+
+
+async def _start_job(engine: AsyncEngine, job_type: str) -> UUID:
+    async with engine.begin() as conn:
+        row = await conn.execute(
+            text("INSERT INTO sync_jobs (job_type, status) VALUES (:t, 'running') RETURNING id"),
+            {"t": job_type},
+        )
+        return row.scalar_one()
+
+
+async def _finish_job(
+    engine: AsyncEngine, job_id: UUID, status: str, records: int, error: str | None, meta: dict
+) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                """UPDATE sync_jobs SET status = :s, completed_at = NOW(), records_synced = :r,
+                          error_message = :e, meta = CAST(:m AS jsonb) WHERE id = :id"""
+            ),
+            {"s": status, "r": records, "e": error, "m": json.dumps(meta), "id": job_id},
+        )
+
+
+async def run_job(
+    engine: AsyncEngine, job_type: str, work: Callable[[], Awaitable[tuple[int, dict]]]
+) -> int:
+    """Run `work` (returns (records, meta)) and log the outcome. Re-raises failures."""
+    job_id = await _start_job(engine, job_type)
+    try:
+        records, meta = await work()
+    except Exception as exc:
+        log.exception("%s sync failed", job_type)
+        await _finish_job(engine, job_id, "failed", 0, str(exc)[:2000], {})
+        raise
+    await _finish_job(engine, job_id, "success", records, None, meta)
+    log.info("%s sync finished: %d records", job_type, records)
+    return records
+
+
+# ------------------------------------------------------------------ NVD
+
+
+async def _last_nvd_cursor(engine: AsyncEngine) -> datetime | None:
+    async with engine.begin() as conn:
+        value = (
+            await conn.execute(
+                text(
+                    """SELECT meta->>'until' FROM sync_jobs
+                       WHERE job_type = 'nvd' AND status = 'success'
+                       ORDER BY started_at DESC LIMIT 1"""
+                )
+            )
+        ).scalar()
+    return datetime.fromisoformat(value) if value else None
+
+
+async def sync_nvd(
+    engine: AsyncEngine,
+    settings: Settings,
+    client: httpx.AsyncClient,
+    *,
+    full: bool = False,
+    now: datetime | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> int:
+    """First run (or full=True): every CVE published since NVD_MIN_YEAR.
+    Later runs: only CVEs modified since the last successful run."""
+    now = now or datetime.now(UTC)
+
+    async def work() -> tuple[int, dict]:
+        cursor = None if full else await _last_nvd_cursor(engine)
+        if cursor is None:
+            mode, start = "pub", datetime(settings.nvd_min_year, 1, 1, tzinfo=UTC)
+        else:
+            mode, start = "lastMod", cursor - timedelta(hours=1)  # small overlap, upserts are safe
+        total = 0
+        async for page in nvd.fetch_pages(
+            client, settings.nvd_base_url, settings.nvd_api_key, start, now, mode, sleep
+        ):
+            parsed, rejected = [], []
+            for vuln in page:
+                if nvd.is_rejected(vuln):
+                    rejected.append(vuln["cve"]["id"])
+                    continue
+                item = nvd.parse_vulnerability(vuln)
+                if item and nvd.keep_cve(item, settings.nvd_min_year):
+                    parsed.append(item)
+            async with engine.begin() as conn:  # one transaction per page
+                total += await nvd.store_cves(conn, parsed)
+                await nvd.delete_cves(conn, rejected)
+        return total, {"mode": mode, "since": start.isoformat(), "until": now.isoformat()}
+
+    return await run_job(engine, "nvd", work)
+
+
+# ------------------------------------------------------------------ EPSS / ExploitDB
+
+
+async def sync_epss(engine: AsyncEngine, settings: Settings, client: httpx.AsyncClient) -> int:
+    async def work() -> tuple[int, dict]:
+        content = await epss.download(client, settings.epss_url_list)
+        score_date, rows = epss.parse_epss_csv(content)
+        if not rows:
+            raise RuntimeError("EPSS file contained no rows")
+        async with engine.begin() as conn:
+            await epss.store_epss(conn, score_date, rows, settings.epss_keep_days)
+        return len(rows), {"score_date": str(score_date)}
+
+    return await run_job(engine, "epss", work)
+
+
+async def sync_exploitdb(
+    engine: AsyncEngine, settings: Settings, client: httpx.AsyncClient
+) -> int:
+    async def work() -> tuple[int, dict]:
+        content = await exploitdb.download(client, settings.exploitdb_url)
+        refs = exploitdb.parse_exploitdb_csv(content)
+        if not refs:
+            raise RuntimeError("ExploitDB file contained no CVE references")
+        async with engine.begin() as conn:
+            await exploitdb.store_exploits(conn, refs)
+        return len(refs), {}
+
+    return await run_job(engine, "exploitdb", work)

@@ -1,0 +1,118 @@
+"""Agent-facing endpoints: register once, then submit inventory on a schedule."""
+
+import logging
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, BackgroundTasks, Depends
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from app.db import get_conn
+from app.deps import AgentCtx, current_agent
+from app.errors import ApiError
+from app.schemas.api import (
+    AgentRegisterRequest,
+    AgentRegisterResponse,
+    InventorySubmitRequest,
+    InventorySubmitResponse,
+)
+from app.security import AGENT_TOKEN_PREFIX, hash_token, new_token
+from app.services.jobs import dispatch_processing
+from app.services.pipeline import ingest_inventory
+
+router = APIRouter(tags=["Agent"])
+log = logging.getLogger(__name__)
+
+
+@router.post("/agents/register", status_code=201, response_model=AgentRegisterResponse)
+async def register_agent(
+    body: AgentRegisterRequest, conn: AsyncConnection = Depends(get_conn)
+) -> AgentRegisterResponse:
+    """Swap a one-time org token for a machine-specific agent token."""
+    token_row = (
+        await conn.execute(
+            text(
+                """SELECT id, org_id FROM org_tokens
+                   WHERE token_hash = :h AND used_at IS NULL AND expires_at > NOW()
+                   FOR UPDATE"""  # lock: two machines cannot spend the same token
+            ),
+            {"h": hash_token(body.org_token)},
+        )
+    ).first()
+    if token_row is None:
+        raise ApiError(401, "AUTH_INVALID_ORG_TOKEN", "Invalid or expired org_token")
+
+    limits = (
+        await conn.execute(
+            text(
+                """SELECT o.max_agents,
+                          (SELECT count(*) FROM agents a WHERE a.org_id = o.id AND a.is_active) AS used
+                   FROM organizations o WHERE o.id = :o"""
+            ),
+            {"o": token_row.org_id},
+        )
+    ).one()
+    if limits.used >= limits.max_agents:
+        raise ApiError(
+            403,
+            "AGENT_LIMIT_REACHED",
+            f"This organization's plan allows {limits.max_agents} machines",
+        )
+
+    agent_token = new_token(AGENT_TOKEN_PREFIX)
+    try:
+        agent = (
+            await conn.execute(
+                text(
+                    """INSERT INTO agents (org_id, token_hash, hostname, os_type, os_version, ip_address)
+                       VALUES (:o, :h, :host, :os, :osv, CAST(:ip AS inet))
+                       RETURNING id, created_at"""
+                ),
+                {
+                    "o": token_row.org_id,
+                    "h": hash_token(agent_token),
+                    "host": body.hostname,
+                    "os": body.os_type,
+                    "osv": body.os_version,
+                    "ip": str(body.ip_address) if body.ip_address else None,
+                },
+            )
+        ).one()
+    except IntegrityError as exc:  # unique (org, lower(hostname))
+        raise ApiError(
+            409, "HOSTNAME_TAKEN", "A machine with this hostname is already registered"
+        ) from exc
+
+    await conn.execute(
+        text("UPDATE org_tokens SET used_at = NOW(), used_by_agent_id = :a WHERE id = :t"),
+        {"a": agent.id, "t": token_row.id},
+    )
+    return AgentRegisterResponse(
+        agent_id=agent.id, agent_token=agent_token, registered_at=agent.created_at
+    )
+
+
+@router.post("/inventory", status_code=202, response_model=InventorySubmitResponse)
+async def submit_inventory(
+    body: InventorySubmitRequest,
+    background: BackgroundTasks,
+    agent: AgentCtx = Depends(current_agent),
+    conn: AsyncConnection = Depends(get_conn),
+) -> InventorySubmitResponse:
+    """Store the package list now; matching and scoring run in the background."""
+    collected = body.collected_at
+    if collected is not None:
+        if collected.tzinfo is None:
+            collected = collected.replace(tzinfo=UTC)
+        if collected > datetime.now(UTC) + timedelta(minutes=5):
+            collected = None  # clock-skewed agent: use server time instead
+    result = await ingest_inventory(
+        conn, agent.agent_id, [p.model_dump() for p in body.packages], collected
+    )
+    dispatch_processing(background, agent.agent_id)
+    return InventorySubmitResponse(
+        snapshot_id=result.snapshot_id,
+        packages_received=len(body.packages),
+        message="Inventory accepted. Risk scores will be updated within 60 seconds.",
+    )

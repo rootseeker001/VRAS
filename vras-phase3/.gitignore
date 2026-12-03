@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Agent build artifacts
+agent/linux/dist/
+agent/windows/dist/
+*.spec
+
+# Node / React
+node_modules/
+dashboard/dist/
+dashboard/.env.local
+.eslintcache
+
+# Environment variables - NEVER commit these
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Alembic
+alembic.ini

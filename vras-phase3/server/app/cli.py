@@ -1,0 +1,60 @@
+"""Command line for jobs that run outside the web server.
+
+    python -m app.cli sync nvd [--full]    # CVE data (first run: everything since NVD_MIN_YEAR)
+    python -m app.cli sync epss            # exploit-probability scores
+    python -m app.cli sync exploitdb       # public-exploit flags
+    python -m app.cli sync all             # the three above in the right order, then rescore
+    python -m app.cli rescore              # re-run matching for every machine
+
+Needs DATABASE_URL (see server/.env.example). Scheduled daily by
+.github/workflows/sync-feeds.yml.
+"""
+
+import argparse
+import asyncio
+import logging
+import sys
+
+import httpx
+
+from app.config import get_settings
+from app.db import make_engine
+from app.services import sync
+from app.services.pipeline import rescore_all
+
+
+async def _run(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    engine = make_engine(null_pool=True)
+    try:
+        if args.command == "rescore":
+            print(f"rescored {await rescore_all(engine, settings)} machine(s)")
+            return 0
+        async with httpx.AsyncClient(headers={"User-Agent": "vras-sync/0.1"}) as client:
+            if args.feed in ("nvd", "all"):
+                print("nvd:", await sync.sync_nvd(engine, settings, client, full=args.full), "CVEs")
+            if args.feed in ("epss", "all"):
+                print("epss:", await sync.sync_epss(engine, settings, client), "scores")
+            if args.feed in ("exploitdb", "all"):
+                print("exploitdb:", await sync.sync_exploitdb(engine, settings, client), "references")
+        if args.feed == "all":
+            print(f"rescored {await rescore_all(engine, settings)} machine(s)")
+        return 0
+    finally:
+        await engine.dispose()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    sub = parser.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("sync", help="download threat-intel feeds")
+    s.add_argument("feed", choices=["nvd", "epss", "exploitdb", "all"])
+    s.add_argument("--full", action="store_true", help="re-download all CVEs, not just changes")
+    sub.add_parser("rescore", help="recompute findings for every machine")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    return asyncio.run(_run(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

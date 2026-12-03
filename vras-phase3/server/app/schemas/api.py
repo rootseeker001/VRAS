@@ -1,0 +1,183 @@
+"""Request and response shapes (the contract in docs/api.yaml)."""
+
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, EmailStr, Field, IPvAnyAddress, StringConstraints
+
+Text255 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+Severity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+RiskStatus = Literal["open", "acknowledged", "resolved", "false_positive"]
+InstallSource = Literal["dpkg", "rpm", "pip", "npm", "wmi", "registry", "manual"]
+
+
+# ---- agents ----
+
+
+class AgentRegisterRequest(BaseModel):
+    org_token: str = Field(min_length=10, max_length=200)
+    hostname: Text255
+    os_type: Literal["linux", "windows", "macos"]
+    os_version: str | None = Field(default=None, max_length=255)
+    ip_address: IPvAnyAddress | None = None
+
+
+class AgentRegisterResponse(BaseModel):
+    agent_id: UUID
+    agent_token: str
+    registered_at: datetime
+
+
+class PackageIn(BaseModel):
+    name: Text255
+    version: Text255
+    vendor: str | None = Field(default=None, max_length=255)
+    source_package: str | None = Field(default=None, max_length=255)
+    install_source: InstallSource = "manual"
+
+
+class InventorySubmitRequest(BaseModel):
+    packages: list[PackageIn] = Field(min_length=1, max_length=10000)
+    collected_at: datetime | None = None
+
+
+class InventorySubmitResponse(BaseModel):
+    snapshot_id: UUID
+    packages_received: int
+    message: str
+
+
+# ---- dashboard ----
+
+
+class RiskScoreOut(BaseModel):
+    id: UUID
+    cve_id: str
+    cve_description: str
+    package_name: str
+    package_version: str
+    agent_id: UUID
+    hostname: str
+    cvss_score: float | None
+    epss_score: float | None
+    has_exploit: bool
+    final_score: float
+    severity_label: Severity
+    status: RiskStatus
+    resolved_at: datetime | None
+    computed_at: datetime
+
+
+class RisksListResponse(BaseModel):
+    items: list[RiskScoreOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class RiskStatusUpdate(BaseModel):
+    status: RiskStatus
+
+
+class RiskSummary(BaseModel):
+    critical: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+
+
+class MachineOut(BaseModel):
+    agent_id: UUID
+    hostname: str
+    os_type: str
+    os_version: str | None
+    ip_address: str | None
+    last_seen_at: datetime | None
+    is_active: bool
+    risk_summary: RiskSummary
+
+
+class MachinesResponse(BaseModel):
+    items: list[MachineOut]
+    total: int
+
+
+class TopCve(BaseModel):
+    cve_id: str
+    description: str
+    affected_machines: int
+    final_score: float
+    severity_label: Severity
+
+
+class TrendPoint(BaseModel):
+    date: date
+    critical: int
+    high: int
+
+
+class DashboardSummary(BaseModel):
+    total_machines: int
+    active_machines: int
+    open_risks: RiskSummary
+    top_cves: list[TopCve]
+    risk_trend: list[TrendPoint]
+
+
+# ---- alerts ----
+
+
+class AlertRuleCreate(BaseModel):
+    name: Text255
+    severity_threshold: Severity
+    notify_email: list[EmailStr] = Field(min_length=1, max_length=20)
+
+
+class AlertRuleOut(BaseModel):
+    id: UUID
+    name: str
+    severity_threshold: Severity
+    notify_email: list[str]
+    is_active: bool
+    created_at: datetime
+
+
+class AlertRuleCreated(BaseModel):
+    id: UUID
+    message: str = "Alert rule created successfully"
+
+
+class AlertEventOut(BaseModel):
+    id: UUID
+    cve_id: str
+    hostname: str | None
+    rule_name: str
+    sent_at: datetime
+    channels: list[str]
+
+
+# ---- organizations ----
+
+
+class OrgCreate(BaseModel):
+    name: Text255
+
+
+class OrgOut(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    plan: str
+    role: str
+
+
+class MeResponse(BaseModel):
+    user_id: UUID
+    email: str | None
+    orgs: list[OrgOut]
+
+
+class OrgTokenCreated(BaseModel):
+    org_token: str
+    expires_at: datetime

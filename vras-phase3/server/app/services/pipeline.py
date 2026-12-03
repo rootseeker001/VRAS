@@ -1,0 +1,339 @@
+"""Inventory in, findings out.
+
+    ingest_inventory()  - store what an agent reported (fast, runs inside the request)
+    process_agent()     - match packages to CVEs, score them, update findings, raise alerts
+    rescore_all()       - process_agent() for every machine (run after the feeds update)
+"""
+
+import json
+import logging
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from app.config import Settings, get_settings
+from app.services import notifier
+from app.services.cpe import parse_cpe23
+from app.services.matcher import CpeRow, PackageRef, candidate_products, match_all
+from app.services.scoring import compute_score, meets_threshold, severity_for
+
+log = logging.getLogger(__name__)
+
+
+# ------------------------------------------------------------------ ingest
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    snapshot_id: UUID
+    packages_stored: int
+
+
+def dedupe_packages(packages: list[dict]) -> list[dict]:
+    """Same (name, version, source) twice would break the upsert, so keep one."""
+    seen: dict[tuple[str, str, str], dict] = {}
+    for p in packages:
+        key = (p["name"], p["version"], p["install_source"])
+        seen.setdefault(key, p)
+    return list(seen.values())
+
+
+async def ingest_inventory(
+    conn: AsyncConnection, agent_id: UUID, packages: list[dict], collected_at: datetime | None
+) -> IngestResult:
+    """Record a snapshot and make the agent's package list match it exactly."""
+    unique = dedupe_packages(packages)
+    snapshot_id = (
+        await conn.execute(
+            text(
+                """INSERT INTO inventory_snapshots (agent_id, submitted_at, package_count)
+                   VALUES (:a, COALESCE(CAST(:ts AS timestamptz), NOW()), :n) RETURNING id"""
+            ),
+            {"a": agent_id, "ts": collected_at, "n": len(unique)},
+        )
+    ).scalar_one()
+
+    await conn.execute(
+        text(
+            """INSERT INTO installed_packages
+                   (agent_id, snapshot_id, name, version, vendor, source_package, install_source)
+               SELECT CAST(:a AS uuid), CAST(:s AS uuid), x.name, x.version, x.vendor,
+                      x.source_package, x.install_source
+               FROM jsonb_to_recordset(CAST(:payload AS jsonb)) AS x(
+                   name text, version text, vendor text, source_package text, install_source text)
+               ON CONFLICT (agent_id, name, version, install_source) DO UPDATE SET
+                   snapshot_id = EXCLUDED.snapshot_id,
+                   vendor = EXCLUDED.vendor,
+                   source_package = EXCLUDED.source_package"""
+        ),
+        {"a": agent_id, "s": snapshot_id, "payload": json.dumps(unique)},
+    )
+    # Packages not in this snapshot were removed/upgraded; their findings go with them.
+    await conn.execute(
+        text("DELETE FROM installed_packages WHERE agent_id = :a AND snapshot_id <> :s"),
+        {"a": agent_id, "s": snapshot_id},
+    )
+    await conn.execute(text("UPDATE agents SET last_seen_at = NOW() WHERE id = :a"), {"a": agent_id})
+    return IngestResult(snapshot_id=snapshot_id, packages_stored=len(unique))
+
+
+# ------------------------------------------------------------------ matching + scoring
+
+
+@dataclass(frozen=True)
+class ProcessResult:
+    findings: int
+    new_findings: int
+    alerts: int
+
+
+async def _load_cpe_rows(conn: AsyncConnection, products: set[str]) -> dict[str, list[CpeRow]]:
+    result = await conn.execute(
+        text(
+            """SELECT cve_id, cpe23uri, cpe_vendor, cpe_product,
+                      version_start_including, version_start_excluding,
+                      version_end_including, version_end_excluding
+               FROM cpe_matches WHERE cpe_product = ANY(CAST(:p AS text[]))"""
+        ),
+        {"p": sorted(products)},
+    )
+    by_product: dict[str, list[CpeRow]] = {}
+    for r in result:
+        cpe = parse_cpe23(r.cpe23uri)
+        if cpe is None:
+            continue
+        by_product.setdefault(r.cpe_product, []).append(
+            CpeRow(
+                cve_id=r.cve_id,
+                vendor=r.cpe_vendor,
+                product=r.cpe_product,
+                version=cpe.version,
+                start_including=r.version_start_including,
+                start_excluding=r.version_start_excluding,
+                end_including=r.version_end_including,
+                end_excluding=r.version_end_excluding,
+            )
+        )
+    return by_product
+
+
+async def _load_cve_signals(conn: AsyncConnection, cve_ids: list[str]) -> dict[str, dict]:
+    result = await conn.execute(
+        text(
+            """SELECT c.cve_id,
+                      COALESCE(c.cvss_v3_score, c.cvss_v2_score) AS cvss,
+                      (SELECT e.epss FROM epss_scores e WHERE e.cve_id = c.cve_id
+                        ORDER BY e.score_date DESC LIMIT 1) AS epss,
+                      EXISTS (SELECT 1 FROM exploit_references x WHERE x.cve_id = c.cve_id) AS has_exploit
+               FROM cves c WHERE c.cve_id = ANY(CAST(:ids AS text[]))"""
+        ),
+        {"ids": cve_ids},
+    )
+    return {
+        r.cve_id: {
+            "cvss": float(r.cvss) if r.cvss is not None else None,
+            "epss": float(r.epss) if r.epss is not None else None,
+            "has_exploit": bool(r.has_exploit),
+        }
+        for r in result
+    }
+
+
+_UPSERT_RISKS = text(
+    """
+    INSERT INTO risk_scores (org_id, agent_id, package_id, cve_id, cvss_score, epss_score,
+                             has_exploit, final_score, severity_label, computed_at)
+    SELECT CAST(:org AS uuid), CAST(:agent AS uuid), x.package_id, x.cve_id, x.cvss, x.epss,
+           x.has_exploit, x.final, x.sev, NOW()
+    FROM jsonb_to_recordset(CAST(:payload AS jsonb)) AS x(
+        package_id uuid, cve_id text, cvss numeric, epss numeric,
+        has_exploit boolean, final numeric, sev text)
+    ON CONFLICT (agent_id, package_id, cve_id) DO UPDATE SET
+        cvss_score = EXCLUDED.cvss_score,
+        epss_score = EXCLUDED.epss_score,
+        has_exploit = EXCLUDED.has_exploit,
+        final_score = EXCLUDED.final_score,
+        severity_label = EXCLUDED.severity_label,
+        computed_at = NOW()
+    RETURNING id, package_id, cve_id, final_score, severity_label, (xmax = 0) AS inserted
+    """
+)
+
+
+async def refresh_daily_counts(conn: AsyncConnection, org_id: UUID) -> None:
+    """Write today's row of open findings per severity (feeds the dashboard trend chart)."""
+    await conn.execute(
+        text(
+            """INSERT INTO risk_daily_counts (org_id, day, critical, high, medium, low)
+               SELECT CAST(:org AS uuid), CURRENT_DATE,
+                      count(*) FILTER (WHERE severity_label = 'CRITICAL'),
+                      count(*) FILTER (WHERE severity_label = 'HIGH'),
+                      count(*) FILTER (WHERE severity_label = 'MEDIUM'),
+                      count(*) FILTER (WHERE severity_label = 'LOW')
+               FROM risk_scores WHERE org_id = :org AND status = 'open'
+               ON CONFLICT (org_id, day) DO UPDATE SET
+                   critical = EXCLUDED.critical, high = EXCLUDED.high,
+                   medium = EXCLUDED.medium, low = EXCLUDED.low"""
+        ),
+        {"org": org_id},
+    )
+
+
+async def process_agent(
+    engine: AsyncEngine, agent_id: UUID, settings: Settings | None = None
+) -> ProcessResult:
+    settings = settings or get_settings()
+    pending_emails: list[tuple[str, list[str], list[dict], list[UUID]]] = []
+
+    async with engine.begin() as conn:
+        # Only one processing run per machine at a time.
+        await conn.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(CAST(:a AS text)))"), {"a": str(agent_id)}
+        )
+        agent = (
+            await conn.execute(
+                text("SELECT id, org_id, hostname FROM agents WHERE id = :a"), {"a": agent_id}
+            )
+        ).first()
+        if agent is None:
+            return ProcessResult(0, 0, 0)
+
+        pkg_rows = (
+            await conn.execute(
+                text(
+                    """SELECT id, name, version, vendor, source_package, install_source
+                       FROM installed_packages WHERE agent_id = :a"""
+                ),
+                {"a": agent_id},
+            )
+        ).all()
+        packages = [
+            PackageRef(r.id, r.name, r.version, r.install_source, r.vendor, r.source_package)
+            for r in pkg_rows
+        ]
+        names = {p.id: f"{p.name} {p.version}" for p in packages}
+
+        products = candidate_products(packages)
+        by_product = await _load_cpe_rows(conn, products) if products else {}
+        matches = match_all(packages, by_product)
+
+        all_cves = sorted({c for cves in matches.values() for c in cves})
+        signals = await _load_cve_signals(conn, all_cves) if all_cves else {}
+
+        payload = []
+        for pkg_id, cves in matches.items():
+            for cve_id in cves:
+                sig = signals.get(cve_id)
+                if sig is None:
+                    continue
+                score = compute_score(sig["cvss"], sig["epss"], sig["has_exploit"], settings)
+                payload.append(
+                    {
+                        "package_id": str(pkg_id),
+                        "cve_id": cve_id,
+                        "cvss": sig["cvss"],
+                        "epss": sig["epss"],
+                        "has_exploit": sig["has_exploit"],
+                        "final": score,
+                        "sev": severity_for(score, settings),
+                    }
+                )
+
+        upserted = []
+        for i in range(0, len(payload), 5000):
+            chunk = payload[i : i + 5000]
+            rows = await conn.execute(
+                _UPSERT_RISKS,
+                {"org": agent.org_id, "agent": agent_id, "payload": json.dumps(chunk)},
+            )
+            upserted.extend(rows.all())
+
+        # Findings that no longer match (CVE data changed) disappear, unless a human
+        # already closed them (resolved / false_positive) - those are kept as history.
+        await conn.execute(
+            text(
+                """DELETE FROM risk_scores
+                   WHERE agent_id = :a AND status IN ('open', 'acknowledged')
+                     AND id <> ALL(CAST(:keep AS uuid[]))"""
+            ),
+            {"a": agent_id, "keep": [str(r.id) for r in upserted]},
+        )
+
+        await refresh_daily_counts(conn, agent.org_id)
+
+        # Alerts: only for findings that are new this run.
+        new = [r for r in upserted if r.inserted]
+        alert_count = 0
+        if new:
+            rules = (
+                await conn.execute(
+                    text(
+                        """SELECT id, name, severity_threshold, notify_email FROM alert_rules
+                           WHERE org_id = :org AND is_active"""
+                    ),
+                    {"org": agent.org_id},
+                )
+            ).all()
+            for rule in rules:
+                hits = [r for r in new if meets_threshold(r.severity_label, rule.severity_threshold)]
+                if not hits:
+                    continue
+                event_ids = []
+                for r in hits:
+                    ev = await conn.execute(
+                        text(
+                            """INSERT INTO alert_events (org_id, rule_id, risk_id, cve_id, agent_id, channels)
+                               VALUES (:org, :rule, :risk, :cve, :agent, '{}')
+                               ON CONFLICT (rule_id, risk_id) DO NOTHING RETURNING id"""
+                        ),
+                        {
+                            "org": agent.org_id,
+                            "rule": rule.id,
+                            "risk": r.id,
+                            "cve": r.cve_id,
+                            "agent": agent_id,
+                        },
+                    )
+                    event_id = ev.scalar()
+                    if event_id:
+                        event_ids.append(event_id)
+                if event_ids and rule.notify_email:
+                    findings = [
+                        {
+                            "severity": r.severity_label,
+                            "cve_id": r.cve_id,
+                            "hostname": agent.hostname,
+                            "package": names.get(r.package_id, "?"),
+                            "score": float(r.final_score),
+                        }
+                        for r in hits
+                    ]
+                    pending_emails.append((rule.name, list(rule.notify_email), findings, event_ids))
+                alert_count += len(event_ids)
+
+    # Emails go out after the database work is committed.
+    for rule_name, recipients, findings, event_ids in pending_emails:
+        subject, html = notifier.build_digest(rule_name, findings)
+        if await notifier.send_email(settings, recipients, subject, html):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text("UPDATE alert_events SET channels = ARRAY['email'] WHERE id = ANY(CAST(:ids AS uuid[]))"),
+                    {"ids": [str(i) for i in event_ids]},
+                )
+
+    return ProcessResult(findings=len(upserted), new_findings=len([r for r in upserted if r.inserted]), alerts=alert_count)
+
+
+async def rescore_all(engine: AsyncEngine, settings: Settings | None = None) -> int:
+    """Re-run matching for every active machine (after a feed update). Returns machines processed."""
+    async with engine.begin() as conn:
+        ids = [r.id for r in await conn.execute(text("SELECT id FROM agents WHERE is_active"))]
+    for agent_id in ids:
+        try:
+            await process_agent(engine, agent_id, settings)
+        except Exception:
+            log.exception("Processing agent %s failed", agent_id)
+    return len(ids)

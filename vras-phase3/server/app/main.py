@@ -1,0 +1,93 @@
+"""VRAS API application."""
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from app.config import get_settings
+from app.db import dispose_engine, get_engine
+from app.errors import install_error_handlers
+from app.routers import agents, alerts, dashboard, orgs
+
+MAX_BODY_BYTES = 8 * 1024 * 1024  # 10,000 packages is about 2 MB; this leaves headroom
+
+API_DESCRIPTION = """\
+**Vulnerability Risk Assessment System - REST API v1.** All paths below are under `/api/v1`.
+
+## Two kinds of clients
+- **Agents** (the executable on each managed machine) register once with a single-use *org token*
+  (`vras_org_...`, created by an admin, valid 24 h) and receive an *agent token* (`vras_agent_...`).
+  The agent token is the Bearer token for `POST /inventory`. Tokens are shown once and stored only as
+  SHA-256 hashes.
+- **The dashboard** sends the user's Supabase login token (a JWT) as the Bearer token. Users who
+  belong to several organizations choose one with the `X-Org-Id` header. Roles: `viewer` < `analyst`
+  < `admin`.
+
+## Risk score
+`final_score = min(100, cvss * 7 + epss * 200 + (10 if public exploit else 0))`, where `cvss` is
+0-10 and `epss` is 0-1. Severity: CRITICAL >= 80, HIGH >= 60, MEDIUM >= 30, else LOW
+(thresholds are configurable on the server).
+
+## Errors
+Every error is JSON `{"detail": "...", "code": "MACHINE_READABLE_CODE"}`.
+"""
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    logging.basicConfig(level=logging.INFO)
+    yield
+    await dispose_engine()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    production = settings.app_env == "production"
+    app = FastAPI(
+        title="VRAS API",
+        version="1.0.0",
+        description=API_DESCRIPTION,
+        lifespan=lifespan,
+        docs_url=None if production else "/docs",
+        redoc_url=None,
+        openapi_url=None if production else "/openapi.json",
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-Org-Id"],
+        max_age=600,
+    )
+    install_error_handlers(app)
+
+    @app.middleware("http")
+    async def limit_body_size(request: Request, call_next):
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
+            return JSONResponse(
+                {"detail": "Request body too large", "code": "BODY_TOO_LARGE"}, status_code=413
+            )
+        return await call_next(request)
+
+    for router in (agents.router, dashboard.router, alerts.router, orgs.router):
+        app.include_router(router, prefix="/api/v1")
+
+    @app.get("/health", tags=["Health"])
+    async def health():
+        return {"status": "ok"}
+
+    @app.get("/health/db", tags=["Health"])
+    async def health_db():
+        async with get_engine().connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        return {"status": "ok", "database": "reachable"}
+
+    return app
+
+
+app = create_app()

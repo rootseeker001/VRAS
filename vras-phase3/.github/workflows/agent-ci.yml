@@ -1,0 +1,46 @@
+name: Agent CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ["agent/**", ".github/workflows/agent-ci.yml"]
+  pull_request:
+    paths: ["agent/**", ".github/workflows/agent-ci.yml"]
+
+jobs:
+  test:
+    name: Test agent (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r agent/requirements-dev.txt
+      - run: python -m pytest agent/tests -v
+
+  # Binaries must be built on the OS they target (PyInstaller does not cross-compile).
+  # Building in CI also guarantees a clean environment, which keeps binaries small.
+  build:
+    name: Build ${{ matrix.name }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest,  name: vras-agent-linux,   entry: agent/entry_linux.py,   out: vras-agent }
+          - { os: windows-latest, name: vras-agent-windows, entry: agent/entry_windows.py, out: vras-agent.exe }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r agent/requirements-dev.txt
+      - run: pyinstaller --onefile --name vras-agent --paths . ${{ matrix.entry }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.out }}

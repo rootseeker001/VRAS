@@ -1,0 +1,63 @@
+"""Settings loaded from environment variables / a local .env file."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
+
+    app_env: str = "development"
+    cors_origins: str = "http://localhost:5173"
+
+    # Database and auth
+    database_url: str = ""
+    db_use_null_pool: bool = False  # tests use this so connections never cross event loops
+    supabase_url: str = ""
+    supabase_jwt_secret: str = ""  # only for legacy HS256 projects
+
+    # Org invite tokens
+    org_token_ttl_hours: int = 24
+
+    # Feeds
+    nvd_api_key: str = ""
+    nvd_min_year: int = 2018
+    nvd_base_url: str = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+    epss_urls: str = (
+        "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz,"
+        "https://epss.cyentia.com/epss_scores-current.csv.gz"
+    )
+    epss_keep_days: int = 1
+    exploitdb_url: str = (
+        "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"
+    )
+
+    # Risk score: cvss*w_cvss + epss*w_epss + (exploit ? w_exploit : 0), capped at 100
+    w_cvss: float = 7.0
+    w_epss: float = 200.0
+    w_exploit: float = 10.0
+    sev_critical: float = 80.0
+    sev_high: float = 60.0
+    sev_medium: float = 30.0
+
+    # Alerts
+    resend_api_key: str = ""
+    alert_from_email: str = "VRAS Alerts <onboarding@resend.dev>"
+
+    # Background jobs
+    celery_enabled: bool = False
+    redis_url: str = "redis://localhost:6379/0"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def epss_url_list(self) -> list[str]:
+        return [u.strip() for u in self.epss_urls.split(",") if u.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
