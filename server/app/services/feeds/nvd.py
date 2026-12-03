@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 MAX_REFERENCES = 3  # reference links were over half of each CVE row; the dashboard needs only a few
 USEFUL_TAGS = ("Vendor Advisory", "Patch", "Third Party Advisory", "Exploit")  # kept first
-RETRY_STATUSES = {403, 429, 500, 502, 503, 504}  # NVD answers 403 when rate-limited
+RETRY_STATUSES = {403, 408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524}  # NVD answers 403 when rate-limited; 52x are Cloudflare timeouts
 
 
 @dataclass(frozen=True)
@@ -165,7 +165,7 @@ async def _get_json(
     params: dict,
     headers: dict,
     sleep: Callable[[float], Awaitable[None]],
-    attempts: int = 6,
+    attempts: int = 8,  # waits 6+12+24+48+96+120+120 s = about 7 minutes before giving up
 ) -> dict:
     delay = 6.0
     for attempt in range(1, attempts + 1):
@@ -194,13 +194,17 @@ async def fetch_pages(
     end: datetime,
     mode: str,  # "pub" (by published date) or "lastMod" (by last-modified date)
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    on_window: Callable[[datetime], None] | None = None,
 ) -> AsyncIterator[list[dict]]:
-    """Yield lists of raw `vulnerabilities`, one list per NVD page."""
+    """Yield lists of raw `vulnerabilities`, one list per NVD page.
+    `on_window(start)` is called when a date window begins (everything before it is complete)."""
     headers = {"User-Agent": "vras-sync/0.1"}
     if api_key:
         headers["apiKey"] = api_key
     pause = 0.8 if api_key else 6.5  # NVD: 50 req/30s with a key, 5 req/30s without
     for w_start, w_end in date_windows(start, end):
+        if on_window:
+            on_window(w_start)
         index = 0
         while True:
             params = {

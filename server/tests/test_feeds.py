@@ -346,3 +346,89 @@ async def test_sync_stops_when_the_database_gets_too_large(db):
     async with db.begin() as conn:
         job = (await conn.execute(text("SELECT status, error_message FROM sync_jobs"))).one()
     assert job.status == "failed" and "DB_SIZE_LIMIT_MB" in job.error_message
+
+
+async def test_cloudflare_timeouts_are_retried():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(522) if len(calls) < 3 else httpx.Response(200, json={"vulnerabilities": []})
+
+    async def no_sleep(_):
+        pass
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        data = await nvd._get_json(client, "https://nvd.example/api", {}, {}, no_sleep)
+    assert data == {"vulnerabilities": []} and len(calls) == 3
+
+
+async def test_an_interrupted_first_download_resumes_where_it_stopped(db):
+    async def no_sleep(_):
+        pass
+
+    settings = Settings(_env_file=None, nvd_min_year=2018, nvd_api_key="k")
+    now = datetime(2024, 1, 20, tzinfo=UTC)
+
+    # Run 1: the first date window succeeds, then NVD keeps answering 522.
+    calls = []
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(request.url.params))
+        return httpx.Response(200, json=NVD_SAMPLE) if len(calls) == 1 else httpx.Response(522)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(flaky)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await sync.sync_nvd(db, settings, client, now=now, sleep=no_sleep)
+    assert await count(db, "cves") == 3
+    second_window_start = sorted({c["pubStartDate"] for c in calls})[1]
+    async with db.begin() as conn:
+        meta = (await conn.execute(text("SELECT meta FROM sync_jobs WHERE status = 'failed'"))).scalar_one()
+    assert meta["resume_from"].startswith(second_window_start[:10])  # the window that failed, not the first one
+
+    # Run 2: continues from that window instead of downloading 2018 again.
+    seen = []
+
+    def healthy(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={"totalResults": 0, "vulnerabilities": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(healthy)) as client:
+        await sync.sync_nvd(db, settings, client, now=now, sleep=no_sleep)
+    assert seen[0]["pubStartDate"].startswith(second_window_start[:10])
+    assert await count(db, "cves") == 3
+
+    # Once it has succeeded, later runs are incremental as before.
+    seen.clear()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(healthy)) as client:
+        await sync.sync_nvd(db, settings, client, now=datetime(2024, 1, 21, tzinfo=UTC), sleep=no_sleep)
+    assert all("lastModStartDate" in r for r in seen)
+
+
+async def test_resume_is_ignored_when_the_cve_tables_were_cleared(db):
+    async def no_sleep(_):
+        pass
+
+    settings = Settings(_env_file=None, nvd_min_year=2018, nvd_api_key="k")
+    now = datetime(2024, 1, 20, tzinfo=UTC)
+    calls = []
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(request.url.params))
+        return httpx.Response(200, json=NVD_SAMPLE) if len(calls) == 1 else httpx.Response(522)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(flaky)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await sync.sync_nvd(db, settings, client, now=now, sleep=no_sleep)
+    async with db.begin() as conn:
+        await conn.execute(text("TRUNCATE cves CASCADE"))  # someone emptied the CVE data
+
+    seen = []
+
+    def healthy(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={"totalResults": 0, "vulnerabilities": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(healthy)) as client:
+        await sync.sync_nvd(db, settings, client, now=now, sleep=no_sleep)
+    assert seen[0]["pubStartDate"].startswith("2018-01-01")  # starts over, nothing skipped

@@ -44,15 +44,19 @@ async def _finish_job(
 
 
 async def run_job(
-    engine: AsyncEngine, job_type: str, work: Callable[[], Awaitable[tuple[int, dict]]]
+    engine: AsyncEngine,
+    job_type: str,
+    work: Callable[[], Awaitable[tuple[int, dict]]],
+    progress: dict | None = None,
 ) -> int:
-    """Run `work` (returns (records, meta)) and log the outcome. Re-raises failures."""
+    """Run `work` (returns (records, meta)) and log the outcome. Re-raises failures.
+    `progress` is saved as the job's meta if it fails, so the next run can resume."""
     job_id = await _start_job(engine, job_type)
     try:
         records, meta = await work()
     except Exception as exc:
         log.exception("%s sync failed", job_type)
-        await _finish_job(engine, job_id, "failed", 0, str(exc)[:2000], {})
+        await _finish_job(engine, job_id, "failed", 0, str(exc)[:2000], progress or {})
         raise
     await _finish_job(engine, job_id, "success", records, None, meta)
     log.info("%s sync finished: %d records", job_type, records)
@@ -93,6 +97,25 @@ async def _last_nvd_cursor(engine: AsyncEngine) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
 
+async def _resume_point(engine: AsyncEngine, since: datetime) -> datetime | None:
+    """Where an interrupted first-time download should continue: the start of the date window
+    that was in progress when the last run failed (all earlier windows are complete)."""
+    async with engine.begin() as conn:
+        value = (
+            await conn.execute(
+                text(
+                    """SELECT meta->>'resume_from' FROM sync_jobs
+                       WHERE job_type = 'nvd' AND status = 'failed' AND meta->>'mode' = 'pub'
+                         AND meta->>'since' = :since AND meta->>'resume_from' IS NOT NULL
+                         AND EXISTS (SELECT 1 FROM cves)   -- ignore it if the CVE tables were cleared
+                       ORDER BY started_at DESC LIMIT 1"""
+                ),
+                {"since": since.isoformat()},
+            )
+        ).scalar()
+    return datetime.fromisoformat(value) if value else None
+
+
 async def sync_nvd(
     engine: AsyncEngine,
     settings: Settings,
@@ -113,8 +136,16 @@ async def sync_nvd(
         else:
             mode, start = "lastMod", cursor - timedelta(hours=1)  # small overlap, upserts are safe
         total = 0
+        progress.update(mode=mode, since=start.isoformat(), until=now.isoformat())
+        if mode == "pub":
+            resume = await _resume_point(engine, start)
+            if resume and not full:
+                log.info("Resuming the interrupted NVD download from %s", resume.isoformat())
+                start = resume
+            progress["resume_from"] = start.isoformat()
         async for page in nvd.fetch_pages(
-            client, settings.nvd_base_url, settings.nvd_api_key, start, now, mode, sleep
+            client, settings.nvd_base_url, settings.nvd_api_key, start, now, mode, sleep,
+            on_window=lambda w: progress.update(resume_from=w.isoformat()),
         ):
             parsed, rejected = [], []
             for vuln in page:
@@ -128,9 +159,10 @@ async def sync_nvd(
                 total += await nvd.store_cves(conn, parsed)
                 await nvd.delete_cves(conn, rejected)
             await check_db_size(engine, settings.db_size_limit_mb)
-        return total, {"mode": mode, "since": start.isoformat(), "until": now.isoformat()}
+        return total, {"mode": mode, "since": progress["since"], "until": now.isoformat()}
 
-    return await run_job(engine, "nvd", work)
+    progress: dict = {}
+    return await run_job(engine, "nvd", work, progress)
 
 
 # ------------------------------------------------------------------ EPSS / ExploitDB
