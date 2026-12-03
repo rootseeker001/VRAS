@@ -22,7 +22,8 @@ from app.services.cpe import parse_cpe23
 
 log = logging.getLogger(__name__)
 
-MAX_REFERENCES = 20  # keep rows small
+MAX_REFERENCES = 3  # reference links were over half of each CVE row; the dashboard needs only a few
+USEFUL_TAGS = ("Vendor Advisory", "Patch", "Third Party Advisory", "Exploit")  # kept first
 RETRY_STATUSES = {403, 429, 500, 502, 503, 504}  # NVD answers 403 when rate-limited
 
 
@@ -100,11 +101,10 @@ def parse_vulnerability(vuln: dict) -> ParsedCve | None:
             if value.startswith("CWE-") and value not in cwes:
                 cwes.append(value)
 
-    refs = [
-        {"url": r.get("url"), "source": r.get("source"), "tags": r.get("tags", [])}
-        for r in cve.get("references", [])[:MAX_REFERENCES]
-        if r.get("url")
-    ]
+    # Keep the few most useful links (vendor advisories and patches first), URLs only.
+    candidates = [r for r in cve.get("references", []) if r.get("url")]
+    candidates.sort(key=lambda r: min((USEFUL_TAGS.index(t) for t in r.get("tags", []) if t in USEFUL_TAGS), default=len(USEFUL_TAGS)))
+    refs = [{"url": r["url"]} for r in candidates[:MAX_REFERENCES]]
 
     matches: dict[tuple, ParsedMatch] = {}
     for config in cve.get("configurations", []):

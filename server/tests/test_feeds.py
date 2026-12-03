@@ -47,7 +47,7 @@ def test_nvd_log4shell_fields():
     assert c.cwe_ids == ["CWE-20", "CWE-917"]  # NVD-CWE-Other is not a real CWE
     assert c.published_at == datetime(2021, 12, 10, 10, 15, 9, 143000, tzinfo=UTC)
     assert len(c.reference_links) == 2
-    assert c.reference_links[1]["tags"] == []
+    assert set(c.reference_links[1]) == {"url"}  # URLs only: tags/sources cost space and aren't shown
 
 
 def test_nvd_only_vulnerable_application_and_os_matches_are_kept():
@@ -75,6 +75,20 @@ def test_nvd_unanalyzed_and_rejected():
     assert ids["CVE-2024-0002"].matches == []
     assert "CVE-2020-9999" not in ids
     assert nvd.is_rejected(NVD_SAMPLE["vulnerabilities"][2])
+
+
+def test_only_a_few_useful_reference_links_are_stored():
+    refs = [
+        {"url": f"https://example.com/{i}", "source": "x", "tags": tags}
+        for i, tags in enumerate([[], ["Issue Tracking"], ["Patch"], [], ["Vendor Advisory"], ["Exploit"]])
+    ]
+    vuln = {"cve": {"id": "CVE-2024-0001", "descriptions": [], "references": refs}}
+    stored = nvd.parse_vulnerability(vuln).reference_links
+    assert [r["url"] for r in stored] == [
+        "https://example.com/4",  # vendor advisory
+        "https://example.com/2",  # patch
+        "https://example.com/5",  # exploit
+    ]
 
 
 def test_nvd_min_year_filter():
@@ -316,3 +330,19 @@ async def test_sync_nvd_initial_then_incremental(db):
         assert all("lastModStartDate" in r for r in requests)  # second run: only changes
         assert requests[0]["lastModStartDate"].startswith("2024-01-19T23:00:00")  # cursor minus 1h overlap
     assert await count(db, "cves") == 3  # idempotent
+
+
+async def test_sync_stops_when_the_database_gets_too_large(db):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=NVD_SAMPLE)
+
+    async def no_sleep(_):
+        pass
+
+    settings = Settings(_env_file=None, nvd_min_year=2018, nvd_api_key="k", db_size_limit_mb=1)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(sync.DatabaseTooLargeError):
+            await sync.sync_nvd(db, settings, client, now=datetime(2024, 1, 20, tzinfo=UTC), sleep=no_sleep)
+    async with db.begin() as conn:
+        job = (await conn.execute(text("SELECT status, error_message FROM sync_jobs"))).one()
+    assert job.status == "failed" and "DB_SIZE_LIMIT_MB" in job.error_message

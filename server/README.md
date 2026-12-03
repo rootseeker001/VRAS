@@ -42,7 +42,7 @@ Never commit `.env`. Real secrets live only in Render's environment settings and
   Actions cannot reach the IPv6-only direct host). The code disables prepared-statement caching for
   pooler URLs automatically.
 * Size: the free tier is 500 MB. Only vulnerable application/OS CPE matches are stored (no raw NVD JSON),
-  CVEs start at `NVD_MIN_YEAR` (default 2018), EPSS keeps `EPSS_KEEP_DAYS` days (default 1).
+  CVEs start at `NVD_MIN_YEAR` (default 2023; measured at about 2-2.7 KB per CVE including indexes, so a 2018 start would not fit the free tier), EPSS keeps `EPSS_KEEP_DAYS` days (default 1).
 
 ## Feeds
 

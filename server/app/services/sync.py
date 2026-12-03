@@ -59,6 +59,23 @@ async def run_job(
     return records
 
 
+class DatabaseTooLargeError(RuntimeError):
+    pass
+
+
+async def check_db_size(engine: AsyncEngine, limit_mb: int) -> None:
+    """Stop a sync before it fills the database (Supabase's free tier turns read-only at 500 MB)."""
+    if limit_mb <= 0:
+        return
+    async with engine.begin() as conn:
+        size_mb = (await conn.execute(text("SELECT pg_database_size(current_database())"))).scalar_one() / 1048576
+    if size_mb > limit_mb:
+        raise DatabaseTooLargeError(
+            f"Database is {size_mb:.0f} MB, above the {limit_mb} MB limit (DB_SIZE_LIMIT_MB). "
+            "Raise NVD_MIN_YEAR or upgrade the database plan."
+        )
+
+
 # ------------------------------------------------------------------ NVD
 
 
@@ -110,6 +127,7 @@ async def sync_nvd(
             async with engine.begin() as conn:  # one transaction per page
                 total += await nvd.store_cves(conn, parsed)
                 await nvd.delete_cves(conn, rejected)
+            await check_db_size(engine, settings.db_size_limit_mb)
         return total, {"mode": mode, "since": start.isoformat(), "until": now.isoformat()}
 
     return await run_job(engine, "nvd", work)
