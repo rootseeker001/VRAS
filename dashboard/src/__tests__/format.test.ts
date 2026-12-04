@@ -1,4 +1,4 @@
-import { atLeast, formatCvss, formatEpss, isStale, machineLabels, statusLabel, timeAgo, toCsv } from "../lib/format";
+import { atLeast, formatCvss, formatEpss, isStale, machineDetail, machineLabels, presentFamilies, statusLabel, timeAgo, toCsv } from "../lib/format";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
 
@@ -87,5 +87,28 @@ describe("machineLabels", () => {
     expect(labels.get("aaaa1111")).toBe("kali (#aaaa)");
     expect(labels.get("bbbb2222")).toBe("kali (#bbbb)");
     expect(labels.get("cccc3333")).toBe("kali (#cccc)");
+  });
+});
+
+describe("machine names and OS options", () => {
+  const m = (agent_id: string, hostname: string, ip_address: string | null, display_name: string | null = null) => ({ agent_id, hostname, ip_address, display_name });
+
+  it("uses the name the admin chose, and does not add a suffix once names differ", () => {
+    const labels = machineLabels([m("aaaa1111", "kali", "10.0.2.15", "Lab VM 1"), m("bbbb2222", "kali", "10.0.2.15")]);
+    expect(labels.get("aaaa1111")).toBe("Lab VM 1");
+    expect(labels.get("bbbb2222")).toBe("kali");
+  });
+
+  it("shows only the OS families that some machine belongs to, in a stable order", () => {
+    const order = ["windows", "linux", "debian_based", "kali", "redhat"] as const;
+    const machines = [{ os_families: ["linux", "debian_based", "kali"] as const }, { os_families: ["windows"] as const }];
+    expect(presentFamilies(machines.map((x) => ({ os_families: [...x.os_families] })), order)).toEqual(["windows", "linux", "debian_based", "kali"]);
+  });
+
+  it("describes a machine with OS and IP, and optionally its short id", () => {
+    const kali = { ...m("a3f2c0de", "kali", "10.0.2.15"), os_version: "Kali GNU/Linux Rolling" };
+    expect(machineDetail(kali)).toBe("Kali GNU/Linux Rolling · 10.0.2.15");
+    expect(machineDetail(kali, true)).toBe("Kali GNU/Linux Rolling · 10.0.2.15 · #a3f2");
+    expect(machineDetail({ ...m("a3f2c0de", "x", null), os_type: "windows" })).toBe("windows");
   });
 });

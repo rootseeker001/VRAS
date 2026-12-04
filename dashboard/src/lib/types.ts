@@ -70,6 +70,8 @@ export interface RisksPage {
 export interface Machine {
   agent_id: string;
   hostname: string;
+  display_name: string | null;
+  os_families: OsFamily[];
   os_type: OsType;
   os_version: string | null;
   ip_address: string | null;
@@ -101,7 +103,22 @@ export interface AlertEvent {
   sent_at: string;
   channels: string[];
 }
+/** Must match FAMILIES in server/app/services/osfamily.py. */
+export const OS_FAMILIES = ["windows", "linux", "macos", "debian_based", "ubuntu", "kali", "debian", "redhat"] as const;
+export type OsFamily = (typeof OS_FAMILIES)[number];
+export const OS_FAMILY_LABELS: Record<OsFamily, string> = {
+  windows: "Windows",
+  linux: "Linux (all)",
+  macos: "macOS",
+  debian_based: "Debian-based (Debian, Ubuntu, Kali…)",
+  ubuntu: "Ubuntu",
+  kali: "Kali",
+  debian: "Debian",
+  redhat: "Red Hat family (RHEL, Rocky, Alma…)",
+};
+
 export interface RiskFilters {
+  os?: OsFamily | "";
   severity?: Severity | "";
   status?: RiskStatus | "";
   agent_id?: string;

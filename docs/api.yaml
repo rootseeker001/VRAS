@@ -135,6 +135,15 @@ paths:
             format: uuid
           - type: 'null'
           title: Agent Id
+      - name: os
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(windows|linux|macos|debian_based|ubuntu|kali|debian|redhat)$
+          - type: 'null'
+          title: Os
       - name: search
         in: query
         required: false
@@ -256,6 +265,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/machines/{agent_id}:
+    patch:
+      tags:
+      - Dashboard
+      summary: Rename Machine
+      description: 'Give a machine a name of your own (empty clears it). Hostnames are not unique, so
+        this is
+
+        how an admin tells two machines called "kali" apart.'
+      operationId: rename_machine_api_v1_machines__agent_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Agent Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineRename'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     delete:
       tags:
       - Dashboard
@@ -788,6 +843,17 @@ components:
         hostname:
           type: string
           title: Hostname
+        display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Name
+        os_families:
+          items:
+            type: string
+          type: array
+          title: Os Families
+          default: []
         os_type:
           type: string
           title: Os Type
@@ -823,6 +889,16 @@ components:
       - is_active
       - risk_summary
       title: MachineOut
+    MachineRename:
+      properties:
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Display Name
+      type: object
+      title: MachineRename
     MachinesResponse:
       properties:
         items:

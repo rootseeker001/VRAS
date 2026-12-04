@@ -90,13 +90,19 @@ class RiskSummary(BaseModel):
 
 class MachineOut(BaseModel):
     agent_id: UUID
-    hostname: str
+    hostname: str  # as reported by the machine
+    display_name: str | None = None  # the admin's own name for it, if set
+    os_families: list[str] = []  # e.g. ["linux", "debian_based", "kali"]: what the OS filter matches
     os_type: str
     os_version: str | None
     ip_address: str | None
     last_seen_at: datetime | None
     is_active: bool
     risk_summary: RiskSummary
+
+
+class MachineRename(BaseModel):
+    display_name: str | None = Field(default=None, max_length=60)  # empty or null clears it
 
 
 class MachinesResponse(BaseModel):

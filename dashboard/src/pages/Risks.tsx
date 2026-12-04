@@ -4,8 +4,8 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { EmptyState, ErrorBox, PageHeader, ScoreChip, SeverityBadge, Spinner, StatusBadge } from "../components/ui";
 import { api } from "../lib/api";
-import { atLeast, formatCvss, formatEpss, machineLabels, nvdUrl, statusLabel, toCsv } from "../lib/format";
-import { SEVERITIES, STATUSES, type RiskFilters, type RiskStatus, type Severity } from "../lib/types";
+import { atLeast, formatCvss, formatEpss, machineDetail, machineLabels, nvdUrl, presentFamilies, statusLabel, toCsv } from "../lib/format";
+import { OS_FAMILIES, OS_FAMILY_LABELS, SEVERITIES, STATUSES, type OsFamily, type RiskFilters, type RiskStatus, type Severity } from "../lib/types";
 
 const PAGE_SIZE = 50;
 const EXPORT_MAX_PAGES = 10; // 2000 rows
@@ -28,6 +28,7 @@ export function Risks() {
   const statusParam = params.get("status");
   const status = (statusParam === null ? "open" : statusParam === "all" ? "" : statusParam) as RiskStatus | "";
   const agentId = params.get("agent_id") ?? "";
+  const os = (params.get("os") ?? "") as OsFamily | "";
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
   const [searchInput, setSearchInput] = useState(params.get("search") ?? "");
   const search = useDebounced(searchInput.trim(), 350);
@@ -55,14 +56,18 @@ export function Risks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  const filters: RiskFilters = { severity, status, agent_id: agentId, search: params.get("search") ?? "", page, page_size: PAGE_SIZE };
+  const filters: RiskFilters = { severity, status, agent_id: agentId, os, search: params.get("search") ?? "", page, page_size: PAGE_SIZE };
   const risks = useQuery({
     queryKey: ["risks", org?.id, filters],
     queryFn: () => api.risks(filters),
     placeholderData: keepPreviousData,
   });
   const machines = useQuery({ queryKey: ["machines", org?.id], queryFn: api.machines });
-  const labels = machineLabels(machines.data?.items ?? []);
+  const allMachines = machines.data?.items ?? [];
+  const labels = machineLabels(allMachines);
+  const byId = new Map(allMachines.map((m) => [m.agent_id, m]));
+  const osOptions = presentFamilies(allMachines, OS_FAMILIES);
+  const machineOptions = os ? allMachines.filter((m) => m.os_families.includes(os)) : allMachines;
 
   const update = useMutation({
     mutationFn: ({ id, status }: { id: string; status: RiskStatus }) => api.setRiskStatus(id, status),
@@ -113,7 +118,7 @@ export function Risks() {
         }
       />
 
-      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <label htmlFor="f-search" className="label">
             Search
@@ -145,14 +150,40 @@ export function Risks() {
           </select>
         </div>
         <div>
+          <label htmlFor="f-os" className="label">
+            Operating system
+          </label>
+          <select
+            id="f-os"
+            className="input"
+            value={os}
+            onChange={(e) => {
+              // a machine picked earlier may not belong to the new family: reset it with the page
+              const next = new URLSearchParams(params);
+              if (e.target.value) next.set("os", e.target.value);
+              else next.delete("os");
+              next.delete("agent_id");
+              next.delete("page");
+              setParams(next, { replace: true });
+            }}
+          >
+            <option value="">All systems</option>
+            {osOptions.map((f) => (
+              <option key={f} value={f}>
+                {OS_FAMILY_LABELS[f]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
           <label htmlFor="f-machine" className="label">
             Machine
           </label>
           <select id="f-machine" className="input" value={agentId} onChange={(e) => setParam("agent_id", e.target.value)}>
             <option value="">All machines</option>
-            {machines.data?.items.map((m) => (
+            {machineOptions.map((m) => (
               <option key={m.agent_id} value={m.agent_id}>
-                {labels.get(m.agent_id) ?? m.hostname}
+                {labels.get(m.agent_id) ?? m.hostname} — {machineDetail(m)}
               </option>
             ))}
           </select>
@@ -211,7 +242,10 @@ export function Risks() {
                         <td className="px-3 py-2">
                           {r.package_name} <span className="text-slate-500">{r.package_version}</span>
                         </td>
-                        <td className="px-3 py-2">{labels.get(r.agent_id) ?? r.hostname}</td>
+                        <td className="px-3 py-2">
+                          {labels.get(r.agent_id) ?? r.hostname}
+                          {byId.get(r.agent_id) && <div className="text-xs text-slate-500">{machineDetail(byId.get(r.agent_id)!)}</div>}
+                        </td>
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                           {canEdit ? (
                             <select

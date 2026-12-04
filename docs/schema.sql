@@ -47,7 +47,9 @@ CREATE TABLE agents (
     id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     org_id          UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     token_hash      TEXT NOT NULL UNIQUE,          -- bcrypt hash of agent token (never store raw)
-    hostname        TEXT NOT NULL,
+    hostname        TEXT NOT NULL,                 -- as reported; NOT unique (many machines are "kali")
+    display_name    TEXT CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 60),
+                                                   -- the admin's own name for the machine, shown instead
     os_type         TEXT NOT NULL CHECK (os_type IN ('linux', 'windows', 'macos')),
     os_version      TEXT,
     ip_address      INET,

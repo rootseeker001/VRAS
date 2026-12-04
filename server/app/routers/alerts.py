@@ -93,7 +93,7 @@ async def list_events(
 ) -> list[AlertEventOut]:
     rows = await conn.execute(
         text(
-            """SELECT e.id, e.cve_id, a.hostname, r.name AS rule_name, e.sent_at, e.channels
+            """SELECT e.id, e.cve_id, COALESCE(a.display_name, a.hostname) AS hostname, r.name AS rule_name, e.sent_at, e.channels
                FROM alert_events e
                JOIN alert_rules r ON r.id = e.rule_id
                LEFT JOIN agents a ON a.id = e.agent_id

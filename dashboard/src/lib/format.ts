@@ -55,26 +55,49 @@ export function toCsv(rows: (string | number | boolean | null)[][]): string {
   return rows.map((r) => r.map(cell).join(",")).join("\r\n");
 }
 
+type LabelledMachine = {
+  agent_id: string;
+  hostname: string;
+  display_name?: string | null;
+  ip_address: string | null;
+  os_version?: string | null;
+  os_type?: string;
+};
+
+const nameOf = (m: LabelledMachine) => m.display_name?.trim() || m.hostname;
+
 /**
- * Display names for machines. Hostnames are not unique (two Kali boxes are both "kali"), so a
- * hostname shared by several machines gets its IP, or a short id when the IP is shared too.
+ * Display names for machines. Neither hostnames nor IPs are unique (two Kali VMs are both "kali",
+ * and VirtualBox gives every VM 10.0.2.15), so a name an admin set is used as is, and a name shared
+ * by several machines gets its IP, or a short id when the IP is shared too.
  */
-export function machineLabels(machines: { agent_id: string; hostname: string; ip_address: string | null }[]): Map<string, string> {
-  const byHost = new Map<string, typeof machines>();
+export function machineLabels(machines: LabelledMachine[]): Map<string, string> {
+  const byName = new Map<string, LabelledMachine[]>();
   for (const m of machines) {
-    const key = m.hostname.toLowerCase();
-    byHost.set(key, [...(byHost.get(key) ?? []), m]);
+    const key = nameOf(m).toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), m]);
   }
   const out = new Map<string, string>();
-  for (const group of byHost.values()) {
+  for (const group of byName.values()) {
     for (const m of group) {
       if (group.length === 1) {
-        out.set(m.agent_id, m.hostname);
+        out.set(m.agent_id, nameOf(m));
         continue;
       }
       const ipShared = !m.ip_address || group.some((o) => o !== m && o.ip_address === m.ip_address);
-      out.set(m.agent_id, `${m.hostname} (${ipShared ? `#${m.agent_id.slice(0, 4)}` : m.ip_address})`);
+      out.set(m.agent_id, `${nameOf(m)} (${ipShared ? `#${m.agent_id.slice(0, 4)}` : m.ip_address})`);
     }
   }
   return out;
+}
+
+/** The facts that help tell machines apart: "Kali GNU/Linux Rolling · 10.0.2.15" (+ "· #a3f2" with withId). */
+export function machineDetail(m: LabelledMachine, withId = false): string {
+  return [m.os_version || m.os_type, m.ip_address, withId ? `#${m.agent_id.slice(0, 4)}` : null].filter(Boolean).join(" · ");
+}
+
+/** The OS filter options worth showing: only families that at least one machine belongs to. */
+export function presentFamilies<T extends string>(machines: { os_families: T[] }[], order: readonly T[]): T[] {
+  const seen = new Set(machines.flatMap((m) => m.os_families));
+  return order.filter((f) => seen.has(f));
 }

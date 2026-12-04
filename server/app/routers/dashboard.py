@@ -12,6 +12,7 @@ from app.errors import ApiError
 from app.schemas.api import (
     DashboardSummary,
     MachineOut,
+    MachineRename,
     MachinesResponse,
     RiskScoreOut,
     RisksListResponse,
@@ -20,6 +21,7 @@ from app.schemas.api import (
     TopCve,
     TrendPoint,
 )
+from app.services.osfamily import FAMILIES, families
 from app.services.pipeline import refresh_daily_counts
 
 router = APIRouter(tags=["Dashboard"])
@@ -29,7 +31,7 @@ SEVERITIES = ("critical", "high", "medium", "low")
 _RISK_SELECT = """
     SELECT r.id, r.cve_id, c.description AS cve_description,
            COALESCE(p.source_package, p.name) AS package_name, COALESCE(p.source_version, p.version) AS package_version,
-           r.agent_id, a.hostname, r.cvss_score, r.epss_score, r.has_exploit,
+           r.agent_id, COALESCE(a.display_name, a.hostname) AS hostname, r.cvss_score, r.epss_score, r.has_exploit,
            r.final_score, r.severity_label, r.status, r.resolved_at, r.computed_at
     FROM risk_scores r
     JOIN cves c ON c.cve_id = r.cve_id
@@ -134,6 +136,7 @@ async def list_risks(
         default=None, pattern="^(open|acknowledged|resolved|false_positive)$"
     ),
     agent_id: UUID | None = None,
+    os: str | None = Query(default=None, pattern="^(" + "|".join(FAMILIES) + ")$"),
     search: str | None = Query(default=None, max_length=100),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=10, le=200),
@@ -151,6 +154,18 @@ async def list_risks(
     if agent_id:
         where.append("r.agent_id = :agent")
         params["agent"] = agent_id
+    if os:
+        # The family rules live in Python (services/osfamily.py), so resolve them to machine ids.
+        machines = (
+            await conn.execute(
+                text("SELECT id, os_type, os_version FROM agents WHERE org_id = :o"), {"o": org.org_id}
+            )
+        ).all()
+        ids = [m.id for m in machines if os in families(m.os_type, m.os_version)]
+        if not ids:
+            return RisksListResponse(items=[], total=0, page=page, page_size=page_size)
+        where.append("r.agent_id = ANY(CAST(:os_ids AS uuid[]))")
+        params["os_ids"] = ids
     if search and search.strip():
         where.append("(r.cve_id ILIKE :q ESCAPE '\\' OR p.name ILIKE :q ESCAPE '\\' OR p.source_package ILIKE :q ESCAPE '\\')")
         params["q"] = _like_pattern(search.strip())
@@ -210,7 +225,7 @@ async def list_machines(
 ) -> MachinesResponse:
     rows = await conn.execute(
         text(
-            """SELECT a.id, a.hostname, a.os_type, a.os_version, host(a.ip_address) AS ip_address,
+            """SELECT a.id, a.hostname, a.display_name, a.os_type, a.os_version, host(a.ip_address) AS ip_address,
                       a.last_seen_at, a.is_active,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'CRITICAL') AS critical,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'HIGH') AS high,
@@ -218,7 +233,7 @@ async def list_machines(
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'LOW') AS low
                FROM agents a LEFT JOIN risk_scores r ON r.agent_id = a.id
                WHERE a.org_id = :o
-               GROUP BY a.id ORDER BY lower(a.hostname)"""
+               GROUP BY a.id ORDER BY lower(COALESCE(a.display_name, a.hostname)), a.created_at"""
         ),
         {"o": org.org_id},
     )
@@ -226,6 +241,8 @@ async def list_machines(
         MachineOut(
             agent_id=r.id,
             hostname=r.hostname,
+            display_name=r.display_name,
+            os_families=families(r.os_type, r.os_version),
             os_type=r.os_type,
             os_version=r.os_version,
             ip_address=r.ip_address,
@@ -236,6 +253,26 @@ async def list_machines(
         for r in rows
     ]
     return MachinesResponse(items=items, total=len(items))
+
+
+@router.patch("/machines/{agent_id}", response_model=MachineOut)
+async def rename_machine(
+    agent_id: UUID,
+    body: MachineRename,
+    org: OrgCtx = Depends(require_role("admin")),
+    conn: AsyncConnection = Depends(get_conn),
+) -> MachineOut:
+    """Give a machine a name of your own (empty clears it). Hostnames are not unique, so this is
+    how an admin tells two machines called "kali" apart."""
+    name = (body.display_name or "").strip() or None
+    updated = await conn.execute(
+        text("UPDATE agents SET display_name = :n WHERE id = :a AND org_id = :o RETURNING id"),
+        {"n": name, "a": agent_id, "o": org.org_id},
+    )
+    if updated.first() is None:
+        raise ApiError(404, "MACHINE_NOT_FOUND", "Machine not found")
+    machines = await list_machines(org=org, conn=conn)
+    return next(m for m in machines.items if m.agent_id == agent_id)
 
 
 @router.delete("/machines/{agent_id}", status_code=204)

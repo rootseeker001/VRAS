@@ -5,6 +5,7 @@ import type {
   AlertRule,
   DashboardSummary,
   Me,
+  Machine,
   MachinesResponse,
   Org,
   OrgToken,
@@ -93,10 +94,11 @@ export const api = {
   risks: (f: RiskFilters) =>
     request<RisksPage>(
       "GET",
-      `/risks${buildQuery({ severity: f.severity, status: f.status, agent_id: f.agent_id, search: f.search, page: f.page, page_size: f.page_size })}`,
+      `/risks${buildQuery({ severity: f.severity, status: f.status, agent_id: f.agent_id, os: f.os, search: f.search, page: f.page, page_size: f.page_size })}`,
     ),
   setRiskStatus: (id: string, status: RiskStatus) => request<Risk>("PATCH", `/risks/${id}`, { status }),
   machines: () => request<MachinesResponse>("GET", "/machines"),
+  renameMachine: (id: string, display_name: string | null) => request<Machine>("PATCH", `/machines/${id}`, { display_name }),
   deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),
   createOrgToken: () => request<OrgToken>("POST", "/org/tokens"),
   alertRules: () => request<AlertRule[]>("GET", "/alerts/rules"),
