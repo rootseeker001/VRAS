@@ -52,18 +52,16 @@ async def test_tokens_are_never_stored_in_plain_text(client, db):
     assert agent["agent_token"].startswith("vras_agent_")
 
 
-async def test_hostname_must_be_unique_per_org_ignoring_case(client, db):
+async def test_machines_may_share_a_hostname(client, db):
+    """Default hostnames like "kali" are common; the second one must still register."""
     admin = await onboard(client)
-    await register_machine(client, admin, "Web-01")
-    tok = (await client.post(f"{API}/org/tokens", headers=admin.h)).json()["org_token"]
-    dup = await client.post(f"{API}/agents/register", json={"org_token": tok, "hostname": "web-01", "os_type": "linux"})
-    assert dup.status_code == 409 and dup.json()["code"] == "HOSTNAME_TAKEN"
-    # the failed attempt did not burn the token
-    ok = await client.post(f"{API}/agents/register", json={"org_token": tok, "hostname": "web-02", "os_type": "linux"})
-    assert ok.status_code == 201
-    # the same hostname in a different org is fine
-    other = await onboard(client, "Other Inc")
-    assert (await register_machine(client, other, "web-01"))["agent_id"]
+    first = await register_machine(client, admin, "Kali")
+    second = await register_machine(client, admin, "kali")
+    assert first["agent_id"] != second["agent_id"]
+    machines = (await client.get(f"{API}/machines", headers=admin.h)).json()
+    assert [m["hostname"].lower() for m in machines["items"]] == ["kali", "kali"]
+    # each has its own token and its own data
+    assert first["agent_token"] != second["agent_token"]
 
 
 async def test_plan_agent_limit_is_enforced(client, db):

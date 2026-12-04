@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { EmptyState, ErrorBox, Modal, PageHeader, Spinner } from "../components/ui";
 import { api } from "../lib/api";
 import { API_URL } from "../lib/config";
-import { atLeast, isStale, timeAgo } from "../lib/format";
+import { copyText } from "../lib/clipboard";
+import { atLeast, isStale, machineLabels, timeAgo } from "../lib/format";
 import type { Machine } from "../lib/types";
 
 export function Machines() {
@@ -17,6 +18,7 @@ export function Machines() {
   const isAdmin = atLeast(org?.role, "admin");
 
   const q = useQuery({ queryKey: ["machines", org?.id], queryFn: api.machines, refetchInterval: 60_000 });
+  const labels = machineLabels(q.data?.items ?? []);
   const del = useMutation({
     mutationFn: (id: string) => api.deleteMachine(id),
     onSuccess: () => {
@@ -76,7 +78,7 @@ export function Machines() {
                     <tr key={m.agent_id} className="hover:bg-slate-50">
                       <td className="px-3 py-2 font-medium">
                         <Link className="text-sky-700 hover:underline" to={`/risks?agent_id=${m.agent_id}`}>
-                          {m.hostname}
+                          {labels.get(m.agent_id) ?? m.hostname}
                         </Link>
                       </td>
                       <td className="px-3 py-2">
@@ -136,24 +138,40 @@ export function Machines() {
 }
 
 function CopyBlock({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const box = useRef<HTMLDivElement>(null);
+  const pre = useRef<HTMLPreElement>(null);
+
+  async function copy() {
+    const ok = await copyText(text, box.current);
+    if (!ok && pre.current) {
+      // Last resort: select the text so Ctrl+C / long-press works.
+      const range = document.createRange();
+      range.selectNodeContents(pre.current);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+    setState(ok ? "copied" : "failed");
+    setTimeout(() => setState("idle"), ok ? 1500 : 6000);
+  }
+
   return (
-    <div>
+    <div ref={box}>
       <div className="mb-1 flex items-center justify-between">
         <span className="text-sm font-medium text-slate-700">{label}</span>
-        <button
-          className="text-xs text-sky-700 hover:underline"
-          onClick={() => {
-            void navigator.clipboard.writeText(text).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            });
-          }}
-        >
-          {copied ? "Copied" : "Copy"}
+        <button type="button" className="text-xs font-medium text-sky-700 hover:underline" onClick={() => void copy()}>
+          {state === "copied" ? "Copied ✓" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">{text}</pre>
+      <pre ref={pre} className="select-all overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">
+        {text}
+      </pre>
+      {state === "failed" && (
+        <p role="status" className="mt-1 text-xs text-amber-800">
+          Your browser blocked copying. The text is selected: press Ctrl+C (Cmd+C on Mac).
+        </p>
+      )}
     </div>
   );
 }
@@ -164,7 +182,7 @@ function AddMachine({ onClose }: { onClose: () => void }) {
   const token = gen.data?.org_token;
   const expires = gen.data ? new Date(gen.data.expires_at).toLocaleString() : "";
 
-  const linux = `sudo VRAS_SERVER=${API_URL} \\\n     VRAS_ORG_TOKEN=${token ?? "…"} \\\n     ./agent/linux/install.sh ./vras-agent`;
+  const linux = `sudo VRAS_SERVER=${API_URL} \\\n     VRAS_ORG_TOKEN=${token ?? "…"} \\\n     bash ./agent/linux/install.sh ./vras-agent`;
   const windows = `.\\install.ps1 -Server ${API_URL} -OrgToken ${token ?? "…"}`;
 
   return (
@@ -204,6 +222,7 @@ function AddMachine({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <CopyBlock label="Run on the machine" text={os === "linux" ? linux : windows} />
+          {token && <CopyBlock label="Token only" text={token} />}
           <p className="text-xs text-slate-600">
             Token expires {expires}. Treat it like a password: anyone who has it can enroll a machine into your organization until it is used. The machine appears here after it first reports.
           </p>

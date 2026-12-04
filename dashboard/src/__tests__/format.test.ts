@@ -1,4 +1,4 @@
-import { atLeast, formatCvss, formatEpss, isStale, statusLabel, timeAgo, toCsv } from "../lib/format";
+import { atLeast, formatCvss, formatEpss, isStale, machineLabels, statusLabel, timeAgo, toCsv } from "../lib/format";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
 
@@ -64,5 +64,28 @@ describe("toCsv", () => {
     expect(out).toContain("'-1");
     expect(out).toContain("'@SUM(A1)");
     expect(out.endsWith(",safe")).toBe(true);
+  });
+});
+
+describe("machineLabels", () => {
+  const m = (agent_id: string, hostname: string, ip_address: string | null) => ({ agent_id, hostname, ip_address });
+
+  it("leaves unique hostnames alone", () => {
+    const labels = machineLabels([m("aaaa1111", "web-01", "10.0.0.1"), m("bbbb2222", "db-01", null)]);
+    expect(labels.get("aaaa1111")).toBe("web-01");
+    expect(labels.get("bbbb2222")).toBe("db-01");
+  });
+
+  it("tells same-named machines apart by IP", () => {
+    const labels = machineLabels([m("aaaa1111", "kali", "10.0.0.1"), m("bbbb2222", "Kali", "10.0.0.2")]);
+    expect(labels.get("aaaa1111")).toBe("kali (10.0.0.1)");
+    expect(labels.get("bbbb2222")).toBe("Kali (10.0.0.2)");
+  });
+
+  it("falls back to a short id when the IP is shared or missing", () => {
+    const labels = machineLabels([m("aaaa1111", "kali", "10.0.0.1"), m("bbbb2222", "kali", "10.0.0.1"), m("cccc3333", "kali", null)]);
+    expect(labels.get("aaaa1111")).toBe("kali (#aaaa)");
+    expect(labels.get("bbbb2222")).toBe("kali (#bbbb)");
+    expect(labels.get("cccc3333")).toBe("kali (#cccc)");
   });
 });

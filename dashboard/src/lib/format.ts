@@ -54,3 +54,27 @@ export function toCsv(rows: (string | number | boolean | null)[][]): string {
   };
   return rows.map((r) => r.map(cell).join(",")).join("\r\n");
 }
+
+/**
+ * Display names for machines. Hostnames are not unique (two Kali boxes are both "kali"), so a
+ * hostname shared by several machines gets its IP, or a short id when the IP is shared too.
+ */
+export function machineLabels(machines: { agent_id: string; hostname: string; ip_address: string | null }[]): Map<string, string> {
+  const byHost = new Map<string, typeof machines>();
+  for (const m of machines) {
+    const key = m.hostname.toLowerCase();
+    byHost.set(key, [...(byHost.get(key) ?? []), m]);
+  }
+  const out = new Map<string, string>();
+  for (const group of byHost.values()) {
+    for (const m of group) {
+      if (group.length === 1) {
+        out.set(m.agent_id, m.hostname);
+        continue;
+      }
+      const ipShared = !m.ip_address || group.some((o) => o !== m && o.ip_address === m.ip_address);
+      out.set(m.agent_id, `${m.hostname} (${ipShared ? `#${m.agent_id.slice(0, 4)}` : m.ip_address})`);
+    }
+  }
+  return out;
+}

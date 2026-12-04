@@ -5,7 +5,6 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.db import get_conn
@@ -61,28 +60,25 @@ async def register_agent(
         )
 
     agent_token = new_token(AGENT_TOKEN_PREFIX)
-    try:
-        agent = (
-            await conn.execute(
-                text(
-                    """INSERT INTO agents (org_id, token_hash, hostname, os_type, os_version, ip_address)
-                       VALUES (:o, :h, :host, :os, :osv, CAST(:ip AS inet))
-                       RETURNING id, created_at"""
-                ),
-                {
-                    "o": token_row.org_id,
-                    "h": hash_token(agent_token),
-                    "host": body.hostname,
-                    "os": body.os_type,
-                    "osv": body.os_version,
-                    "ip": str(body.ip_address) if body.ip_address else None,
-                },
-            )
-        ).one()
-    except IntegrityError as exc:  # unique (org, lower(hostname))
-        raise ApiError(
-            409, "HOSTNAME_TAKEN", "A machine with this hostname is already registered"
-        ) from exc
+    # Hostnames are not unique: "kali", "ubuntu" and "DESKTOP-ABC123" are defaults many machines
+    # share, and refusing them blocked real installs. Each machine is identified by its agent id.
+    agent = (
+        await conn.execute(
+            text(
+                """INSERT INTO agents (org_id, token_hash, hostname, os_type, os_version, ip_address)
+                   VALUES (:o, :h, :host, :os, :osv, CAST(:ip AS inet))
+                   RETURNING id, created_at"""
+            ),
+            {
+                "o": token_row.org_id,
+                "h": hash_token(agent_token),
+                "host": body.hostname,
+                "os": body.os_type,
+                "osv": body.os_version,
+                "ip": str(body.ip_address) if body.ip_address else None,
+            },
+        )
+    ).one()
 
     await conn.execute(
         text("UPDATE org_tokens SET used_at = NOW(), used_by_agent_id = :a WHERE id = :t"),

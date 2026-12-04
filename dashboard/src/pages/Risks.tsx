@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { EmptyState, ErrorBox, PageHeader, ScoreChip, SeverityBadge, Spinner, StatusBadge } from "../components/ui";
 import { api } from "../lib/api";
-import { atLeast, formatCvss, formatEpss, nvdUrl, statusLabel, toCsv } from "../lib/format";
+import { atLeast, formatCvss, formatEpss, machineLabels, nvdUrl, statusLabel, toCsv } from "../lib/format";
 import { SEVERITIES, STATUSES, type RiskFilters, type RiskStatus, type Severity } from "../lib/types";
 
 const PAGE_SIZE = 50;
@@ -62,6 +62,7 @@ export function Risks() {
     placeholderData: keepPreviousData,
   });
   const machines = useQuery({ queryKey: ["machines", org?.id], queryFn: api.machines });
+  const labels = machineLabels(machines.data?.items ?? []);
 
   const update = useMutation({
     mutationFn: ({ id, status }: { id: string; status: RiskStatus }) => api.setRiskStatus(id, status),
@@ -76,12 +77,12 @@ export function Risks() {
     setExporting(true);
     try {
       const rows: (string | number | boolean | null)[][] = [
-        ["cve_id", "severity", "score", "cvss", "epss", "public_exploit", "package", "version", "machine", "status", "description"],
+        ["no", "cve_id", "severity", "score", "cvss", "epss", "public_exploit", "package", "version", "machine", "status", "description"],
       ];
       for (let p = 1; p <= EXPORT_MAX_PAGES; p++) {
         const res = await api.risks({ ...filters, page: p, page_size: 200 });
-        for (const r of res.items) {
-          rows.push([r.cve_id, r.severity_label, r.final_score, r.cvss_score, r.epss_score, r.has_exploit, r.package_name, r.package_version, r.hostname, r.status, r.cve_description]);
+        for (const [i, r] of res.items.entries()) {
+          rows.push([(p - 1) * 200 + i + 1, r.cve_id, r.severity_label, r.final_score, r.cvss_score, r.epss_score, r.has_exploit, r.package_name, r.package_version, r.hostname, r.status, r.cve_description]);
         }
         if (p * 200 >= res.total) break;
       }
@@ -151,7 +152,7 @@ export function Risks() {
             <option value="">All machines</option>
             {machines.data?.items.map((m) => (
               <option key={m.agent_id} value={m.agent_id}>
-                {m.hostname}
+                {labels.get(m.agent_id) ?? m.hostname}
               </option>
             ))}
           </select>
@@ -171,6 +172,9 @@ export function Risks() {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
+                    <th className="px-3 py-2 text-right" scope="col" title="Serial number">
+                      #
+                    </th>
                     <th className="px-3 py-2">CVE</th>
                     <th className="px-3 py-2">Severity</th>
                     <th className="px-3 py-2">Score</th>
@@ -182,9 +186,10 @@ export function Risks() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.items.map((r) => (
+                  {data.items.map((r, i) => (
                     <Fragment key={r.id}>
                       <tr className="cursor-pointer hover:bg-slate-50" onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{(page - 1) * PAGE_SIZE + i + 1}</td>
                         <td className="whitespace-nowrap px-3 py-2 font-mono">
                           <button className="text-left text-sky-700 hover:underline" aria-expanded={expanded === r.id} aria-label={`Details for ${r.cve_id}`}>
                             {r.cve_id}
@@ -206,7 +211,7 @@ export function Risks() {
                         <td className="px-3 py-2">
                           {r.package_name} <span className="text-slate-500">{r.package_version}</span>
                         </td>
-                        <td className="px-3 py-2">{r.hostname}</td>
+                        <td className="px-3 py-2">{labels.get(r.agent_id) ?? r.hostname}</td>
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                           {canEdit ? (
                             <select
@@ -229,7 +234,7 @@ export function Risks() {
                       </tr>
                       {expanded === r.id && (
                         <tr className="bg-slate-50">
-                          <td colSpan={8} className="px-4 py-3 text-sm text-slate-700">
+                          <td colSpan={9} className="px-4 py-3 text-sm text-slate-700">
                             <p>{r.cve_description}</p>
                             <p className="mt-2 text-xs text-slate-500">
                               <a className="text-sky-700 hover:underline" href={nvdUrl(r.cve_id)} target="_blank" rel="noreferrer">
