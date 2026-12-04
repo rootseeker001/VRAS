@@ -90,6 +90,11 @@ async def vacuum_feed_tables(engine: AsyncEngine) -> None:
         conn = await conn.execution_options(isolation_level="AUTOCOMMIT")  # VACUUM can't run in a transaction
         for table in ("cves", "cpe_matches", "distro_fixes"):
             await conn.execute(text(f"VACUUM (ANALYZE) {table}"))
+        # VACUUM makes dead space reusable but never shrinks indexes. The daily EPSS replace and
+        # the NVD rewrites bloated three indexes from ~35 MB to ~60 MB in one day on real data,
+        # so rebuild the churned ones (a few seconds each; writers wait, readers don't).
+        for table in ("epss_scores", "cpe_matches"):
+            await conn.execute(text(f"REINDEX TABLE {table}"))
 
 
 # ------------------------------------------------------------------ NVD

@@ -113,5 +113,5 @@ database tests are skipped locally and **fail** in CI. `docs/api.yaml` is genera
 First full sync from 2023: 225,700 CVEs, 850,000 CPE matches, 225,000 EPSS scores, about 3,000
 exploit references = **445 MB** of the 500 MB free tier, about 13 minutes of NVD downloading with an
 API key. That leaves little room: upgrade the Supabase plan (or raise `NVD_MIN_YEAR` to 2024) before
-adding many customers. The sync runs `VACUUM` itself afterwards and stops at `DB_SIZE_LIMIT_MB`.
+adding many customers. The sync runs `VACUUM` and rebuilds the churned indexes (`REINDEX`) itself afterwards (without that, the EPSS/CPE indexes grew ~35 MB in a day) and stops at `DB_SIZE_LIMIT_MB`.
 Interrupted first downloads resume from the date window that failed.
