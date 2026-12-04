@@ -10,6 +10,12 @@ def test_rescore_runs_against_the_database(database, capsys):
     assert "rescored" in capsys.readouterr().out
 
 
+def test_ubuntu_sync_needs_a_data_directory(monkeypatch, capsys):
+    monkeypatch.delenv("UBUNTU_OSV_DIR", raising=False)
+    assert cli.main(["sync", "ubuntu"]) == 2
+    assert "UBUNTU_OSV_DIR" in capsys.readouterr().err
+
+
 def test_unknown_commands_are_rejected():
     with pytest.raises(SystemExit):
         cli.main(["sync", "bogus"])

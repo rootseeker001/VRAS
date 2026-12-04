@@ -1,7 +1,7 @@
 name: Sync threat feeds
 
-# Downloads CVEs (NVD), exploit probabilities (EPSS) and public-exploit flags
-# (ExploitDB) into the database, then re-scores every machine.
+# Downloads CVEs (NVD), exploit probabilities (EPSS), public-exploit flags (ExploitDB,
+# CISA KEV) and Debian/Ubuntu fix data into the database, then re-scores every machine.
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
 #   DATABASE_URL  - the Supabase *session pooler* connection string
 #                   (GitHub runners have no IPv6, so the direct db.<ref>.supabase.co host won't work)
@@ -41,6 +41,17 @@ jobs:
           if [ -z "$DATABASE_URL" ]; then
             echo "::error::Repository secret DATABASE_URL is not set"; exit 1
           fi
+      - name: Fetch Ubuntu security data (sparse clone, CVE records only)
+        env:
+          MIN_YEAR: "2023"
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/canonical/ubuntu-security-notices.git "$RUNNER_TEMP/usn"
+          cd "$RUNNER_TEMP/usn"
+          dirs=""
+          for y in $(seq "$MIN_YEAR" "$(date +%Y)"); do dirs="$dirs osv/cve/$y"; done
+          git sparse-checkout set --no-cone $dirs
+          echo "UBUNTU_OSV_DIR=$RUNNER_TEMP/usn" >> "$GITHUB_ENV"
       - name: Sync feeds and re-score
         working-directory: server
         env:

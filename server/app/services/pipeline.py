@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.config import Settings, get_settings
 from app.services import notifier
 from app.services.cpe import parse_cpe23
-from app.services.matcher import CpeRow, PackageRef, candidate_products, match_all
+from app.services.distro import drop_fixed, parse_distro
+from app.services.matcher import CpeRow, PackageRef, candidate_products, group_by_source, match_all, source_name
 from app.services.scoring import compute_score, meets_threshold, severity_for
 
 log = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ class ProcessResult:
     findings: int
     new_findings: int
     alerts: int
+    suppressed: int = 0  # CVEs dropped because the machine's distro already fixed them
 
 
 async def _load_cpe_rows(conn: AsyncConnection, products: set[str]) -> dict[str, list[CpeRow]]:
@@ -118,6 +120,19 @@ async def _load_cpe_rows(conn: AsyncConnection, products: set[str]) -> dict[str,
             )
         )
     return by_product
+
+
+async def _load_distro_fixes(
+    conn: AsyncConnection, distro: str, sources: set[str]
+) -> dict[tuple[str, str], str]:
+    result = await conn.execute(
+        text(
+            """SELECT source_package, cve_id, fixes FROM distro_fixes
+               WHERE distro = :d AND source_package = ANY(CAST(:s AS text[]))"""
+        ),
+        {"d": distro, "s": sorted(sources)},
+    )
+    return {(r.source_package, r.cve_id): r.fixes for r in result}
 
 
 async def _load_cve_signals(conn: AsyncConnection, cve_ids: list[str]) -> dict[str, dict]:
@@ -195,7 +210,7 @@ async def process_agent(
         )
         agent = (
             await conn.execute(
-                text("SELECT id, org_id, hostname FROM agents WHERE id = :a"), {"a": agent_id}
+                text("SELECT id, org_id, hostname, os_version FROM agents WHERE id = :a"), {"a": agent_id}
             )
         ).first()
         if agent is None:
@@ -214,11 +229,26 @@ async def process_agent(
             PackageRef(r.id, r.name, r.version, r.install_source, r.vendor, r.source_package)
             for r in pkg_rows
         ]
-        names = {p.id: f"{p.name} {p.version}" for p in packages}
+        # One representative per source package (12 ffmpeg libraries are one ffmpeg finding, not 12).
+        reps = group_by_source(packages)
+        by_id = {p.id: p for p in reps}
+        names = {p.id: f"{p.source_package or p.name} {p.version}" for p in reps}
 
-        products = candidate_products(packages)
+        products = candidate_products(reps)
         by_product = await _load_cpe_rows(conn, products) if products else {}
-        matches = match_all(packages, by_product)
+        matches = match_all(reps, by_product)
+
+        # Drop what the machine's own distro has already patched (NVD cannot see backports).
+        suppressed = 0
+        distro = parse_distro(agent.os_version)
+        if distro and matches:
+            matched = {by_id[i] for i in matches}
+            sources = {source_name(p) for p in matched if p.install_source == "dpkg"}
+            if sources:
+                fixes = await _load_distro_fixes(conn, distro.id, sources)
+                matches, suppressed = drop_fixed(by_id, matches, fixes, distro)
+                if suppressed:
+                    log.info("%s: %d findings already fixed by %s", agent.hostname, suppressed, distro.id)
 
         all_cves = sorted({c for cves in matches.values() for c in cves})
         signals = await _load_cve_signals(conn, all_cves) if all_cves else {}
@@ -324,7 +354,12 @@ async def process_agent(
                     {"ids": [str(i) for i in event_ids]},
                 )
 
-    return ProcessResult(findings=len(upserted), new_findings=len([r for r in upserted if r.inserted]), alerts=alert_count)
+    return ProcessResult(
+        findings=len(upserted),
+        new_findings=len([r for r in upserted if r.inserted]),
+        alerts=alert_count,
+        suppressed=suppressed,
+    )
 
 
 async def rescore_all(engine: AsyncEngine, settings: Settings | None = None) -> int:

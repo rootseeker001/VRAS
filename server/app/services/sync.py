@@ -16,7 +16,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
-from app.services.feeds import epss, exploitdb, nvd
+from pathlib import Path
+
+from app.services.feeds import debian_tracker, epss, exploitdb, kev, nvd, ubuntu_osv
+from app.services.feeds.distrofixes import replace_distro_fixes
 
 log = logging.getLogger(__name__)
 
@@ -85,7 +88,7 @@ async def vacuum_feed_tables(engine: AsyncEngine) -> None:
     and on the 500 MB free tier that lag is the difference between fitting and not fitting."""
     async with engine.connect() as conn:
         conn = await conn.execution_options(isolation_level="AUTOCOMMIT")  # VACUUM can't run in a transaction
-        for table in ("cves", "cpe_matches"):
+        for table in ("cves", "cpe_matches", "distro_fixes"):
             await conn.execute(text(f"VACUUM (ANALYZE) {table}"))
 
 
@@ -203,3 +206,48 @@ async def sync_exploitdb(
         return len(refs), {}
 
     return await run_job(engine, "exploitdb", work)
+
+
+# ------------------------------------------------------------------ CISA KEV / distro fixes
+
+
+async def sync_kev(engine: AsyncEngine, settings: Settings, client: httpx.AsyncClient) -> int:
+    async def work() -> tuple[int, dict]:
+        doc = await kev.download(client, settings.kev_url_list)
+        entries = kev.parse_kev(doc)
+        if not entries:
+            raise RuntimeError("The KEV catalog contained no entries")
+        async with engine.begin() as conn:
+            tracked = await kev.store_kev(conn, entries)
+        return tracked, {"catalog_size": len(entries), "catalog_version": doc.get("catalogVersion")}
+
+    return await run_job(engine, "kev", work)
+
+
+async def sync_debian(engine: AsyncEngine, settings: Settings, client: httpx.AsyncClient) -> int:
+    async def work() -> tuple[int, dict]:
+        data = await debian_tracker.download(client, settings.debian_tracker_url)
+        rows = debian_tracker.parse_tracker(data)
+        del data  # the raw tracker is large; free it before storing
+        if not rows:
+            raise RuntimeError("The Debian tracker contained no fixed CVEs")
+        async with engine.begin() as conn:
+            stored = await replace_distro_fixes(conn, debian_tracker.DISTRO, rows)
+        await check_db_size(engine, settings.db_size_limit_mb)
+        return stored, {"parsed": len(rows)}
+
+    return await run_job(engine, "debian", work)
+
+
+async def sync_ubuntu(engine: AsyncEngine, settings: Settings) -> int:
+    async def work() -> tuple[int, dict]:
+        root = Path(settings.ubuntu_osv_dir)
+        rows = list(ubuntu_osv.iter_rows(root, settings.nvd_min_year))
+        if not rows:
+            raise RuntimeError(f"No Ubuntu CVE records found under {root}")
+        async with engine.begin() as conn:
+            stored = await replace_distro_fixes(conn, ubuntu_osv.DISTRO, rows)
+        await check_db_size(engine, settings.db_size_limit_mb)
+        return stored, {"parsed": len(rows)}
+
+    return await run_job(engine, "ubuntu", work)

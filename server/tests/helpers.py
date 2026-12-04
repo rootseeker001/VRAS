@@ -59,14 +59,16 @@ async def add_member(engine, org_id: str, role: str) -> User:
     return user
 
 
-async def register_machine(client, admin: User, hostname="web-01", os_type="linux") -> dict:
+async def register_machine(
+    client, admin: User, hostname="web-01", os_type="linux", os_version="Ubuntu 22.04"
+) -> dict:
     """Admin creates an invite token; the machine exchanges it for an agent token."""
     tok = await client.post("/api/v1/org/tokens", headers=admin.h)
     assert tok.status_code == 201, tok.text
     reg = await client.post(
         "/api/v1/agents/register",
         json={"org_token": tok.json()["org_token"], "hostname": hostname, "os_type": os_type,
-              "os_version": "Ubuntu 22.04", "ip_address": "10.0.1.42"},
+              "os_version": os_version, "ip_address": "10.0.1.42"},
     )  # fmt: skip
     assert reg.status_code == 201, reg.text
     body = reg.json()

@@ -202,6 +202,36 @@ def candidates_for(pkg: PackageRef) -> list[Candidate]:
     return candidates
 
 
+def source_name(pkg: PackageRef) -> str:
+    """The upstream source a distro package was built from (its own name if it has none)."""
+    return (pkg.source_package or pkg.name).lower()
+
+
+def group_by_source(packages: Iterable[PackageRef]) -> list[PackageRef]:
+    """Collapse sibling binary packages into one representative per source package.
+
+    Debian/Ubuntu/RPM split one upstream project into many packages (libavcodec62,
+    libavformat62, ... all come from "ffmpeg"). CVEs are about the project, so
+    matching each sibling separately reports the same CVE a dozen times. Siblings
+    are grouped by (source, upstream version): two versions of the same source
+    installed side by side stay separate, as they should.
+    Non-distro packages (pip, npm, Windows, kernel) pass through unchanged.
+    """
+    groups: dict[tuple[str, str, str], list[PackageRef]] = {}
+    out: list[PackageRef] = []
+    for p in packages:
+        if p.install_source in ("dpkg", "rpm"):
+            key = (p.install_source, source_name(p), upstream_version(p.version, p.install_source))
+            groups.setdefault(key, []).append(p)
+        else:
+            out.append(p)
+    for (_, src, _), members in groups.items():
+        # The package named like the source is the clearest representative; otherwise the first by name.
+        members.sort(key=lambda m: (m.name.lower() != src, m.name))
+        out.append(members[0])
+    return out
+
+
 def candidate_products(packages: Iterable[PackageRef]) -> set[str]:
     """Every product name to look up in cpe_matches (one SQL query for a whole machine)."""
     return {c.product for p in packages for c in candidates_for(p)}

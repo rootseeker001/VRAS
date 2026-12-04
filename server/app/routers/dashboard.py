@@ -28,7 +28,7 @@ SEVERITIES = ("critical", "high", "medium", "low")
 
 _RISK_SELECT = """
     SELECT r.id, r.cve_id, c.description AS cve_description,
-           p.name AS package_name, p.version AS package_version,
+           COALESCE(p.source_package, p.name) AS package_name, p.version AS package_version,
            r.agent_id, a.hostname, r.cvss_score, r.epss_score, r.has_exploit,
            r.final_score, r.severity_label, r.status, r.resolved_at, r.computed_at
     FROM risk_scores r
@@ -152,7 +152,7 @@ async def list_risks(
         where.append("r.agent_id = :agent")
         params["agent"] = agent_id
     if search and search.strip():
-        where.append("(r.cve_id ILIKE :q ESCAPE '\\' OR p.name ILIKE :q ESCAPE '\\')")
+        where.append("(r.cve_id ILIKE :q ESCAPE '\\' OR p.name ILIKE :q ESCAPE '\\' OR p.source_package ILIKE :q ESCAPE '\\')")
         params["q"] = _like_pattern(search.strip())
     clause = " WHERE " + " AND ".join(where)
 

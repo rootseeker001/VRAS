@@ -2,8 +2,11 @@
 
     python -m app.cli sync nvd [--full]    # CVE data (first run: everything since NVD_MIN_YEAR)
     python -m app.cli sync epss            # exploit-probability scores
-    python -m app.cli sync exploitdb       # public-exploit flags
-    python -m app.cli sync all             # the three above in the right order, then rescore
+    python -m app.cli sync exploitdb       # public-exploit flags (ExploitDB)
+    python -m app.cli sync kev             # CISA known-exploited CVEs (also public-exploit flags)
+    python -m app.cli sync debian          # Debian security tracker (which releases already fixed what)
+    python -m app.cli sync ubuntu          # Ubuntu fixes; needs UBUNTU_OSV_DIR (a checkout of canonical/ubuntu-security-notices)
+    python -m app.cli sync all             # everything above in the right order, then rescore
     python -m app.cli rescore              # re-run matching for every machine
 
 Needs DATABASE_URL (see server/.env.example). Scheduled daily by
@@ -38,6 +41,18 @@ async def _run(args: argparse.Namespace) -> int:
                 print("epss:", await sync.sync_epss(engine, settings, client), "scores")
             if args.feed in ("exploitdb", "all"):
                 print("exploitdb:", await sync.sync_exploitdb(engine, settings, client), "references")
+            if args.feed in ("kev", "all"):
+                print("kev:", await sync.sync_kev(engine, settings, client), "tracked CVEs known to be exploited")
+            if args.feed in ("debian", "all"):
+                print("debian:", await sync.sync_debian(engine, settings, client), "fix records")
+            if args.feed in ("ubuntu", "all"):
+                if settings.ubuntu_osv_dir:
+                    print("ubuntu:", await sync.sync_ubuntu(engine, settings), "fix records")
+                elif args.feed == "ubuntu":
+                    print("UBUNTU_OSV_DIR is not set (see server/.env.example)", file=sys.stderr)
+                    return 2
+                else:
+                    print("ubuntu: skipped (UBUNTU_OSV_DIR not set)")
         if args.feed == "all":
             print(f"rescored {await rescore_all(engine, settings)} machine(s)")
         return 0
@@ -49,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("sync", help="download threat-intel feeds")
-    s.add_argument("feed", choices=["nvd", "epss", "exploitdb", "all"])
+    s.add_argument("feed", choices=["nvd", "epss", "exploitdb", "kev", "debian", "ubuntu", "all"])
     s.add_argument("--full", action="store_true", help="re-download all CVEs, not just changes")
     sub.add_parser("rescore", help="recompute findings for every machine")
     args = parser.parse_args(argv)

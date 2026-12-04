@@ -34,6 +34,14 @@ class Settings(BaseSettings):
         "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"
     )
 
+    kev_urls: str = (
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json,"
+        "https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json"
+    )
+    debian_tracker_url: str = "https://security-tracker.debian.org/tracker/data/json"
+    # A checkout of github.com/canonical/ubuntu-security-notices (the daily workflow creates one)
+    ubuntu_osv_dir: str = ""
+
     # Risk score: cvss*w_cvss + epss*w_epss + (exploit ? w_exploit : 0), capped at 100
     w_cvss: float = 7.0
     w_epss: float = 200.0
@@ -53,6 +61,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def kev_url_list(self) -> list[str]:
+        return [u.strip() for u in self.kev_urls.split(",") if u.strip()]
 
     @property
     def epss_url_list(self) -> list[str]:

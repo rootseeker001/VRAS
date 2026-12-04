@@ -83,3 +83,36 @@ def test_parse_cpe23_rejects_junk():
     assert parse_cpe23("cpe:/a:openssl:openssl") is None  # old 2.2 format
     assert parse_cpe23("nonsense") is None
     assert parse_cpe23("cpe:2.3:x:a:b:c") is None
+
+
+# ---------------------------------------------------------------- dpkg ordering
+
+import pytest  # noqa: E402
+
+from app.services.versions import dpkg_compare  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "a,b,expected",
+    [
+        ("1.0", "1.0", 0),
+        ("1.0-1", "1.0-2", -1),
+        ("2.0", "10.0", -1),  # numeric, not alphabetical
+        ("1:0.5", "2.0", 1),  # a higher epoch always wins
+        ("0:1.0", "1.0", 0),  # missing epoch is 0
+        ("1.0~rc1", "1.0", -1),  # tilde sorts before everything, even the end
+        ("1.0-1~bpo12+1", "1.0-1", -1),
+        ("7:8.1.2-2+b3", "7:8.1.2-2", 1),  # binNMU rebuild is newer
+        ("1.2.3-1ubuntu1", "1.2.3-1", 1),
+        ("1.0a", "1.0", 1),  # letters sort after the end
+        ("1.0-0.2+deb12u1", "1.0-0.2", 1),
+        ("7.81.0-1ubuntu1.18", "7.81.0-1ubuntu1.16", 1),
+        ("7.81.0-1ubuntu1.16", "7.81.0-1ubuntu1.16", 0),
+        ("3.0.2-0ubuntu1.9", "3.0.2-0ubuntu1.10", -1),  # 9 < 10 numerically
+        ("1.0+dfsg-1", "1.0-1", 1),
+        ("1.00", "1.0", 0),  # leading zeros are ignored
+    ],
+)
+def test_dpkg_compare(a, b, expected):
+    assert dpkg_compare(a, b) == expected
+    assert dpkg_compare(b, a) == -expected

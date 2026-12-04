@@ -99,3 +99,77 @@ def version_in_range(
     if end_excluding and compare_versions(version, end_excluding) >= 0:
         return False
     return True
+
+
+# ---------------------------------------------------------------- Debian / Ubuntu versions
+#
+# Distro security trackers state fixes as full package versions
+# ("1:8.1.2-2+deb13u1"), so comparing them needs dpkg's real ordering rules
+# (epoch, '~' sorts before everything, letters before symbols), not the
+# generic comparator above.
+
+
+def _dpkg_order(c: str) -> int:
+    if c == "":
+        return 0
+    if c == "~":
+        return -1
+    if c.isdigit():
+        return 0
+    if c.isalpha():
+        return ord(c)
+    return ord(c) + 256
+
+
+def _dpkg_cmp_part(a: str, b: str) -> int:
+    i = j = 0
+    while i < len(a) or j < len(b):
+        # Non-digit run: compare character by character with dpkg's order
+        while (i < len(a) and not a[i].isdigit()) or (j < len(b) and not b[j].isdigit()):
+            ac = _dpkg_order(a[i]) if i < len(a) and not a[i].isdigit() else 0
+            bc = _dpkg_order(b[j]) if j < len(b) and not b[j].isdigit() else 0
+            if ac != bc:
+                return -1 if ac < bc else 1
+            i += 1
+            j += 1
+        # Digit run: compare numerically (ignoring leading zeros)
+        while i < len(a) and a[i] == "0":
+            i += 1
+        while j < len(b) and b[j] == "0":
+            j += 1
+        first_diff = 0
+        while i < len(a) and a[i].isdigit() and j < len(b) and b[j].isdigit():
+            if not first_diff:
+                first_diff = ord(a[i]) - ord(b[j])
+            i += 1
+            j += 1
+        if i < len(a) and a[i].isdigit():
+            return 1
+        if j < len(b) and b[j].isdigit():
+            return -1
+        if first_diff:
+            return -1 if first_diff < 0 else 1
+    return 0
+
+
+def _dpkg_split(version: str) -> tuple[int, str, str]:
+    v = version.strip()
+    epoch = 0
+    if ":" in v:
+        head, rest = v.split(":", 1)
+        if head.isdigit():
+            epoch, v = int(head), rest
+    if "-" in v:
+        upstream, revision = v.rsplit("-", 1)
+    else:
+        upstream, revision = v, ""
+    return epoch, upstream, revision
+
+
+def dpkg_compare(a: str, b: str) -> int:
+    """Compare two Debian/Ubuntu package versions like `dpkg --compare-versions`. -1, 0 or 1."""
+    ea, ua, ra = _dpkg_split(a)
+    eb, ub, rb = _dpkg_split(b)
+    if ea != eb:
+        return -1 if ea < eb else 1
+    return _dpkg_cmp_part(ua, ub) or _dpkg_cmp_part(ra, rb)
