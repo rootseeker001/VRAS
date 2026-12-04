@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 
 @router.post("/agents/register", status_code=201, response_model=AgentRegisterResponse)
 async def register_agent(
-    body: AgentRegisterRequest, conn: AsyncConnection = Depends(get_conn)
+    body: AgentRegisterRequest, conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> AgentRegisterResponse:
     """Swap a one-time org token for a machine-specific agent token."""
     token_row = (
@@ -94,7 +94,7 @@ async def submit_inventory(
     body: InventorySubmitRequest,
     background: BackgroundTasks,
     agent: AgentCtx = Depends(current_agent),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> InventorySubmitResponse:
     """Store the package list now; matching and scoring run in the background."""
     collected = body.collected_at

@@ -51,7 +51,7 @@ async def _build_database() -> str | None:
     """Create a fresh test database with the real schema. Returns an error message on failure."""
     try:
         admin = await asyncpg.connect(ADMIN_URL, timeout=5)
-    except (OSError, asyncpg.PostgresError, asyncio.TimeoutError) as exc:
+    except (TimeoutError, OSError, asyncpg.PostgresError) as exc:
         return f"no test PostgreSQL reachable at {ADMIN_URL}: {exc}"
     try:
         await admin.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
@@ -83,8 +83,9 @@ def database():
 @pytest.fixture
 async def db(database):
     """A clean database for each test (all data removed, schema kept)."""
-    from app.db import dispose_engine, get_engine
     from sqlalchemy import text
+
+    from app.db import dispose_engine, get_engine
 
     engine = get_engine()
     async with engine.begin() as conn:
@@ -96,6 +97,7 @@ async def db(database):
 @pytest.fixture
 async def client(db):
     import httpx
+
     from app.main import create_app
 
     app = create_app()

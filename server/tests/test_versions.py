@@ -1,7 +1,7 @@
 import pytest
 
 from app.services.cpe import parse_cpe23
-from app.services.versions import compare_versions, upstream_version, version_in_range
+from app.services.versions import compare_versions, dpkg_compare, upstream_version, version_in_range
 
 
 @pytest.mark.parametrize(
@@ -86,10 +86,6 @@ def test_parse_cpe23_rejects_junk():
 
 
 # ---------------------------------------------------------------- dpkg ordering
-
-import pytest  # noqa: E402
-
-from app.services.versions import dpkg_compare  # noqa: E402
 
 
 @pytest.mark.parametrize(

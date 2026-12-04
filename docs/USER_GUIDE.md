@@ -1,0 +1,32 @@
+# VRAS user guide
+
+VRAS tells you which of your machines have software with known vulnerabilities, and which ones to fix first.
+
+## 1. Sign in
+Open the dashboard, choose **Sign up**, confirm your email, then sign in. The first person to create an organisation becomes its admin.
+
+## 2. Add a machine
+1. Go to **Machines**, click **Add machine**, choose Linux or Windows.
+2. Copy the install command (the **Copy** button) and run it on the machine as administrator (`sudo` on Linux). The command contains a single-use token that expires after 24 hours.
+3. The machine appears in the list within a minute and its first scan starts. Several machines may share a hostname; they are told apart by IP address.
+
+## 3. Read the Risks page
+- Each row is one vulnerability (CVE) on one machine; `#` is just a row number.
+- **Score 0-100** combines severity (CVSS), how likely it is to be exploited soon (EPSS) and whether a public exploit exists. 80+ is Critical, 60+ High, 30+ Medium.
+- Filter by severity, status, machine, or **OS family** (Windows, Linux, Debian-based, Ubuntu, Kali, Red Hat, macOS). Export the filtered list as CSV.
+- Software from the same source package (for example the several `libssl` packages from OpenSSL) is shown once.
+- Fixes your Linux vendor already backported are not reported as vulnerable.
+
+## 4. Work through findings
+Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
+
+## 5. Manage machines (admins)
+- **Rename** gives a machine a friendly name shown everywhere.
+- **Delete** removes the machine and its findings; its agent stops working.
+- Roles: *viewer* reads, *analyst* resolves findings, *admin* manages machines and people.
+
+## 6. Alerts
+On the **Alerts** page create a rule such as "email me when a CRITICAL appears". Emails are sent only if the operator has configured the email key; otherwise alerts are still recorded in the log on that page.
+
+## Limits to know
+Only CVEs from 2023 onward are matched. The agent reads installed software once an hour (a systemd timer on Linux); it does not scan the network.

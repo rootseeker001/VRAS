@@ -1,0 +1,42 @@
+# VRAS runbook
+
+## Where things live
+- Code: github.com/rootseeker001/VRAS. Pushing to `main` redeploys Render automatically.
+- Secrets: only in Render environment variables and GitHub Actions secrets. Never in the repo.
+- Health: `GET /health` (process) and `GET /health/db` (database). Both public.
+
+## Symptoms and fixes
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Dashboard spins for ~30 s, then works | Render free plan woke up | Normal. Starter plan removes it |
+| Dashboard shows "Network error" everywhere | API down or `CORS_ORIGINS` wrong | Open `/health`; check Render logs; check `CORS_ORIGINS` equals the dashboard URL exactly (no trailing slash) |
+| Everything returns 401 after a while | Supabase JWT secret/URL env changed | Check `SUPABASE_URL` and JWT settings in Render match the Supabase project |
+| 429 "Too many requests" | Per-IP throttle (30 failed logins / 5 min, 60 registrations / 10 min) | Wait for `Retry-After` seconds, or raise `RATE_LIMIT_*` env vars |
+| Agent says `HTTP 401 Invalid or revoked agent token` | Machine was deleted in dashboard | Create a new install token and reinstall the agent |
+| Agent says `Invalid or expired org token` | Install tokens are single use and last 24 h | Make a new one |
+| New findings never appear | Daily sync failed or matching not run | See "Feed sync" below |
+| Signup email never arrives | Supabase built-in mailer limit | Configure custom SMTP |
+| Sync stops with "database too large" | Size guard at `DB_SIZE_LIMIT_MB=480` | Upgrade Supabase, or raise `NVD_MIN_YEAR` (fewer years of CVEs) and re-sync |
+
+## Feed sync
+- Workflow: GitHub, Actions, "Sync vulnerability feeds" (daily; can be run by hand with *Run workflow*).
+- It pulls NVD, EPSS, CISA KEV, Debian tracker, Ubuntu OSV (sparse clone), then runs `REINDEX` on the two big tables to stop index bloat.
+- Failure: open the run log. Most common cause is a missing/expired `DATABASE_URL` or `NVD_API_KEY` secret.
+- Check last results: `select * from sync_jobs order by completed_at desc limit 10;`
+
+## Database size
+```sql
+select pg_size_pretty(pg_database_size(current_database()));
+select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
+ where relkind='r' and relnamespace='public'::regnamespace order by pg_total_relation_size(oid) desc limit 8;
+```
+If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
+
+## Migrations
+Files in `server/migrations/` run in order (001..008). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-008.
+
+## Rolling back a bad deploy
+Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.
+
+## Rotating secrets
+Change the value in Render (or GitHub Actions secrets), then redeploy. To revoke one machine: delete it in the dashboard (its agent token stops working immediately).

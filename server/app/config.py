@@ -10,6 +10,11 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     cors_origins: str = "http://localhost:5173"
+    # Per-IP throttles (see app/ratelimit.py). Failed logins: 30 per 5 minutes. Registrations: 60 per 10 minutes.
+    rate_limit_fail_max: int = 30
+    rate_limit_fail_window: int = 300
+    rate_limit_register_max: int = 60
+    rate_limit_register_window: int = 600
 
     # Database and auth
     database_url: str = ""

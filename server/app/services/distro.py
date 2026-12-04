@@ -92,7 +92,9 @@ def drop_fixed(
     distro: Distro,
 ) -> tuple[dict, int]:
     """Remove CVEs the distro has already fixed. Returns (remaining matches, how many were removed)."""
-    from app.services.matcher import source_name  # local import: matcher must not depend on this module
+    from app.services.matcher import (
+        source_name,  # local import: matcher must not depend on this module
+    )
 
     kept: dict = {}
     removed = 0

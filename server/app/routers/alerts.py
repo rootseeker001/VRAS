@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import get_conn
 from app.deps import OrgCtx, current_org, require_role
 from app.errors import ApiError
-from app.schemas.api import AlertEventOut, AlertRuleCreate, AlertRuleCreated, AlertRuleOut
+from app.schemas.api import (
+    AlertEventOut,
+    AlertRuleCreate,
+    AlertRuleCreated,
+    AlertRuleOut,
+)
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
@@ -18,7 +23,7 @@ MAX_RULES_PER_ORG = 50
 
 @router.get("/rules", response_model=list[AlertRuleOut])
 async def list_rules(
-    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn)
+    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> list[AlertRuleOut]:
     rows = await conn.execute(
         text(
@@ -44,7 +49,7 @@ async def list_rules(
 async def create_rule(
     body: AlertRuleCreate,
     org: OrgCtx = Depends(require_role("admin")),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> AlertRuleCreated:
     existing = (
         await conn.execute(
@@ -75,7 +80,7 @@ async def create_rule(
 async def delete_rule(
     rule_id: UUID,
     org: OrgCtx = Depends(require_role("admin")),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> None:
     deleted = await conn.execute(
         text("DELETE FROM alert_rules WHERE id = :r AND org_id = :o RETURNING id"),
@@ -89,7 +94,7 @@ async def delete_rule(
 async def list_events(
     limit: int = Query(default=50, ge=1, le=200),
     org: OrgCtx = Depends(current_org),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> list[AlertEventOut]:
     rows = await conn.execute(
         text(

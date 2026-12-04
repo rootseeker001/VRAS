@@ -5,7 +5,14 @@ from sqlalchemy import text
 
 from app.config import Settings
 from app.services import notifier
-from tests.helpers import add_member, onboard, pkg, register_machine, seed_threat_data, submit
+from tests.helpers import (
+    add_member,
+    onboard,
+    pkg,
+    register_machine,
+    seed_threat_data,
+    submit,
+)
 
 API = "/api/v1"
 LOG4J = pkg("log4j-core", "2.14.1", "manual")  # CRITICAL in the fixtures

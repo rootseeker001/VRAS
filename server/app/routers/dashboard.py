@@ -67,7 +67,7 @@ def _like_pattern(term: str) -> str:
 
 @router.get("/dashboard/summary", response_model=DashboardSummary)
 async def dashboard_summary(
-    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn)
+    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> DashboardSummary:
     machines = (
         await conn.execute(
@@ -141,7 +141,7 @@ async def list_risks(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=10, le=200),
     org: OrgCtx = Depends(current_org),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> RisksListResponse:
     where = ["r.org_id = :org"]
     params: dict = {"org": org.org_id}
@@ -198,7 +198,7 @@ async def update_risk_status(
     risk_id: UUID,
     body: RiskStatusUpdate,
     org: OrgCtx = Depends(require_role("analyst")),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> RiskScoreOut:
     updated = await conn.execute(
         text(
@@ -221,7 +221,7 @@ async def update_risk_status(
 
 @router.get("/machines", response_model=MachinesResponse)
 async def list_machines(
-    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn)
+    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> MachinesResponse:
     rows = await conn.execute(
         text(
@@ -260,7 +260,7 @@ async def rename_machine(
     agent_id: UUID,
     body: MachineRename,
     org: OrgCtx = Depends(require_role("admin")),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> MachineOut:
     """Give a machine a name of your own (empty clears it). Hostnames are not unique, so this is
     how an admin tells two machines called "kali" apart."""
@@ -279,7 +279,7 @@ async def rename_machine(
 async def remove_machine(
     agent_id: UUID,
     org: OrgCtx = Depends(require_role("admin")),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> None:
     """Deregister a machine (also how you recover from a lost agent token)."""
     deleted = await conn.execute(

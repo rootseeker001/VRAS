@@ -1,6 +1,7 @@
 """OS families, the OS filter on /risks, and naming machines (hostnames are not unique)."""
 
 import pytest
+
 from app.services.osfamily import families
 from tests.helpers import add_member, onboard, pkg, register_machine, submit
 from tests.test_distro_pipeline import add_cve

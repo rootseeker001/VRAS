@@ -39,7 +39,7 @@ async def _orgs_for(conn: AsyncConnection, user_id) -> list[OrgOut]:
 
 @router.get("/me", response_model=MeResponse)
 async def me(
-    user: UserCtx = Depends(current_user), conn: AsyncConnection = Depends(get_conn)
+    user: UserCtx = Depends(current_user), conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> MeResponse:
     return MeResponse(user_id=user.user_id, email=user.email, orgs=await _orgs_for(conn, user.user_id))
 
@@ -48,7 +48,7 @@ async def me(
 async def create_org(
     body: OrgCreate,
     user: UserCtx = Depends(current_user),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> OrgOut:
     """First-login onboarding: create your organization; you become its admin."""
     org = (
@@ -66,7 +66,7 @@ async def create_org(
 
 @router.post("/org/tokens", status_code=201, response_model=OrgTokenCreated)
 async def create_org_token(
-    org: OrgCtx = Depends(require_role("admin")), conn: AsyncConnection = Depends(get_conn)
+    org: OrgCtx = Depends(require_role("admin")), conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> OrgTokenCreated:
     """Dashboard 'Add Machine': a single-use token the install script exchanges for an agent token."""
     pending = (

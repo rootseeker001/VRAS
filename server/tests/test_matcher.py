@@ -4,8 +4,8 @@ from uuid import uuid4
 from app.services.matcher import (
     CpeRow,
     PackageRef,
-    candidates_for,
     candidate_products,
+    candidates_for,
     match_all,
     match_package,
 )

@@ -40,7 +40,7 @@ class OrgCtx:
 
 async def current_agent(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> AgentCtx:
     """Authenticate a machine by its agent token."""
     token = creds.credentials if creds else ""
@@ -73,7 +73,7 @@ async def current_user(
 
 async def current_org(
     user: UserCtx = Depends(current_user),
-    conn: AsyncConnection = Depends(get_conn),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
     x_org_id: str | None = Header(default=None),
 ) -> OrgCtx:
     """The org the user is acting in. Users in several orgs pick one with X-Org-Id."""

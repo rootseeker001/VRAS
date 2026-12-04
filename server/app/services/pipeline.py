@@ -18,7 +18,14 @@ from app.config import Settings, get_settings
 from app.services import notifier
 from app.services.cpe import parse_cpe23
 from app.services.distro import drop_fixed, parse_distro
-from app.services.matcher import CpeRow, PackageRef, candidate_products, group_by_source, match_all, source_name
+from app.services.matcher import (
+    CpeRow,
+    PackageRef,
+    candidate_products,
+    group_by_source,
+    match_all,
+    source_name,
+)
 from app.services.scoring import compute_score, meets_threshold, severity_for
 
 log = logging.getLogger(__name__)

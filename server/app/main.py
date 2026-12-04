@@ -11,6 +11,7 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.db import dispose_engine, get_engine
 from app.errors import install_error_handlers
+from app.ratelimit import SlidingWindow
 from app.routers import agents, alerts, dashboard, orgs
 
 MAX_BODY_BYTES = 8 * 1024 * 1024  # 10,000 packages is about 2 MB; this leaves headroom
@@ -44,6 +45,18 @@ async def lifespan(_: FastAPI):
     await dispose_engine()
 
 
+def _with_security_headers(response, production: bool):
+    """Headers that make a JSON API harder to misuse from a browser."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Cache-Control", "no-store")  # responses are per-user data
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    if production:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     production = settings.app_env == "production"
@@ -65,14 +78,38 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
 
+    app.state.auth_failures = SlidingWindow(settings.rate_limit_fail_max, settings.rate_limit_fail_window)
+    app.state.registrations = SlidingWindow(settings.rate_limit_register_max, settings.rate_limit_register_window)
+
     @app.middleware("http")
-    async def limit_body_size(request: Request, call_next):
+    async def guard(request: Request, call_next):
+        """Body-size cap, per-IP throttles and security headers for every response."""
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
-            return JSONResponse(
-                {"detail": "Request body too large", "code": "BODY_TOO_LARGE"}, status_code=413
+            return _with_security_headers(
+                JSONResponse({"detail": "Request body too large", "code": "BODY_TOO_LARGE"}, status_code=413),
+                production,
             )
-        return await call_next(request)
+        ip = request.client.host if request.client else "unknown"
+        failures: SlidingWindow = app.state.auth_failures
+        registrations: SlidingWindow = app.state.registrations
+        registering = request.method == "POST" and request.url.path == "/api/v1/agents/register"
+        for blocked, window in ((failures.blocked(ip), failures), (registering and registrations.blocked(ip), registrations)):
+            if blocked:
+                return _with_security_headers(
+                    JSONResponse(
+                        {"detail": "Too many requests, slow down", "code": "RATE_LIMITED"},
+                        status_code=429,
+                        headers={"Retry-After": str(window.retry_after(ip))},
+                    ),
+                    production,
+                )
+        if registering:
+            registrations.hit(ip)
+        response = await call_next(request)
+        if response.status_code == 401:
+            failures.hit(ip)
+        return _with_security_headers(response, production)
 
     for router in (agents.router, dashboard.router, alerts.router, orgs.router):
         app.include_router(router, prefix="/api/v1")

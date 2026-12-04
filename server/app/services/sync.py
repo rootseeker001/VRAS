@@ -9,6 +9,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -16,8 +17,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
-from pathlib import Path
-
 from app.services.feeds import debian_tracker, epss, exploitdb, kev, nvd, ubuntu_osv
 from app.services.feeds.distrofixes import replace_distro_fixes
 

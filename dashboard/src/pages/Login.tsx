@@ -21,12 +21,23 @@ export function Login() {
     setNotice(null);
     try {
       if (mode === "in") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
         if (error) setError(error.message);
       } else {
-        const { data, error } = await supabase.auth.signUp({ email, password });
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          // The confirmation link returns here (must be in Supabase's redirect allow-list).
+          options: { emailRedirectTo: window.location.origin },
+        });
         if (error) setError(error.message);
-        else if (!data.session) setNotice("Account created. Check your email for a confirmation link, then sign in.");
+        else if (!data.session)
+          setNotice(
+            "Account created. Check your email for a confirmation link, then sign in.",
+          );
       }
     } finally {
       setBusy(false);
@@ -40,7 +51,9 @@ export function Login() {
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
           <div>
             <h1 className="text-xl font-semibold leading-tight">VRAS</h1>
-            <p className="text-xs text-slate-500">Vulnerability Risk Assessment</p>
+            <p className="text-xs text-slate-500">
+              Vulnerability Risk Assessment
+            </p>
           </div>
         </div>
         <form onSubmit={submit} className="space-y-4">
@@ -48,7 +61,15 @@ export function Login() {
             <label htmlFor="email" className="label">
               Email
             </label>
-            <input id="email" type="email" required autoComplete="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              className="input"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </div>
           <div>
             <label htmlFor="password" className="label">
@@ -64,20 +85,34 @@ export function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            {mode === "up" && <p className="mt-1 text-xs text-slate-500">At least 8 characters.</p>}
+            {mode === "up" && (
+              <p className="mt-1 text-xs text-slate-500">
+                At least 8 characters.
+              </p>
+            )}
           </div>
           {error && (
-            <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">
+            <p
+              role="alert"
+              className="rounded bg-red-50 p-2 text-sm text-red-800"
+            >
               {error}
             </p>
           )}
           {notice && (
-            <p role="status" className="rounded bg-emerald-50 p-2 text-sm text-emerald-900">
+            <p
+              role="status"
+              className="rounded bg-emerald-50 p-2 text-sm text-emerald-900"
+            >
               {notice}
             </p>
           )}
           <button className="btn-primary w-full" disabled={busy}>
-            {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
+            {busy
+              ? "Please wait…"
+              : mode === "in"
+                ? "Sign in"
+                : "Create account"}
           </button>
         </form>
         <p className="mt-4 text-center text-sm text-slate-600">
