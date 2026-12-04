@@ -1,0 +1,219 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAuth } from "../auth/AuthProvider";
+import { EmptyState, ErrorBox, Modal, PageHeader, Spinner } from "../components/ui";
+import { api } from "../lib/api";
+import { API_URL } from "../lib/config";
+import { atLeast, isStale, timeAgo } from "../lib/format";
+import type { Machine } from "../lib/types";
+
+export function Machines() {
+  const { org } = useAuth();
+  const qc = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const showAdd = params.get("add") === "1";
+  const [toDelete, setToDelete] = useState<Machine | null>(null);
+  const isAdmin = atLeast(org?.role, "admin");
+
+  const q = useQuery({ queryKey: ["machines", org?.id], queryFn: api.machines, refetchInterval: 60_000 });
+  const del = useMutation({
+    mutationFn: (id: string) => api.deleteMachine(id),
+    onSuccess: () => {
+      setToDelete(null);
+      void qc.invalidateQueries();
+    },
+  });
+
+  function closeAdd() {
+    const next = new URLSearchParams(params);
+    next.delete("add");
+    setParams(next, { replace: true });
+    void qc.invalidateQueries({ queryKey: ["machines"] });
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Machines"
+        subtitle="Each machine runs a small agent that reports its installed software once an hour."
+        actions={
+          isAdmin && (
+            <button className="btn-primary" onClick={() => setParams({ add: "1" }, { replace: true })}>
+              Add machine
+            </button>
+          )
+        }
+      />
+
+      {q.isLoading ? (
+        <Spinner />
+      ) : q.error ? (
+        <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
+      ) : q.data && q.data.items.length === 0 ? (
+        <EmptyState title="No machines yet">{isAdmin ? "Click “Add machine” to get an install command." : "Ask an organization admin to add the first machine."}</EmptyState>
+      ) : (
+        q.data && (
+          <div className="card overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-3 py-2">Hostname</th>
+                  <th className="px-3 py-2">OS</th>
+                  <th className="px-3 py-2">IP</th>
+                  <th className="px-3 py-2">Last report</th>
+                  <th className="px-3 py-2 text-right">Critical</th>
+                  <th className="px-3 py-2 text-right">High</th>
+                  <th className="px-3 py-2 text-right">Medium</th>
+                  <th className="px-3 py-2 text-right">Low</th>
+                  {isAdmin && <th className="px-3 py-2" />}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {q.data.items.map((m) => {
+                  const stale = isStale(m.last_seen_at);
+                  return (
+                    <tr key={m.agent_id} className="hover:bg-slate-50">
+                      <td className="px-3 py-2 font-medium">
+                        <Link className="text-sky-700 hover:underline" to={`/risks?agent_id=${m.agent_id}`}>
+                          {m.hostname}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2">
+                        {m.os_type}
+                        {m.os_version && <span className="text-slate-500"> {m.os_version}</span>}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs">{m.ip_address ?? "–"}</td>
+                      <td className="px-3 py-2">
+                        <span className={stale ? "text-amber-800" : "text-emerald-800"}>● </span>
+                        {timeAgo(m.last_seen_at)}
+                        {stale && <span className="ml-1 text-xs text-amber-800">(no recent report)</span>}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums font-semibold text-red-700">{m.risk_summary.critical}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-orange-700">{m.risk_summary.high}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-amber-700">{m.risk_summary.medium}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-600">{m.risk_summary.low}</td>
+                      {isAdmin && (
+                        <td className="px-3 py-2 text-right">
+                          <button className="text-xs text-red-700 hover:underline" onClick={() => setToDelete(m)}>
+                            Remove
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+
+      {showAdd && <AddMachine onClose={closeAdd} />}
+
+      {toDelete && (
+        <Modal title={`Remove ${toDelete.hostname}?`} onClose={() => setToDelete(null)}>
+          <p className="text-sm text-slate-700">
+            This permanently deletes the machine, its software list and all of its findings. The agent on the machine will stop being accepted. This cannot be undone.
+          </p>
+          {del.error && (
+            <div className="mt-3">
+              <ErrorBox error={del.error} />
+            </div>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <button className="btn-secondary" onClick={() => setToDelete(null)}>
+              Cancel
+            </button>
+            <button className="btn-danger" disabled={del.isPending} onClick={() => del.mutate(toDelete.agent_id)}>
+              {del.isPending ? "Removing…" : "Remove machine"}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function CopyBlock({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-sm font-medium text-slate-700">{label}</span>
+        <button
+          className="text-xs text-sky-700 hover:underline"
+          onClick={() => {
+            void navigator.clipboard.writeText(text).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">{text}</pre>
+    </div>
+  );
+}
+
+function AddMachine({ onClose }: { onClose: () => void }) {
+  const [os, setOs] = useState<"linux" | "windows">("linux");
+  const gen = useMutation({ mutationFn: api.createOrgToken });
+  const token = gen.data?.org_token;
+  const expires = gen.data ? new Date(gen.data.expires_at).toLocaleString() : "";
+
+  const linux = `sudo VRAS_SERVER=${API_URL} \\\n     VRAS_ORG_TOKEN=${token ?? "…"} \\\n     ./agent/linux/install.sh ./vras-agent`;
+  const windows = `.\\install.ps1 -Server ${API_URL} -OrgToken ${token ?? "…"}`;
+
+  return (
+    <Modal title="Add a machine" onClose={onClose}>
+      {!token ? (
+        <>
+          <p className="text-sm text-slate-700">
+            This creates a one-time token for a single machine. The token is shown once, works once, and expires after 24 hours.
+          </p>
+          {gen.error && (
+            <div className="mt-3">
+              <ErrorBox error={gen.error} />
+            </div>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <button className="btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button className="btn-primary" disabled={gen.isPending} onClick={() => gen.mutate()}>
+              {gen.isPending ? "Creating…" : "Create token"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="space-y-4">
+          <div role="tablist" aria-label="Operating system" className="flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
+            {(["linux", "windows"] as const).map((o) => (
+              <button
+                key={o}
+                role="tab"
+                aria-selected={os === o}
+                className={`flex-1 rounded px-3 py-1.5 font-medium ${os === o ? "bg-white shadow-sm" : "text-slate-600"}`}
+                onClick={() => setOs(o)}
+              >
+                {o === "linux" ? "Linux" : "Windows (Administrator PowerShell)"}
+              </button>
+            ))}
+          </div>
+          <CopyBlock label="Run on the machine" text={os === "linux" ? linux : windows} />
+          <p className="text-xs text-slate-600">
+            Token expires {expires}. Treat it like a password: anyone who has it can enroll a machine into your organization until it is used. The machine appears here after it first reports.
+          </p>
+          <div className="flex justify-end">
+            <button className="btn-primary" onClick={onClose}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}

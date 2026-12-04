@@ -1,0 +1,107 @@
+import { API_URL } from "./config";
+import { supabase } from "./supabase";
+import type {
+  AlertEvent,
+  AlertRule,
+  DashboardSummary,
+  Me,
+  MachinesResponse,
+  Org,
+  OrgToken,
+  Risk,
+  RiskFilters,
+  RiskStatus,
+  RisksPage,
+  Severity,
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let currentOrgId: string | null = null;
+export function setApiOrg(id: string | null): void {
+  currentOrgId = id;
+}
+
+/** Builds a query string, skipping empty values. */
+export function buildQuery(params: Record<string, string | number | undefined | null>): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+  }
+  const s = qs.toString();
+  return s ? `?${s}` : "";
+}
+
+/** FastAPI returns either {code, detail} or a validation-error list; make both readable. */
+export function errorMessage(body: unknown, fallback: string): string {
+  if (body && typeof body === "object") {
+    const b = body as { detail?: unknown };
+    if (typeof b.detail === "string") return b.detail;
+    if (Array.isArray(b.detail) && b.detail.length > 0) {
+      const first = b.detail[0] as { msg?: string; loc?: unknown[] };
+      const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : undefined;
+      return field ? `${String(field)}: ${first.msg ?? "invalid"}` : (first.msg ?? fallback);
+    }
+  }
+  return fallback;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, useOrg = true): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (useOrg && currentOrgId) headers["X-Org-Id"] = currentOrgId;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Cannot reach the server. If it was idle it may be waking up; try again in a moment.");
+  }
+  if (res.status === 204) return undefined as T;
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    /* non-JSON error page (e.g. a proxy 502) */
+  }
+  if (!res.ok) {
+    const code = (json as { code?: string } | null)?.code ?? `HTTP_${res.status}`;
+    throw new ApiError(res.status, code, errorMessage(json, `Request failed (${res.status})`));
+  }
+  return json as T;
+}
+
+export const api = {
+  me: () => request<Me>("GET", "/me", undefined, false),
+  createOrg: (name: string) => request<Org>("POST", "/orgs", { name }, false),
+  summary: () => request<DashboardSummary>("GET", "/dashboard/summary"),
+  risks: (f: RiskFilters) =>
+    request<RisksPage>(
+      "GET",
+      `/risks${buildQuery({ severity: f.severity, status: f.status, agent_id: f.agent_id, search: f.search, page: f.page, page_size: f.page_size })}`,
+    ),
+  setRiskStatus: (id: string, status: RiskStatus) => request<Risk>("PATCH", `/risks/${id}`, { status }),
+  machines: () => request<MachinesResponse>("GET", "/machines"),
+  deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),
+  createOrgToken: () => request<OrgToken>("POST", "/org/tokens"),
+  alertRules: () => request<AlertRule[]>("GET", "/alerts/rules"),
+  createAlertRule: (r: { name: string; severity_threshold: Severity; notify_email: string[] }) =>
+    request<{ id: string; message?: string }>("POST", "/alerts/rules", r),
+  deleteAlertRule: (id: string) => request<void>("DELETE", `/alerts/rules/${id}`),
+  alertEvents: (limit = 50) => request<AlertEvent[]>("GET", `/alerts/events${buildQuery({ limit })}`),
+};

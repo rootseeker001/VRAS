@@ -1,0 +1,99 @@
+import { useState, type FormEvent } from "react";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthProvider";
+import { supabase } from "../lib/supabase";
+
+export function Login() {
+  const { session } = useAuth();
+  const [mode, setMode] = useState<"in" | "up">("in");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (session) return <Navigate to="/" replace />;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (mode === "in") {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) setError(error.message);
+      } else {
+        const { data, error } = await supabase.auth.signUp({ email, password });
+        if (error) setError(error.message);
+        else if (!data.session) setNotice("Account created. Check your email for a confirmation link, then sign in.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-900 p-4">
+      <div className="card w-full max-w-sm p-6">
+        <div className="mb-5 flex items-center gap-2">
+          <img src="/favicon.svg" alt="" className="h-8 w-8" />
+          <div>
+            <h1 className="text-xl font-semibold leading-tight">VRAS</h1>
+            <p className="text-xs text-slate-500">Vulnerability Risk Assessment</p>
+          </div>
+        </div>
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <label htmlFor="email" className="label">
+              Email
+            </label>
+            <input id="email" type="email" required autoComplete="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="password" className="label">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete={mode === "in" ? "current-password" : "new-password"}
+              className="input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {mode === "up" && <p className="mt-1 text-xs text-slate-500">At least 8 characters.</p>}
+          </div>
+          {error && (
+            <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="rounded bg-emerald-50 p-2 text-sm text-emerald-900">
+              {notice}
+            </p>
+          )}
+          <button className="btn-primary w-full" disabled={busy}>
+            {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}
+          </button>
+        </form>
+        <p className="mt-4 text-center text-sm text-slate-600">
+          {mode === "in" ? "New here?" : "Already have an account?"}{" "}
+          <button
+            className="font-medium text-sky-700 hover:underline"
+            onClick={() => {
+              setMode(mode === "in" ? "up" : "in");
+              setError(null);
+              setNotice(null);
+            }}
+          >
+            {mode === "in" ? "Create an account" : "Sign in"}
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}

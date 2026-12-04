@@ -43,8 +43,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The dashboard is built in Phase 4. Until it has a package-lock.json
-      # these steps are skipped, so the job passes instead of failing.
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -54,6 +52,9 @@ jobs:
       - name: Lint
         if: hashFiles('dashboard/package-lock.json') != ''
         run: cd dashboard && npm run lint
+      - name: Test
+        if: hashFiles('dashboard/package-lock.json') != ''
+        run: cd dashboard && npm test
       - name: Build
         if: hashFiles('dashboard/package-lock.json') != ''
         run: cd dashboard && npm run build
