@@ -105,7 +105,7 @@ def drop_fixed(
         remaining = set()
         for cve in cves:
             entry = fixes.get((src, cve))
-            if entry is not None and is_fixed(pkg.version, entry, distro.releases):
+            if entry is not None and is_fixed(pkg.effective_version, entry, distro.releases):
                 removed += 1
             else:
                 remaining.add(cve)

@@ -935,6 +935,12 @@ components:
             maxLength: 255
           - type: 'null'
           title: Source Package
+        source_version:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Source Version
         install_source:
           type: string
           enum:

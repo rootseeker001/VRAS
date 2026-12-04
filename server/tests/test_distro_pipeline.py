@@ -76,6 +76,40 @@ async def test_each_installed_version_of_a_source_still_gets_its_own_finding(cli
     assert (await risks(client, admin))["total"] == 2
 
 
+async def test_a_binary_with_its_own_version_is_matched_on_the_source_version(client, db):
+    """samba's python3-samba is versioned 2:1.4.15+samba4.25.1; the CVE is about samba 4.25.1."""
+    await add_cve(db, "CVE-2099-0003", "samba", "samba", "4.17.10")
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="Kali GNU/Linux Rolling")
+    bad = pkg("python3-samba", "2:1.4.15+samba4.25.1+dfsg-1", source_package="samba")
+    # an agent that does not report the source version is matched on the binary's (misleading) version
+    await submit(client, agent, [bad])
+    assert (await risks(client, admin))["total"] == 1
+
+    await submit(client, agent, [{**bad, "source_version": "2:4.25.1+dfsg-1"}])
+    assert (await risks(client, admin))["total"] == 0
+
+
+async def test_the_source_version_is_what_the_dashboard_shows(client, db):
+    await add_cve(db, "CVE-2099-0004", "samba", "samba", "9.0")
+    admin = await onboard(client)
+    agent = await register_machine(client, admin)
+    await submit(client, agent, [pkg("python3-samba", "2:1.4.15+samba4.25.1", source_package="samba",
+                                     source_version="2:4.25.1+dfsg-1")])  # fmt: skip
+    item = (await risks(client, admin))["items"][0]
+    assert (item["package_name"], item["package_version"]) == ("samba", "2:4.25.1+dfsg-1")
+
+
+async def test_the_distro_fix_is_compared_with_the_source_version(client, db):
+    await add_cve(db, "CVE-2099-0005", "samba", "samba", "9.0")
+    await add_fixes(db, "debian", [("samba", "CVE-2099-0005", "trixie=2:4.22.0+dfsg-1")])
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="Debian GNU/Linux 13 (trixie)")
+    await submit(client, agent, [pkg("python3-samba", "2:1.4.15+samba4.25.1", source_package="samba",
+                                     source_version="2:4.25.1+dfsg-1")])  # fmt: skip
+    assert (await risks(client, admin))["total"] == 0  # 4.25.1 is newer than the 4.22.0 fix
+
+
 # ------------------------------------------------------------------ distro suppression
 
 

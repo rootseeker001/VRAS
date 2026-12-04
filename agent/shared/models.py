@@ -27,6 +27,10 @@ class Package:
     # Upstream/source package name, only when it differs from `name`
     # (e.g. dpkg binary "libssl3t64" is built from source package "openssl").
     source_package: str | None = None
+    # Version of that source package, only when it differs from `version`. Debian builds some
+    # binaries with their own version (samba's python3-samba is "2:1.4.15+samba4.25.1+dfsg-1"
+    # while the source is 4.25.1), and CVEs are about the source's version.
+    source_version: str | None = None
 
     def to_dict(self) -> dict:
         out = {
@@ -38,6 +42,8 @@ class Package:
             out["vendor"] = self.vendor
         if self.source_package:
             out["source_package"] = self.source_package
+        if self.source_version:
+            out["source_version"] = self.source_version
         return out
 
 
@@ -64,5 +70,8 @@ def clean(packages: Iterable[Package]) -> list[Package]:
         source = (pkg.source_package or "").strip()[:_MAX_FIELD_LEN] or None
         if source and source.lower() == name.lower():
             source = None  # redundant: only send it when it adds information
-        result.append(Package(name, version, pkg.install_source, vendor, source))
+        source_version = (pkg.source_version or "").strip()[:_MAX_FIELD_LEN] or None
+        if source_version == version:
+            source_version = None
+        result.append(Package(name, version, pkg.install_source, vendor, source, source_version))
     return result

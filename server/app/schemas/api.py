@@ -34,6 +34,7 @@ class PackageIn(BaseModel):
     version: Text255
     vendor: str | None = Field(default=None, max_length=255)
     source_package: str | None = Field(default=None, max_length=255)
+    source_version: str | None = Field(default=None, max_length=255)
     install_source: InstallSource = "manual"
 
 

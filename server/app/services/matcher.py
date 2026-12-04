@@ -96,6 +96,12 @@ class PackageRef:
     install_source: str
     vendor: str | None = None
     source_package: str | None = None
+    source_version: str | None = None  # the source package's version, when the binary's differs
+
+    @property
+    def effective_version(self) -> str:
+        """The version CVEs are about: the source's, else the package's own."""
+        return self.source_version or self.version
 
 
 @dataclass(frozen=True)
@@ -221,7 +227,7 @@ def group_by_source(packages: Iterable[PackageRef]) -> list[PackageRef]:
     out: list[PackageRef] = []
     for p in packages:
         if p.install_source in ("dpkg", "rpm"):
-            key = (p.install_source, source_name(p), upstream_version(p.version, p.install_source))
+            key = (p.install_source, source_name(p), upstream_version(p.effective_version, p.install_source))
             groups.setdefault(key, []).append(p)
         else:
             out.append(p)
@@ -253,7 +259,7 @@ def row_matches(row: CpeRow, installed: str) -> bool:
 
 
 def match_package(pkg: PackageRef, rows_by_product: dict[str, list[CpeRow]]) -> set[str]:
-    installed = upstream_version(pkg.version, pkg.install_source)
+    installed = upstream_version(pkg.effective_version, pkg.install_source)
     if not installed:
         return set()
     cves: set[str] = set()

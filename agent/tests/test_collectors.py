@@ -27,6 +27,30 @@ def test_dpkg_parse_records_source_package_only_when_it_differs():
     ]
 
 
+def test_dpkg_parse_records_the_source_version_only_when_it_differs():
+    out = (
+        "python3-samba\t2:1.4.15+samba4.25.1+dfsg-1\tinstall ok installed\tsamba\t2:4.25.1+dfsg-1\n"
+        "samba\t2:4.25.1+dfsg-1\tinstall ok installed\tsamba\t2:4.25.1+dfsg-1\n"
+        "openssl\t3.0.2-0ubuntu1.12\tinstall ok installed\topenssl\t3.0.2-0ubuntu1.12\n"
+    )
+    assert dpkg.parse(out) == [
+        Package("python3-samba", "2:1.4.15+samba4.25.1+dfsg-1", "dpkg", None, "samba", "2:4.25.1+dfsg-1"),
+        Package("samba", "2:4.25.1+dfsg-1", "dpkg", None, None, None),
+        Package("openssl", "3.0.2-0ubuntu1.12", "dpkg", None, None, None),
+    ]
+
+
+def test_dpkg_parse_still_reads_the_older_four_column_format():
+    out = "libssl3t64\t3.0.13-0ubuntu3.4\tinstall ok installed\topenssl\n"
+    assert dpkg.parse(out) == [Package("libssl3t64", "3.0.13-0ubuntu3.4", "dpkg", None, "openssl")]
+
+
+def test_the_source_version_is_sent_to_the_server_when_present():
+    p = Package("python3-samba", "2:1.4.15+samba4.25.1", "dpkg", None, "samba", "2:4.25.1")
+    assert p.to_dict()["source_version"] == "2:4.25.1"
+    assert "source_version" not in Package("samba", "1", "dpkg").to_dict()
+
+
 def test_rpm_parse_handles_vendor_and_gpg_keys():
     out = (
         "openssl\t3.0.7-24.el9\tRed Hat, Inc.\topenssl-3.0.7-24.el9.src.rpm\n"

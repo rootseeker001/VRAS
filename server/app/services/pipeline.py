@@ -60,15 +60,18 @@ async def ingest_inventory(
     await conn.execute(
         text(
             """INSERT INTO installed_packages
-                   (agent_id, snapshot_id, name, version, vendor, source_package, install_source)
+                   (agent_id, snapshot_id, name, version, vendor, source_package, source_version,
+                    install_source)
                SELECT CAST(:a AS uuid), CAST(:s AS uuid), x.name, x.version, x.vendor,
-                      x.source_package, x.install_source
+                      x.source_package, x.source_version, x.install_source
                FROM jsonb_to_recordset(CAST(:payload AS jsonb)) AS x(
-                   name text, version text, vendor text, source_package text, install_source text)
+                   name text, version text, vendor text, source_package text,
+                   source_version text, install_source text)
                ON CONFLICT (agent_id, name, version, install_source) DO UPDATE SET
                    snapshot_id = EXCLUDED.snapshot_id,
                    vendor = EXCLUDED.vendor,
-                   source_package = EXCLUDED.source_package"""
+                   source_package = EXCLUDED.source_package,
+                   source_version = EXCLUDED.source_version"""
         ),
         {"a": agent_id, "s": snapshot_id, "payload": json.dumps(unique)},
     )
@@ -219,20 +222,22 @@ async def process_agent(
         pkg_rows = (
             await conn.execute(
                 text(
-                    """SELECT id, name, version, vendor, source_package, install_source
+                    """SELECT id, name, version, vendor, source_package, source_version, install_source
                        FROM installed_packages WHERE agent_id = :a"""
                 ),
                 {"a": agent_id},
             )
         ).all()
         packages = [
-            PackageRef(r.id, r.name, r.version, r.install_source, r.vendor, r.source_package)
+            PackageRef(
+                r.id, r.name, r.version, r.install_source, r.vendor, r.source_package, r.source_version
+            )
             for r in pkg_rows
         ]
         # One representative per source package (12 ffmpeg libraries are one ffmpeg finding, not 12).
         reps = group_by_source(packages)
         by_id = {p.id: p for p in reps}
-        names = {p.id: f"{p.source_package or p.name} {p.version}" for p in reps}
+        names = {p.id: f"{p.source_package or p.name} {p.effective_version}" for p in reps}
 
         products = candidate_products(reps)
         by_product = await _load_cpe_rows(conn, products) if products else {}

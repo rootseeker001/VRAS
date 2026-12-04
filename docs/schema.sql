@@ -86,6 +86,8 @@ CREATE TABLE installed_packages (
                                                    -- `name` (dpkg: libssl3t64 -> openssl). Distro binary
                                                    -- package names rarely match NVD product names; the
                                                    -- CPE matcher tries this first.
+    source_version  TEXT,                          -- version of that source package when it differs from
+                                                   -- `version` (dpkg ${source:Version}); CVEs match on it
     install_source  TEXT CHECK (install_source IN ('dpkg','rpm','pip','npm','wmi','registry','manual')),
     cpe             TEXT,                          -- CPE 2.3 string if we can compute it, e.g.:
                                                    -- cpe:2.3:a:openssl:openssl:1.1.1k:*:*:*:*:*:*:*
