@@ -1,6 +1,13 @@
 import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
+  AdminOrg,
+  AdminStats,
+  AuditPage,
+  Invite,
+  Member,
+  OrgDetail,
+  Role,
   AlertEvent,
   AlertRule,
   DashboardSummary,
@@ -32,7 +39,9 @@ export function setApiOrg(id: string | null): void {
 }
 
 /** Builds a query string, skipping empty values. */
-export function buildQuery(params: Record<string, string | number | undefined | null>): string {
+export function buildQuery(
+  params: Record<string, string | number | undefined | null>,
+): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
@@ -48,14 +57,23 @@ export function errorMessage(body: unknown, fallback: string): string {
     if (typeof b.detail === "string") return b.detail;
     if (Array.isArray(b.detail) && b.detail.length > 0) {
       const first = b.detail[0] as { msg?: string; loc?: unknown[] };
-      const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : undefined;
-      return field ? `${String(field)}: ${first.msg ?? "invalid"}` : (first.msg ?? fallback);
+      const field = Array.isArray(first.loc)
+        ? first.loc[first.loc.length - 1]
+        : undefined;
+      return field
+        ? `${String(field)}: ${first.msg ?? "invalid"}`
+        : (first.msg ?? fallback);
     }
   }
   return fallback;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, useOrg = true): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  useOrg = true,
+): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -71,7 +89,11 @@ async function request<T>(method: string, path: string, body?: unknown, useOrg =
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "NETWORK", "Cannot reach the server. If it was idle it may be waking up; try again in a moment.");
+    throw new ApiError(
+      0,
+      "NETWORK",
+      "Cannot reach the server. If it was idle it may be waking up; try again in a moment.",
+    );
   }
   if (res.status === 204) return undefined as T;
   let json: unknown = null;
@@ -81,8 +103,13 @@ async function request<T>(method: string, path: string, body?: unknown, useOrg =
     /* non-JSON error page (e.g. a proxy 502) */
   }
   if (!res.ok) {
-    const code = (json as { code?: string } | null)?.code ?? `HTTP_${res.status}`;
-    throw new ApiError(res.status, code, errorMessage(json, `Request failed (${res.status})`));
+    const code =
+      (json as { code?: string } | null)?.code ?? `HTTP_${res.status}`;
+    throw new ApiError(
+      res.status,
+      code,
+      errorMessage(json, `Request failed (${res.status})`),
+    );
   }
   return json as T;
 }
@@ -96,14 +123,49 @@ export const api = {
       "GET",
       `/risks${buildQuery({ severity: f.severity, status: f.status, agent_id: f.agent_id, os: f.os, search: f.search, page: f.page, page_size: f.page_size })}`,
     ),
-  setRiskStatus: (id: string, status: RiskStatus) => request<Risk>("PATCH", `/risks/${id}`, { status }),
+  setRiskStatus: (id: string, status: RiskStatus) =>
+    request<Risk>("PATCH", `/risks/${id}`, { status }),
   machines: () => request<MachinesResponse>("GET", "/machines"),
-  renameMachine: (id: string, display_name: string | null) => request<Machine>("PATCH", `/machines/${id}`, { display_name }),
+  renameMachine: (id: string, display_name: string | null) =>
+    request<Machine>("PATCH", `/machines/${id}`, { display_name }),
   deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),
   createOrgToken: () => request<OrgToken>("POST", "/org/tokens"),
   alertRules: () => request<AlertRule[]>("GET", "/alerts/rules"),
-  createAlertRule: (r: { name: string; severity_threshold: Severity; notify_email: string[] }) =>
-    request<{ id: string; message?: string }>("POST", "/alerts/rules", r),
-  deleteAlertRule: (id: string) => request<void>("DELETE", `/alerts/rules/${id}`),
-  alertEvents: (limit = 50) => request<AlertEvent[]>("GET", `/alerts/events${buildQuery({ limit })}`),
+  createAlertRule: (r: {
+    name: string;
+    severity_threshold: Severity;
+    notify_email: string[];
+  }) => request<{ id: string; message?: string }>("POST", "/alerts/rules", r),
+  deleteAlertRule: (id: string) =>
+    request<void>("DELETE", `/alerts/rules/${id}`),
+  org: () => request<OrgDetail>("GET", "/org"),
+  updateOrg: (b: { name?: string; weekly_digest?: boolean }) =>
+    request<OrgDetail>("PATCH", "/org", b),
+  members: () => request<Member[]>("GET", "/org/members"),
+  setRole: (userId: string, role: Role) =>
+    request<Member>("PATCH", `/org/members/${userId}`, { role }),
+  removeMember: (userId: string) =>
+    request<void>("DELETE", `/org/members/${userId}`),
+  invites: () => request<Invite[]>("GET", "/org/invites"),
+  invite: (email: string, role: Role) =>
+    request<Invite>("POST", "/org/invites", { email, role }),
+  revokeInvite: (id: string) => request<void>("DELETE", `/org/invites/${id}`),
+  acceptInvite: (id: string) =>
+    request<void>("POST", `/invites/${id}/accept`, undefined, false),
+  declineInvite: (id: string) =>
+    request<void>("POST", `/invites/${id}/decline`, undefined, false),
+  audit: (before?: number) =>
+    request<AuditPage>("GET", `/org/audit${buildQuery({ before, limit: 50 })}`),
+  exportOrg: () => request<Record<string, unknown>>("GET", "/org/export"),
+  deleteOrg: (confirm_name: string) =>
+    request<void>("DELETE", "/org", { confirm_name }),
+  adminStats: () =>
+    request<AdminStats>("GET", "/admin/stats", undefined, false),
+  adminOrgs: () => request<AdminOrg[]>("GET", "/admin/orgs", undefined, false),
+  adminUpdateOrg: (
+    id: string,
+    b: { plan?: string; max_agents?: number; suspended?: boolean },
+  ) => request<AdminOrg>("PATCH", `/admin/orgs/${id}`, b, false),
+  alertEvents: (limit = 50) =>
+    request<AlertEvent[]>("GET", `/alerts/events${buildQuery({ limit })}`),
 };

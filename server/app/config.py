@@ -10,6 +10,8 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     cors_origins: str = "http://localhost:5173"
+    # Where people open the dashboard; used in invitation and digest e-mails.
+    dashboard_url: str = "http://localhost:5173"
     # Per-IP throttles (see app/ratelimit.py). Failed logins: 30 per 5 minutes. Registrations: 60 per 10 minutes.
     rate_limit_fail_max: int = 30
     rate_limit_fail_window: int = 300

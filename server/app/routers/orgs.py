@@ -12,7 +12,8 @@ from app.config import get_settings
 from app.db import get_conn
 from app.deps import OrgCtx, UserCtx, current_user, require_role
 from app.errors import ApiError
-from app.schemas.api import MeResponse, OrgCreate, OrgOut, OrgTokenCreated
+from app.schemas.api import MeResponse, OrgCreate, OrgOut, OrgTokenCreated, PendingInvite
+from app.services import audit
 from app.security import ORG_TOKEN_PREFIX, hash_token, new_token
 
 router = APIRouter(tags=["Organization"])
@@ -41,7 +42,32 @@ async def _orgs_for(conn: AsyncConnection, user_id) -> list[OrgOut]:
 async def me(
     user: UserCtx = Depends(current_user), conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> MeResponse:
-    return MeResponse(user_id=user.user_id, email=user.email, orgs=await _orgs_for(conn, user.user_id))
+    invites = []
+    if user.email:
+        rows = await conn.execute(
+            text(
+                """SELECT i.id, o.name AS org_name, i.role, i.expires_at, m.email AS invited_by
+                   FROM org_invites i JOIN organizations o ON o.id = i.org_id
+                   LEFT JOIN org_members m ON m.user_id = i.invited_by AND m.org_id = i.org_id
+                   WHERE i.email = lower(:e) AND i.accepted_at IS NULL AND i.expires_at > NOW()
+                   ORDER BY i.created_at"""
+            ),
+            {"e": user.email},
+        )
+        invites = [
+            PendingInvite(id=r.id, org_name=r.org_name, role=r.role, invited_by=r.invited_by, expires_at=r.expires_at)
+            for r in rows
+        ]
+    owner = (
+        await conn.execute(text("SELECT 1 FROM platform_admins WHERE user_id = :u"), {"u": user.user_id})
+    ).first()
+    return MeResponse(
+        user_id=user.user_id,
+        email=user.email,
+        orgs=await _orgs_for(conn, user.user_id),
+        pending_invites=invites,
+        is_platform_admin=owner is not None,
+    )
 
 
 @router.post("/orgs", status_code=201, response_model=OrgOut)
@@ -58,9 +84,10 @@ async def create_org(
         )
     ).one()
     await conn.execute(
-        text("INSERT INTO org_members (org_id, user_id, role) VALUES (:o, :u, 'admin')"),
-        {"o": org.id, "u": user.user_id},
+        text("INSERT INTO org_members (org_id, user_id, role, email) VALUES (:o, :u, 'admin', lower(:e))"),
+        {"o": org.id, "u": user.user_id, "e": user.email},
     )
+    await audit.record(conn, org.id, user.user_id, user.email, "org.create", str(org.id), {"name": org.name})
     return OrgOut(id=org.id, name=org.name, slug=org.slug, plan=org.plan, role="admin")
 
 
@@ -88,4 +115,5 @@ async def create_org_token(
         ),
         {"o": org.org_id, "h": hash_token(token), "u": org.user_id, "e": expires},
     )
+    await audit.record(conn, org.org_id, org.user_id, org.email, "token.create", None, {"expires": expires.isoformat()})
     return OrgTokenCreated(org_token=token, expires_at=expires)

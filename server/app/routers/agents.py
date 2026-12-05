@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import get_conn
 from app.deps import AgentCtx, current_agent
 from app.errors import ApiError
+from app.services import audit
 from app.schemas.api import (
     AgentRegisterRequest,
     AgentRegisterResponse,
@@ -45,13 +46,15 @@ async def register_agent(
     limits = (
         await conn.execute(
             text(
-                """SELECT o.max_agents,
+                """SELECT o.max_agents, o.suspended_at,
                           (SELECT count(*) FROM agents a WHERE a.org_id = o.id AND a.is_active) AS used
                    FROM organizations o WHERE o.id = :o"""
             ),
             {"o": token_row.org_id},
         )
     ).one()
+    if limits.suspended_at is not None:
+        raise ApiError(403, "ORG_SUSPENDED", "This organization is suspended. Contact the VRAS owner.")
     if limits.used >= limits.max_agents:
         raise ApiError(
             403,
@@ -83,6 +86,9 @@ async def register_agent(
     await conn.execute(
         text("UPDATE org_tokens SET used_at = NOW(), used_by_agent_id = :a WHERE id = :t"),
         {"a": agent.id, "t": token_row.id},
+    )
+    await audit.record(
+        conn, token_row.org_id, None, None, "machine.register", str(agent.id), {"hostname": body.hostname}
     )
     return AgentRegisterResponse(
         agent_id=agent.id, agent_token=agent_token, registered_at=agent.created_at

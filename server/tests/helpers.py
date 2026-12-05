@@ -30,10 +30,11 @@ async def seed_threat_data(engine, *, with_epss=True, with_exploits=True):
 class User:
     """A dashboard user: a login token plus the org they belong to."""
 
-    def __init__(self, user_id: uuid.UUID | None = None, org_id: str | None = None):
+    def __init__(self, user_id: uuid.UUID | None = None, org_id: str | None = None, email: str = "admin@example.com", **claims):
         self.id = user_id or uuid.uuid4()
         self.org_id = org_id
-        self.token = make_jwt(self.id)
+        self.email = email
+        self.token = make_jwt(self.id, email=email, **claims)
 
     @property
     def h(self) -> dict:
@@ -49,12 +50,12 @@ async def onboard(client, name="Acme Corp") -> User:
     return user
 
 
-async def add_member(engine, org_id: str, role: str) -> User:
+async def add_member(engine, org_id: str, role: str, email: str | None = None) -> User:
     user = User(org_id=org_id)
     async with engine.begin() as conn:
         await conn.execute(
-            text("INSERT INTO org_members (org_id, user_id, role) VALUES (:o, :u, :r)"),
-            {"o": org_id, "u": user.id, "r": role},
+            text("INSERT INTO org_members (org_id, user_id, role, email) VALUES (:o, :u, :r, :e)"),
+            {"o": org_id, "u": user.id, "r": role, "e": email},
         )
     return user
 

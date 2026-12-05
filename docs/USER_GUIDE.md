@@ -23,15 +23,24 @@ Each finding has a status: **open**, **acknowledged**, **resolved** or **false p
 ## 5. Manage machines (admins)
 - **Rename** gives a machine a friendly name shown everywhere.
 - **Delete** removes the machine and its findings; its agent stops working.
-- Roles: *viewer* reads, *analyst* resolves findings, *admin* manages machines and people.
+- Roles: *viewer* reads, *analyst* resolves findings, *admin* manages machines, install tokens, people and settings.
 
 ## 6. Alerts
 On the **Alerts** page create a rule such as "email me when a CRITICAL appears". Emails are sent only if the operator has configured the email key; otherwise alerts are still recorded in the log on that page.
 
-## 7. Password
+## 7. Team (Settings, Team)
+Admins invite colleagues by e-mail and choose a role. The invited person signs up or signs in with that same address and presses **Accept**. Admins can change roles or remove people; anyone can leave. An organization always keeps at least one admin, so the last admin cannot be removed or demoted.
+
+## 8. Organization, report, audit log
+- **Settings, Organization**: rename, plan and machine usage, weekly summary e-mail on/off, **Download my data**, **Delete this organization**.
+- **Settings, Audit log** (admins): who did what and when.
+- **Report**: one-page summary; **Print / Save as PDF**.
+
+## 9. Password and two-factor
+Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour). Under **Settings, My security** you can turn on two-factor sign-in with an authenticator app.
 Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour).
 
-## 8. Help inside the app
+## 10. Help inside the app
 The **Help** page in the sidebar has this guide.
 
 ## Limits to know

@@ -1,11 +1,17 @@
 // Mirrors docs/api.yaml (generated from the FastAPI server).
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-export type RiskStatus = "open" | "acknowledged" | "resolved" | "false_positive";
+export type RiskStatus =
+  "open" | "acknowledged" | "resolved" | "false_positive";
 export type Role = "viewer" | "analyst" | "admin";
 export type OsType = "linux" | "windows" | "macos";
 
 export const SEVERITIES: Severity[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
-export const STATUSES: RiskStatus[] = ["open", "acknowledged", "resolved", "false_positive"];
+export const STATUSES: RiskStatus[] = [
+  "open",
+  "acknowledged",
+  "resolved",
+  "false_positive",
+];
 
 export interface Org {
   id: string;
@@ -14,10 +20,78 @@ export interface Org {
   plan: string;
   role: Role;
 }
+export interface PendingInvite {
+  id: string;
+  org_name: string;
+  role: Role;
+  invited_by: string | null;
+  expires_at: string;
+}
 export interface Me {
   user_id: string;
   email: string | null;
   orgs: Org[];
+  pending_invites: PendingInvite[];
+  is_platform_admin: boolean;
+}
+export interface OrgDetail {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  max_agents: number;
+  machine_count: number;
+  member_count: number;
+  weekly_digest: boolean;
+  created_at: string;
+}
+export interface Member {
+  user_id: string;
+  email: string | null;
+  role: Role;
+  joined_at: string;
+  is_you: boolean;
+}
+export interface Invite {
+  id: string;
+  email: string;
+  role: Role;
+  created_at: string;
+  expires_at: string;
+  email_sent: boolean;
+}
+export interface AuditEntry {
+  id: number;
+  actor_email: string | null;
+  action: string;
+  target: string | null;
+  detail: Record<string, unknown> | null;
+  created_at: string;
+}
+export interface AuditPage {
+  items: AuditEntry[];
+  next_before: number | null;
+}
+export interface AdminOrg {
+  id: string;
+  name: string;
+  plan: string;
+  max_agents: number;
+  machine_count: number;
+  member_count: number;
+  open_critical: number;
+  admin_emails: string[];
+  last_seen_at: string | null;
+  created_at: string;
+  suspended: boolean;
+}
+export interface AdminStats {
+  orgs: number;
+  users: number;
+  machines: number;
+  open_critical: number;
+  suspended_orgs: number;
+  orgs_last_7_days: number;
 }
 export interface RiskSummary {
   critical: number;
@@ -40,6 +114,7 @@ export interface TrendPoint {
 export interface DashboardSummary {
   total_machines: number;
   active_machines: number;
+  stale_machines: number;
   open_risks: RiskSummary;
   top_cves: TopCve[];
   risk_trend: TrendPoint[];
@@ -77,6 +152,7 @@ export interface Machine {
   ip_address: string | null;
   last_seen_at: string | null;
   is_active: boolean;
+  stale: boolean;
   risk_summary: RiskSummary;
 }
 export interface MachinesResponse {
@@ -104,7 +180,16 @@ export interface AlertEvent {
   channels: string[];
 }
 /** Must match FAMILIES in server/app/services/osfamily.py. */
-export const OS_FAMILIES = ["windows", "linux", "macos", "debian_based", "ubuntu", "kali", "debian", "redhat"] as const;
+export const OS_FAMILIES = [
+  "windows",
+  "linux",
+  "macos",
+  "debian_based",
+  "ubuntu",
+  "kali",
+  "debian",
+  "redhat",
+] as const;
 export type OsFamily = (typeof OS_FAMILIES)[number];
 export const OS_FAMILY_LABELS: Record<OsFamily, string> = {
   windows: "Windows",

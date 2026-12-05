@@ -98,6 +98,7 @@ class MachineOut(BaseModel):
     ip_address: str | None
     last_seen_at: datetime | None
     is_active: bool
+    stale: bool = False  # not heard from for STALE_AFTER_HOURS: findings may be out of date
     risk_summary: RiskSummary
 
 
@@ -127,6 +128,7 @@ class TrendPoint(BaseModel):
 class DashboardSummary(BaseModel):
     total_machines: int
     active_machines: int
+    stale_machines: int = 0
     open_risks: RiskSummary
     top_cves: list[TopCve]
     risk_trend: list[TrendPoint]
@@ -179,10 +181,118 @@ class OrgOut(BaseModel):
     role: str
 
 
+class PendingInvite(BaseModel):
+    id: UUID
+    org_name: str
+    role: str
+    invited_by: str | None = None
+    expires_at: datetime
+
+
 class MeResponse(BaseModel):
     user_id: UUID
     email: str | None
     orgs: list[OrgOut]
+    pending_invites: list[PendingInvite] = []
+    is_platform_admin: bool = False
+
+
+# ---- team, organization settings, audit ----
+
+Role = Literal["viewer", "analyst", "admin"]
+
+
+class OrgDetail(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    plan: str
+    max_agents: int
+    machine_count: int
+    member_count: int
+    weekly_digest: bool
+    created_at: datetime
+
+
+class OrgUpdate(BaseModel):
+    name: Text255 | None = None
+    weekly_digest: bool | None = None
+
+
+class MemberOut(BaseModel):
+    user_id: UUID
+    email: str | None
+    role: Role
+    joined_at: datetime
+    is_you: bool = False
+
+
+class MemberRoleUpdate(BaseModel):
+    role: Role
+
+
+class InviteCreate(BaseModel):
+    email: EmailStr
+    role: Role = "analyst"
+
+
+class InviteOut(BaseModel):
+    id: UUID
+    email: str
+    role: Role
+    created_at: datetime
+    expires_at: datetime
+    email_sent: bool = False
+
+
+class AuditEntry(BaseModel):
+    id: int
+    actor_email: str | None
+    action: str
+    target: str | None
+    detail: dict | None
+    created_at: datetime
+
+
+class AuditResponse(BaseModel):
+    items: list[AuditEntry]
+    next_before: int | None = None
+
+
+class OrgDelete(BaseModel):
+    confirm_name: str
+
+
+# ---- owner console ----
+
+
+class AdminOrg(BaseModel):
+    id: UUID
+    name: str
+    plan: str
+    max_agents: int
+    machine_count: int
+    member_count: int
+    open_critical: int
+    admin_emails: list[str]
+    last_seen_at: datetime | None
+    created_at: datetime
+    suspended: bool
+
+
+class AdminOrgUpdate(BaseModel):
+    plan: Literal["free", "pro", "enterprise"] | None = None
+    max_agents: int | None = Field(default=None, ge=1, le=100000)
+    suspended: bool | None = None
+
+
+class AdminStats(BaseModel):
+    orgs: int
+    users: int
+    machines: int
+    open_critical: int
+    suspended_orgs: int
+    orgs_last_7_days: int
 
 
 class OrgTokenCreated(BaseModel):

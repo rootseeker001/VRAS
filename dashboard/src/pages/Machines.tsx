@@ -172,10 +172,16 @@ export function Machines() {
                             ●{" "}
                           </span>
                           {timeAgo(m.last_seen_at)}
-                          {stale && (
-                            <span className="ml-1 text-xs text-amber-800">
-                              (no recent report)
+                          {m.stale ? (
+                            <span className="ml-1 text-xs font-medium text-red-700">
+                              (not reporting; results may be out of date)
                             </span>
+                          ) : (
+                            stale && (
+                              <span className="ml-1 text-xs text-amber-800">
+                                (no recent report)
+                              </span>
+                            )
                           )}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums font-semibold text-red-700">

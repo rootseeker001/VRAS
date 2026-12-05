@@ -1,4 +1,4 @@
-import type { Role, Severity } from "./types";
+import type { AuditEntry, Role, Severity } from "./types";
 
 export function timeAgo(iso: string | null, now: Date = new Date()): string {
   if (!iso) return "never";
@@ -15,7 +15,10 @@ export function timeAgo(iso: string | null, now: Date = new Date()): string {
 }
 
 /** An agent reports hourly; treat >3h of silence as stale. */
-export function isStale(lastSeen: string | null, now: Date = new Date()): boolean {
+export function isStale(
+  lastSeen: string | null,
+  now: Date = new Date(),
+): boolean {
   if (!lastSeen) return true;
   return now.getTime() - new Date(lastSeen).getTime() > 3 * 3600 * 1000;
 }
@@ -34,15 +37,26 @@ export function nvdUrl(cve: string): string {
   return `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cve)}`;
 }
 
-export const SEVERITY_ORDER: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+export const SEVERITY_ORDER: Record<Severity, number> = {
+  CRITICAL: 4,
+  HIGH: 3,
+  MEDIUM: 2,
+  LOW: 1,
+};
 
-export const ROLE_RANK: Record<Role, number> = { viewer: 1, analyst: 2, admin: 3 };
+export const ROLE_RANK: Record<Role, number> = {
+  viewer: 1,
+  analyst: 2,
+  admin: 3,
+};
 export function atLeast(role: Role | undefined, needed: Role): boolean {
   return role !== undefined && ROLE_RANK[role] >= ROLE_RANK[needed];
 }
 
 export function statusLabel(s: string): string {
-  return s === "false_positive" ? "False positive" : s.charAt(0).toUpperCase() + s.slice(1);
+  return s === "false_positive"
+    ? "False positive"
+    : s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** CSV with formula-injection protection: cells starting with = + - @ are prefixed with a quote. */
@@ -71,7 +85,9 @@ const nameOf = (m: LabelledMachine) => m.display_name?.trim() || m.hostname;
  * and VirtualBox gives every VM 10.0.2.15), so a name an admin set is used as is, and a name shared
  * by several machines gets its IP, or a short id when the IP is shared too.
  */
-export function machineLabels(machines: LabelledMachine[]): Map<string, string> {
+export function machineLabels(
+  machines: LabelledMachine[],
+): Map<string, string> {
   const byName = new Map<string, LabelledMachine[]>();
   for (const m of machines) {
     const key = nameOf(m).toLowerCase();
@@ -84,8 +100,13 @@ export function machineLabels(machines: LabelledMachine[]): Map<string, string> 
         out.set(m.agent_id, nameOf(m));
         continue;
       }
-      const ipShared = !m.ip_address || group.some((o) => o !== m && o.ip_address === m.ip_address);
-      out.set(m.agent_id, `${nameOf(m)} (${ipShared ? `#${m.agent_id.slice(0, 4)}` : m.ip_address})`);
+      const ipShared =
+        !m.ip_address ||
+        group.some((o) => o !== m && o.ip_address === m.ip_address);
+      out.set(
+        m.agent_id,
+        `${nameOf(m)} (${ipShared ? `#${m.agent_id.slice(0, 4)}` : m.ip_address})`,
+      );
     }
   }
   return out;
@@ -93,11 +114,61 @@ export function machineLabels(machines: LabelledMachine[]): Map<string, string> 
 
 /** The facts that help tell machines apart: "Kali GNU/Linux Rolling · 10.0.2.15" (+ "· #a3f2" with withId). */
 export function machineDetail(m: LabelledMachine, withId = false): string {
-  return [m.os_version || m.os_type, m.ip_address, withId ? `#${m.agent_id.slice(0, 4)}` : null].filter(Boolean).join(" · ");
+  return [
+    m.os_version || m.os_type,
+    m.ip_address,
+    withId ? `#${m.agent_id.slice(0, 4)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** The OS filter options worth showing: only families that at least one machine belongs to. */
-export function presentFamilies<T extends string>(machines: { os_families: T[] }[], order: readonly T[]): T[] {
+export function presentFamilies<T extends string>(
+  machines: { os_families: T[] }[],
+  order: readonly T[],
+): T[] {
   const seen = new Set(machines.flatMap((m) => m.os_families));
   return order.filter((f) => seen.has(f));
+}
+
+const AUDIT_TEXT: Record<string, string> = {
+  "org.create": "created the organization",
+  "org.update": "changed organization settings",
+  "org.export": "downloaded the organization's data",
+  "owner.update": "plan or limits changed by the VRAS owner",
+  "token.create": "created a machine install token",
+  "machine.register": "a machine was registered",
+  "machine.rename": "renamed a machine",
+  "machine.delete": "deleted a machine",
+  "finding.status": "changed a finding's status",
+  "member.role": "changed someone's role",
+  "member.remove": "removed a person",
+  "member.leave": "left the organization",
+  "invite.create": "invited someone",
+  "invite.revoke": "revoked an invitation",
+  "invite.accept": "accepted an invitation",
+  "invite.decline": "declined an invitation",
+};
+
+/** One readable line for an audit-log row, e.g. "invited someone: bob@example.com (analyst)". */
+export function auditLabel(
+  e: Pick<AuditEntry, "action" | "target" | "detail">,
+): string {
+  const base = AUDIT_TEXT[e.action] ?? e.action;
+  const d = e.detail ?? {};
+  const bits: string[] = [];
+  if (e.action.startsWith("invite.") && e.target) bits.push(e.target);
+  if (typeof d.hostname === "string") bits.push(d.hostname);
+  if (typeof d.name === "string") bits.push(d.name);
+  if (typeof d.role === "string") bits.push(d.role);
+  if (typeof d.status === "string") bits.push(d.status);
+  if (typeof d.from === "string" && typeof d.to === "string")
+    bits.push(`${d.from} → ${d.to}`);
+  if (typeof d.plan === "string") bits.push(`plan ${d.plan}`);
+  if (typeof d.max_agents === "number") bits.push(`${d.max_agents} machines`);
+  if (typeof d.suspended === "boolean")
+    bits.push(d.suspended ? "suspended" : "reactivated");
+  if (typeof d.email === "string") bits.push(d.email);
+  return bits.length ? `${base}: ${bits.join(", ")}` : base;
 }

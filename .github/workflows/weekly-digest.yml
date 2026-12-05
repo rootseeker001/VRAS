@@ -1,0 +1,28 @@
+name: Weekly digest
+
+# Every Monday 04:00 UTC (09:00 in Pakistan): e-mail each organization's admins a summary.
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - run: pip install -r server/requirements.txt
+      - name: Send digests
+        working-directory: server
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_FROM_EMAIL: ${{ secrets.ALERT_FROM_EMAIL }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://vras-dashboard.onrender.com' }}
+        run: python -m app.cli digest

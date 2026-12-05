@@ -562,6 +562,512 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/org:
+    get:
+      tags:
+      - Team
+      summary: Get Org
+      operationId: get_org_api_v1_org_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Team
+      summary: Update Org
+      operationId: update_org_api_v1_org_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgDetail'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Team
+      summary: Delete Org
+      description: Permanently delete the organization and everything in it. The caller must type the
+        org's exact name.
+      operationId: delete_org_api_v1_org_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgDelete'
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/org/members:
+    get:
+      tags:
+      - Team
+      summary: List Members
+      operationId: list_members_api_v1_org_members_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberOut'
+                title: Response List Members Api V1 Org Members Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/org/members/{user_id}:
+    patch:
+      tags:
+      - Team
+      summary: Change Role
+      operationId: change_role_api_v1_org_members__user_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberRoleUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Team
+      summary: Remove Member
+      description: Admins remove anyone; any member may remove themselves (leave). The last admin cannot
+        go.
+      operationId: remove_member_api_v1_org_members__user_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/org/invites:
+    get:
+      tags:
+      - Team
+      summary: List Invites
+      operationId: list_invites_api_v1_org_invites_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InviteOut'
+                title: Response List Invites Api V1 Org Invites Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Team
+      summary: Create Invite
+      operationId: create_invite_api_v1_org_invites_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/org/invites/{invite_id}:
+    delete:
+      tags:
+      - Team
+      summary: Revoke Invite
+      operationId: revoke_invite_api_v1_org_invites__invite_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Invite Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/invites/{invite_id}/accept:
+    post:
+      tags:
+      - Team
+      summary: Accept Invite
+      operationId: accept_invite_api_v1_invites__invite_id__accept_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Invite Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/invites/{invite_id}/decline:
+    post:
+      tags:
+      - Team
+      summary: Decline Invite
+      operationId: decline_invite_api_v1_invites__invite_id__decline_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Invite Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/org/audit:
+    get:
+      tags:
+      - Team
+      summary: Audit Log
+      operationId: audit_log_api_v1_org_audit_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Before
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          title: Limit
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/org/export:
+    get:
+      tags:
+      - Team
+      summary: Export Org
+      description: Everything VRAS holds about this organization, as one JSON document (machines, findings,
+        members).
+      operationId: export_org_api_v1_org_export_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Export Org Api V1 Org Export Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/stats:
+    get:
+      tags:
+      - Owner console
+      summary: Stats
+      operationId: stats_api_v1_admin_stats_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStats'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/orgs:
+    get:
+      tags:
+      - Owner console
+      summary: List Orgs
+      operationId: list_orgs_api_v1_admin_orgs_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/AdminOrg'
+                type: array
+                title: Response List Orgs Api V1 Admin Orgs Get
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/orgs/{org_id}:
+    patch:
+      tags:
+      - Owner console
+      summary: Update Org
+      operationId: update_org_api_v1_admin_orgs__org_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Org Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminOrgUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOrg'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /health:
     get:
       tags:
@@ -588,6 +1094,116 @@ paths:
               schema: {}
 components:
   schemas:
+    AdminOrg:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        plan:
+          type: string
+          title: Plan
+        max_agents:
+          type: integer
+          title: Max Agents
+        machine_count:
+          type: integer
+          title: Machine Count
+        member_count:
+          type: integer
+          title: Member Count
+        open_critical:
+          type: integer
+          title: Open Critical
+        admin_emails:
+          items:
+            type: string
+          type: array
+          title: Admin Emails
+        last_seen_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Seen At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        suspended:
+          type: boolean
+          title: Suspended
+      type: object
+      required:
+      - id
+      - name
+      - plan
+      - max_agents
+      - machine_count
+      - member_count
+      - open_critical
+      - admin_emails
+      - last_seen_at
+      - created_at
+      - suspended
+      title: AdminOrg
+    AdminOrgUpdate:
+      properties:
+        plan:
+          anyOf:
+          - type: string
+            enum:
+            - free
+            - pro
+            - enterprise
+          - type: 'null'
+          title: Plan
+        max_agents:
+          anyOf:
+          - type: integer
+            maximum: 100000.0
+            minimum: 1.0
+          - type: 'null'
+          title: Max Agents
+        suspended:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Suspended
+      type: object
+      title: AdminOrgUpdate
+    AdminStats:
+      properties:
+        orgs:
+          type: integer
+          title: Orgs
+        users:
+          type: integer
+          title: Users
+        machines:
+          type: integer
+          title: Machines
+        open_critical:
+          type: integer
+          title: Open Critical
+        suspended_orgs:
+          type: integer
+          title: Suspended Orgs
+        orgs_last_7_days:
+          type: integer
+          title: Orgs Last 7 Days
+      type: object
+      required:
+      - orgs
+      - users
+      - machines
+      - open_critical
+      - suspended_orgs
+      - orgs_last_7_days
+      title: AdminStats
     AgentRegisterRequest:
       properties:
         org_token:
@@ -760,6 +1376,59 @@ components:
       - is_active
       - created_at
       title: AlertRuleOut
+    AuditEntry:
+      properties:
+        id:
+          type: integer
+          title: Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        action:
+          type: string
+          title: Action
+        target:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target
+        detail:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Detail
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - actor_email
+      - action
+      - target
+      - detail
+      - created_at
+      title: AuditEntry
+    AuditResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          type: array
+          title: Items
+        next_before:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Next Before
+      type: object
+      required:
+      - items
+      title: AuditResponse
     DashboardSummary:
       properties:
         total_machines:
@@ -768,6 +1437,10 @@ components:
         active_machines:
           type: integer
           title: Active Machines
+        stale_machines:
+          type: integer
+          title: Stale Machines
+          default: 0
         open_risks:
           $ref: '#/components/schemas/RiskSummary'
         top_cves:
@@ -834,6 +1507,60 @@ components:
       - packages_received
       - message
       title: InventorySubmitResponse
+    InviteCreate:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        role:
+          type: string
+          enum:
+          - viewer
+          - analyst
+          - admin
+          title: Role
+          default: analyst
+      type: object
+      required:
+      - email
+      title: InviteCreate
+    InviteOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          title: Email
+        role:
+          type: string
+          enum:
+          - viewer
+          - analyst
+          - admin
+          title: Role
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        email_sent:
+          type: boolean
+          title: Email Sent
+          default: false
+      type: object
+      required:
+      - id
+      - email
+      - role
+      - created_at
+      - expires_at
+      title: InviteOut
     MachineOut:
       properties:
         agent_id:
@@ -876,6 +1603,10 @@ components:
         is_active:
           type: boolean
           title: Is Active
+        stale:
+          type: boolean
+          title: Stale
+          default: false
         risk_summary:
           $ref: '#/components/schemas/RiskSummary'
       type: object
@@ -930,12 +1661,68 @@ components:
             $ref: '#/components/schemas/OrgOut'
           type: array
           title: Orgs
+        pending_invites:
+          items:
+            $ref: '#/components/schemas/PendingInvite'
+          type: array
+          title: Pending Invites
+          default: []
+        is_platform_admin:
+          type: boolean
+          title: Is Platform Admin
+          default: false
       type: object
       required:
       - user_id
       - email
       - orgs
       title: MeResponse
+    MemberOut:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        role:
+          type: string
+          enum:
+          - viewer
+          - analyst
+          - admin
+          title: Role
+        joined_at:
+          type: string
+          format: date-time
+          title: Joined At
+        is_you:
+          type: boolean
+          title: Is You
+          default: false
+      type: object
+      required:
+      - user_id
+      - email
+      - role
+      - joined_at
+      title: MemberOut
+    MemberRoleUpdate:
+      properties:
+        role:
+          type: string
+          enum:
+          - viewer
+          - analyst
+          - admin
+          title: Role
+      type: object
+      required:
+      - role
+      title: MemberRoleUpdate
     OrgCreate:
       properties:
         name:
@@ -947,6 +1734,58 @@ components:
       required:
       - name
       title: OrgCreate
+    OrgDelete:
+      properties:
+        confirm_name:
+          type: string
+          title: Confirm Name
+      type: object
+      required:
+      - confirm_name
+      title: OrgDelete
+    OrgDetail:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        slug:
+          type: string
+          title: Slug
+        plan:
+          type: string
+          title: Plan
+        max_agents:
+          type: integer
+          title: Max Agents
+        machine_count:
+          type: integer
+          title: Machine Count
+        member_count:
+          type: integer
+          title: Member Count
+        weekly_digest:
+          type: boolean
+          title: Weekly Digest
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      - plan
+      - max_agents
+      - machine_count
+      - member_count
+      - weekly_digest
+      - created_at
+      title: OrgDetail
     OrgOut:
       properties:
         id:
@@ -987,6 +1826,22 @@ components:
       - org_token
       - expires_at
       title: OrgTokenCreated
+    OrgUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Name
+        weekly_digest:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Weekly Digest
+      type: object
+      title: OrgUpdate
     PackageIn:
       properties:
         name:
@@ -1034,6 +1889,34 @@ components:
       - name
       - version
       title: PackageIn
+    PendingInvite:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        org_name:
+          type: string
+          title: Org Name
+        role:
+          type: string
+          title: Role
+        invited_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Invited By
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      type: object
+      required:
+      - id
+      - org_name
+      - role
+      - expires_at
+      title: PendingInvite
     RiskScoreOut:
       properties:
         id:

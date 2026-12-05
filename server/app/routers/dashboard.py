@@ -21,6 +21,7 @@ from app.schemas.api import (
     TopCve,
     TrendPoint,
 )
+from app.services import audit
 from app.services.osfamily import FAMILIES, families
 from app.services.pipeline import refresh_daily_counts
 
@@ -73,7 +74,9 @@ async def dashboard_summary(
         await conn.execute(
             text(
                 """SELECT count(*) AS total,
-                          count(*) FILTER (WHERE last_seen_at > NOW() - INTERVAL '24 hours') AS active
+                          count(*) FILTER (WHERE last_seen_at > NOW() - INTERVAL '24 hours') AS active,
+                          count(*) FILTER (WHERE last_seen_at IS NULL
+                                              OR last_seen_at < NOW() - INTERVAL '48 hours') AS stale
                    FROM agents WHERE org_id = :o AND is_active"""
             ),
             {"o": org.org_id},
@@ -114,6 +117,7 @@ async def dashboard_summary(
     return DashboardSummary(
         total_machines=machines.total,
         active_machines=machines.active,
+        stale_machines=machines.stale,
         open_risks=RiskSummary(**{s: getattr(counts, s) for s in SEVERITIES}),
         top_cves=[
             TopCve(
@@ -213,6 +217,7 @@ async def update_risk_status(
     if updated.first() is None:
         raise ApiError(404, "RISK_NOT_FOUND", "Risk finding not found")
     await refresh_daily_counts(conn, org.org_id)  # keep today's trend point in step with triage
+    await audit.record(conn, org.org_id, org.user_id, org.email, "finding.status", str(risk_id), {"status": body.status})
     row = (
         await conn.execute(text(_RISK_SELECT + " WHERE r.id = :id"), {"id": risk_id})
     ).one()
@@ -227,6 +232,7 @@ async def list_machines(
         text(
             """SELECT a.id, a.hostname, a.display_name, a.os_type, a.os_version, host(a.ip_address) AS ip_address,
                       a.last_seen_at, a.is_active,
+                      (a.last_seen_at IS NULL OR a.last_seen_at < NOW() - INTERVAL '48 hours') AS stale,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'CRITICAL') AS critical,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'HIGH') AS high,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'MEDIUM') AS medium,
@@ -248,6 +254,7 @@ async def list_machines(
             ip_address=r.ip_address,
             last_seen_at=r.last_seen_at,
             is_active=r.is_active,
+            stale=r.stale,
             risk_summary=RiskSummary(critical=r.critical, high=r.high, medium=r.medium, low=r.low),
         )
         for r in rows
@@ -271,6 +278,7 @@ async def rename_machine(
     )
     if updated.first() is None:
         raise ApiError(404, "MACHINE_NOT_FOUND", "Machine not found")
+    await audit.record(conn, org.org_id, org.user_id, org.email, "machine.rename", str(agent_id), {"name": name})
     machines = await list_machines(org=org, conn=conn)
     return next(m for m in machines.items if m.agent_id == agent_id)
 
@@ -283,8 +291,10 @@ async def remove_machine(
 ) -> None:
     """Deregister a machine (also how you recover from a lost agent token)."""
     deleted = await conn.execute(
-        text("DELETE FROM agents WHERE id = :a AND org_id = :o RETURNING id"),
+        text("DELETE FROM agents WHERE id = :a AND org_id = :o RETURNING hostname"),
         {"a": agent_id, "o": org.org_id},
     )
-    if deleted.first() is None:
+    gone = deleted.first()
+    if gone is None:
         raise ApiError(404, "MACHINE_NOT_FOUND", "Machine not found")
+    await audit.record(conn, org.org_id, org.user_id, org.email, "machine.delete", str(agent_id), {"hostname": gone.hostname})

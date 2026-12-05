@@ -107,7 +107,7 @@ async def client(db):
 
 
 def make_jwt(user_id: uuid.UUID | None = None, *, secret: str = JWT_SECRET, expires_in: int = 3600,
-             email: str = "admin@example.com", alg: str = "HS256") -> str:  # fmt: skip
+             email: str = "admin@example.com", alg: str = "HS256", **extra) -> str:  # fmt: skip
     now = int(time.time())
     claims = {
         "sub": str(user_id or uuid.uuid4()),
@@ -115,6 +115,7 @@ def make_jwt(user_id: uuid.UUID | None = None, *, secret: str = JWT_SECRET, expi
         "email": email,
         "iat": now,
         "exp": now + expires_in,
+        **extra,
     }
     return jwt.encode(claims, secret, algorithm=alg)
 

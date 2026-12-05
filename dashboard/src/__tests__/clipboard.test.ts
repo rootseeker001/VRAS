@@ -2,11 +2,17 @@ import { copyText } from "../lib/clipboard";
 
 afterEach(() => {
   vi.restoreAllMocks();
-  Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+  Object.defineProperty(navigator, "clipboard", {
+    value: undefined,
+    configurable: true,
+  });
 });
 
 function setClipboard(writeText: (t: string) => Promise<void>) {
-  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
 }
 
 describe("copyText", () => {
@@ -18,7 +24,9 @@ describe("copyText", () => {
   });
 
   it("falls back to execCommand when the clipboard API is refused", async () => {
-    setClipboard(() => Promise.reject(new DOMException("denied", "NotAllowedError")));
+    setClipboard(() =>
+      Promise.reject(new DOMException("denied", "NotAllowedError")),
+    );
     const exec = vi.fn().mockReturnValue(true);
     document.execCommand = exec;
     expect(await copyText("secret")).toBe(true);

@@ -1,26 +1,37 @@
 import clsx from "clsx";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
+import { InviteList } from "./Invites";
 
 const NAV = [
   { to: "/", label: "Overview", end: true },
   { to: "/risks", label: "Risks" },
   { to: "/machines", label: "Machines" },
   { to: "/alerts", label: "Alerts" },
+  { to: "/report", label: "Report" },
+  { to: "/settings", label: "Settings" },
   { to: "/help", label: "Help" },
 ];
 
 export function Layout() {
   const { me, org, selectOrg, signOut } = useAuth();
+  const nav = me?.is_platform_admin
+    ? [...NAV, { to: "/admin", label: "Owner console" }]
+    : NAV;
   return (
     <div className="min-h-screen md:flex">
-      <aside className="relative bg-slate-900 text-slate-200 md:min-h-screen md:w-56 md:shrink-0">
+      <aside className="relative bg-slate-900 text-slate-200 md:min-h-screen md:w-56 md:shrink-0 print:hidden">
         <div className="flex items-center gap-2 px-4 py-4">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
-          <span className="text-lg font-semibold tracking-tight text-white">VRAS</span>
+          <span className="text-lg font-semibold tracking-tight text-white">
+            VRAS
+          </span>
         </div>
-        <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:pb-0">
-          {NAV.map((n) => (
+        <nav
+          aria-label="Main"
+          className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:pb-0"
+        >
+          {nav.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
@@ -28,7 +39,9 @@ export function Layout() {
               className={({ isActive }) =>
                 clsx(
                   "rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap",
-                  isActive ? "bg-slate-700 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                  isActive
+                    ? "bg-slate-700 text-white"
+                    : "text-slate-300 hover:bg-slate-800 hover:text-white",
                 )
               }
             >
@@ -51,7 +64,13 @@ export function Layout() {
               ))}
             </select>
           ) : (
-            <div className="mb-1 truncate font-medium text-slate-100">{org?.name}</div>
+            <Link
+              to="/settings"
+              className="mb-1 block truncate font-medium text-slate-100 hover:underline"
+              title="Organization settings"
+            >
+              {org?.name}
+            </Link>
           )}
           <div className="truncate text-slate-400">{me?.email}</div>
           <div className="mt-0.5 text-slate-500">
@@ -61,13 +80,29 @@ export function Layout() {
             <Link to="/reset-password" className="text-sky-300 hover:underline">
               Change password
             </Link>
-            <button className="text-sky-300 hover:underline" onClick={() => void signOut()}>
+            <button
+              className="text-sky-300 hover:underline"
+              onClick={() => void signOut()}
+            >
               Sign out
             </button>
           </div>
+          <div className="mt-2 flex gap-3 text-slate-500">
+            <Link to="/terms" className="hover:underline">
+              Terms
+            </Link>
+            <Link to="/privacy" className="hover:underline">
+              Privacy
+            </Link>
+          </div>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-4 md:p-8 md:pb-16">
+      <main className="min-w-0 flex-1 p-4 md:p-8 md:pb-16 print:p-0">
+        {me && me.pending_invites.length > 0 && (
+          <div className="card mb-4 border-sky-200 bg-sky-50 p-3 print:hidden">
+            <InviteList invites={me.pending_invites} />
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

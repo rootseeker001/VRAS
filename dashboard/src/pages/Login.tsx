@@ -92,7 +92,10 @@ export function Login() {
             )}
             {mode === "in" && (
               <p className="mt-1 text-right text-xs">
-                <Link to="/forgot-password" className="text-sky-700 hover:underline">
+                <Link
+                  to="/forgot-password"
+                  className="text-sky-700 hover:underline"
+                >
                   Forgot password?
                 </Link>
               </p>
@@ -134,6 +137,17 @@ export function Login() {
           >
             {mode === "in" ? "Create an account" : "Sign in"}
           </button>
+        </p>
+        <p className="mt-3 text-center text-xs text-slate-500">
+          By creating an account you agree to the{" "}
+          <Link to="/terms" className="underline">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link to="/privacy" className="underline">
+            Privacy policy
+          </Link>
+          .
         </p>
       </div>
     </div>

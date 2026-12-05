@@ -1,17 +1,39 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useAuth } from "../auth/AuthProvider";
-import { EmptyState, ErrorBox, PageHeader, ScoreChip, SeverityBadge, Spinner, StatCard } from "../components/ui";
+import {
+  EmptyState,
+  ErrorBox,
+  PageHeader,
+  ScoreChip,
+  SeverityBadge,
+  Spinner,
+  StatCard,
+} from "../components/ui";
 import { api } from "../lib/api";
 import { nvdUrl } from "../lib/format";
 
 export function Overview() {
   const { org } = useAuth();
-  const q = useQuery({ queryKey: ["summary", org?.id], queryFn: api.summary, refetchInterval: 60_000 });
+  const q = useQuery({
+    queryKey: ["summary", org?.id],
+    queryFn: api.summary,
+    refetchInterval: 60_000,
+  });
 
   if (q.isLoading) return <Spinner />;
-  if (q.error) return <ErrorBox error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.error)
+    return <ErrorBox error={q.error} onRetry={() => void q.refetch()} />;
   const s = q.data!;
   const open = s.open_risks;
 
@@ -35,12 +57,49 @@ export function Overview() {
 
   return (
     <>
-      <PageHeader title="Overview" subtitle={`${s.active_machines} of ${s.total_machines} machines reported recently`} />
+      <PageHeader
+        title="Overview"
+        subtitle={`${s.active_machines} of ${s.total_machines} machines reported recently`}
+      />
+      {s.stale_machines > 0 && (
+        <p
+          role="status"
+          className="mb-4 rounded bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {s.stale_machines} machine{s.stale_machines === 1 ? " has" : "s have"}{" "}
+          not reported for over 2 days, so{" "}
+          {s.stale_machines === 1 ? "its" : "their"} findings may be out of
+          date.{" "}
+          <Link to="/machines" className="font-medium underline">
+            See machines
+          </Link>
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Critical" value={open.critical} tone="CRITICAL" hint="open findings" />
-        <StatCard label="High" value={open.high} tone="HIGH" hint="open findings" />
-        <StatCard label="Medium" value={open.medium} tone="MEDIUM" hint="open findings" />
-        <StatCard label="Low" value={open.low} tone="LOW" hint="open findings" />
+        <StatCard
+          label="Critical"
+          value={open.critical}
+          tone="CRITICAL"
+          hint="open findings"
+        />
+        <StatCard
+          label="High"
+          value={open.high}
+          tone="HIGH"
+          hint="open findings"
+        />
+        <StatCard
+          label="Medium"
+          value={open.medium}
+          tone="MEDIUM"
+          hint="open findings"
+        />
+        <StatCard
+          label="Low"
+          value={open.low}
+          tone="LOW"
+          hint="open findings"
+        />
       </div>
 
       <section className="card mt-6 p-4" aria-labelledby="trend-h">
@@ -48,18 +107,51 @@ export function Overview() {
           Critical and high findings, last 30 days
         </h2>
         {trend.length < 2 ? (
-          <p className="py-10 text-center text-sm text-slate-500">The trend appears after a second day of data.</p>
+          <p className="py-10 text-center text-sm text-slate-500">
+            The trend appears after a second day of data.
+          </p>
         ) : (
-          <div className="h-64" role="img" aria-label="Line chart of open critical and high findings over the last 30 days">
+          <div
+            className="h-64"
+            role="img"
+            aria-label="Line chart of open critical and high findings over the last 30 days"
+          >
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trend} margin={{ top: 5, right: 12, bottom: 0, left: -12 }}>
+              <LineChart
+                data={trend}
+                margin={{ top: 5, right: 12, bottom: 0, left: -12 }}
+              >
                 <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} minTickGap={28} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 12, fill: "#64748b" }}
+                  tickLine={false}
+                  minTickGap={28}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 12, fill: "#64748b" }}
+                  tickLine={false}
+                  axisLine={false}
+                />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="critical" name="Critical" stroke="#b91c1c" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="high" name="High" stroke="#ea580c" strokeWidth={2} dot={false} />
+                <Line
+                  type="monotone"
+                  dataKey="critical"
+                  name="Critical"
+                  stroke="#b91c1c"
+                  strokeWidth={2}
+                  dot={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="high"
+                  name="High"
+                  stroke="#ea580c"
+                  strokeWidth={2}
+                  dot={false}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -76,7 +168,9 @@ export function Overview() {
           </Link>
         </div>
         {s.top_cves.length === 0 ? (
-          <p className="px-4 pb-6 text-sm text-slate-500">No open findings. Nothing to fix right now.</p>
+          <p className="px-4 pb-6 text-sm text-slate-500">
+            No open findings. Nothing to fix right now.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -93,7 +187,12 @@ export function Overview() {
                 {s.top_cves.map((c) => (
                   <tr key={c.cve_id}>
                     <td className="whitespace-nowrap px-4 py-2 font-mono">
-                      <a className="text-sky-700 hover:underline" href={nvdUrl(c.cve_id)} target="_blank" rel="noreferrer">
+                      <a
+                        className="text-sky-700 hover:underline"
+                        href={nvdUrl(c.cve_id)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
                         {c.cve_id}
                       </a>
                     </td>
@@ -101,10 +200,18 @@ export function Overview() {
                       <SeverityBadge severity={c.severity_label} />
                     </td>
                     <td className="px-4 py-2">
-                      <ScoreChip score={c.final_score} severity={c.severity_label} />
+                      <ScoreChip
+                        score={c.final_score}
+                        severity={c.severity_label}
+                      />
                     </td>
-                    <td className="px-4 py-2 tabular-nums">{c.affected_machines}</td>
-                    <td className="max-w-md truncate px-4 py-2 text-slate-600" title={c.description}>
+                    <td className="px-4 py-2 tabular-nums">
+                      {c.affected_machines}
+                    </td>
+                    <td
+                      className="max-w-md truncate px-4 py-2 text-slate-600"
+                      title={c.description}
+                    >
                       {c.description}
                     </td>
                   </tr>

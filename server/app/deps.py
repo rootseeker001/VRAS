@@ -1,5 +1,6 @@
 """FastAPI dependencies: who is calling, and what are they allowed to do."""
 
+import time
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -9,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.db import get_conn
+from app.db import get_conn, get_engine
 from app.errors import ApiError
 from app.security import AGENT_TOKEN_PREFIX, JWTError, decode_supabase_jwt, hash_token
 
@@ -36,6 +37,7 @@ class OrgCtx:
     user_id: UUID
     org_id: UUID
     role: str
+    email: str | None = None
 
 
 async def current_agent(
@@ -48,13 +50,45 @@ async def current_agent(
         raise ApiError(401, "AUTH_INVALID_TOKEN", "Invalid or missing agent token")
     row = (
         await conn.execute(
-            text("SELECT id, org_id, hostname FROM agents WHERE token_hash = :h AND is_active"),
+            text(
+                """SELECT a.id, a.org_id, a.hostname, o.suspended_at
+                   FROM agents a JOIN organizations o ON o.id = a.org_id
+                   WHERE a.token_hash = :h AND a.is_active"""
+            ),
             {"h": hash_token(token)},
         )
     ).first()
     if row is None:
         raise ApiError(401, "AUTH_INVALID_TOKEN", "Invalid or revoked agent token")
+    if row.suspended_at is not None:
+        raise ApiError(403, "ORG_SUSPENDED", "This organization is suspended. Contact the VRAS owner.")
     return AgentCtx(agent_id=row.id, org_id=row.org_id, hostname=row.hostname)
+
+
+_MFA_CACHE: dict[UUID, tuple[float, bool]] = {}
+_MFA_CACHE_SECONDS = 30
+
+
+async def _has_verified_mfa(user_id: UUID) -> bool:
+    """Has this user switched on two-factor sign-in? Cached briefly; false where Supabase's table is absent."""
+    now = time.monotonic()
+    hit = _MFA_CACHE.get(user_id)
+    if hit and now - hit[0] < _MFA_CACHE_SECONDS:
+        return hit[1]
+    async with get_engine().connect() as conn:
+        has_table = (await conn.execute(text("SELECT to_regclass('auth.mfa_factors') IS NOT NULL"))).scalar()
+        enrolled = False
+        if has_table:
+            enrolled = (
+                await conn.execute(
+                    text("SELECT 1 FROM auth.mfa_factors WHERE user_id = :u AND status = 'verified' LIMIT 1"),
+                    {"u": user_id},
+                )
+            ).first() is not None
+    if len(_MFA_CACHE) > 5000:
+        _MFA_CACHE.clear()
+    _MFA_CACHE[user_id] = (now, enrolled)
+    return enrolled
 
 
 async def current_user(
@@ -66,9 +100,14 @@ async def current_user(
     try:
         # PyJWKClient does blocking network I/O the first time, so keep it off the event loop.
         claims = await run_in_threadpool(decode_supabase_jwt, creds.credentials)
-        return UserCtx(user_id=UUID(claims["sub"]), email=claims.get("email"))
+        user = UserCtx(user_id=UUID(claims["sub"]), email=claims.get("email"))
     except (JWTError, ValueError) as exc:
         raise ApiError(401, "AUTH_INVALID_TOKEN", "Invalid or expired login token") from exc
+    # A password-only session (aal1) must not work for someone who turned two-factor on:
+    # otherwise a stolen password would be enough to call the API directly.
+    if claims.get("aal") == "aal1" and await _has_verified_mfa(user.user_id):
+        raise ApiError(401, "MFA_REQUIRED", "Enter your two-factor code to continue")
+    return user
 
 
 async def current_org(
@@ -78,17 +117,35 @@ async def current_org(
 ) -> OrgCtx:
     """The org the user is acting in. Users in several orgs pick one with X-Org-Id."""
     params: dict = {"u": user.user_id}
-    sql = "SELECT org_id, role FROM org_members WHERE user_id = :u"
+    sql = (
+        "SELECT m.org_id, m.role, o.suspended_at FROM org_members m JOIN organizations o ON o.id = m.org_id"
+        " WHERE m.user_id = :u"
+    )
     if x_org_id:
         try:
             params["o"] = UUID(x_org_id)
         except ValueError as exc:
             raise ApiError(400, "BAD_ORG_ID", "X-Org-Id must be a UUID") from exc
-        sql += " AND org_id = :o"
-    row = (await conn.execute(text(sql + " ORDER BY joined_at LIMIT 1"), params)).first()
+        sql += " AND m.org_id = :o"
+    row = (await conn.execute(text(sql + " ORDER BY m.joined_at LIMIT 1"), params)).first()
     if row is None:
         raise ApiError(403, "NO_ORG", "You do not belong to an organization yet")
-    return OrgCtx(user_id=user.user_id, org_id=row.org_id, role=row.role)
+    if row.suspended_at is not None:
+        raise ApiError(403, "ORG_SUSPENDED", "This organization is suspended. Contact the VRAS owner.")
+    return OrgCtx(user_id=user.user_id, org_id=row.org_id, role=row.role, email=user.email)
+
+
+async def platform_admin(
+    user: UserCtx = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
+) -> UserCtx:
+    """The product owner. Anyone else gets 404 so the owner console is not even discoverable."""
+    row = (
+        await conn.execute(text("SELECT 1 FROM platform_admins WHERE user_id = :u"), {"u": user.user_id})
+    ).first()
+    if row is None:
+        raise ApiError(404, "NOT_FOUND", "Not found")
+    return user
 
 
 def require_role(minimum: str):

@@ -1,5 +1,12 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { useAuth } from "./auth/AuthProvider";
+import { MfaChallenge } from "./components/Mfa";
+import { supabase } from "./lib/supabase";
+import { Admin } from "./pages/Admin";
+import { Privacy, Terms } from "./pages/Legal";
+import { Report } from "./pages/Report";
+import { Settings } from "./pages/Settings";
 import { Layout } from "./components/Layout";
 import { ErrorBox, Spinner } from "./components/ui";
 import { CONFIG_OK } from "./lib/config";
@@ -14,9 +21,40 @@ import { ResetPassword } from "./pages/ResetPassword";
 import { Risks } from "./pages/Risks";
 
 function Gate() {
-  const { session, loading, me, meLoading, meError, org, refreshMe } = useAuth();
+  const { session, loading, me, meLoading, meError, org, refreshMe, signOut } =
+    useAuth();
+  // "checking" until we know whether this password-only sign-in still needs a two-factor code.
+  const [mfa, setMfa] = useState<"checking" | "needed" | "ok">("checking");
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    void supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
+      if (live)
+        setMfa(
+          data && data.nextLevel === "aal2" && data.currentLevel !== "aal2"
+            ? "needed"
+            : "ok",
+        );
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId]);
   if (loading) return <Spinner />;
   if (!session) return <Navigate to="/login" replace />;
+  if (mfa === "checking") return <Spinner />;
+  if (mfa === "needed") {
+    return (
+      <MfaChallenge
+        onDone={() => {
+          setMfa("ok");
+          void refreshMe();
+        }}
+        onCancel={() => void signOut()}
+      />
+    );
+  }
   if (meLoading) return <Spinner label="Loading your account…" />;
   if (meError) {
     return (
@@ -33,13 +71,21 @@ export default function App() {
   if (!CONFIG_OK) {
     return (
       <div className="mx-auto mt-20 max-w-lg p-4">
-        <ErrorBox error={new Error("This build is missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY. See dashboard/.env.example.")} />
+        <ErrorBox
+          error={
+            new Error(
+              "This build is missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY. See dashboard/.env.example.",
+            )
+          }
+        />
       </div>
     );
   }
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<Gate />}>
@@ -48,6 +94,9 @@ export default function App() {
         <Route path="machines" element={<Machines />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="help" element={<Help />} />
+        <Route path="settings" element={<Settings />} />
+        <Route path="report" element={<Report />} />
+        <Route path="admin" element={<Admin />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

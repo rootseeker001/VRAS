@@ -7,7 +7,9 @@ import { AuthProvider } from "./auth/AuthProvider";
 import "./index.css";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: {
+    queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: 1 },
+  },
 });
 
 createRoot(document.getElementById("root")!).render(

@@ -28,21 +28,35 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
-    title: "Roles",
+    title: "People and roles",
     body: [
-      "Viewers can read, analysts can change finding status, admins can also add, rename and delete machines and manage tokens.",
+      "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",
+      "Viewers can look but not change anything; analysts can also change finding status; admins can also manage machines, people and settings.",
+    ],
+  },
+  {
+    title: "Reports and weekly e-mail",
+    body: [
+      "The Report page makes a one-page summary for managers or auditors: use Print / Save as PDF. Admins also get a short summary e-mail every Monday; switch it off under Settings, Organization.",
+    ],
+  },
+  {
+    title: "Your data",
+    body: [
+      "Admins can download everything VRAS holds about the organization, or delete the organization completely, under Settings, Organization. The Audit log tab shows who did what and when.",
     ],
   },
   {
     title: "Password",
     body: [
       'Use "Change password" in the sidebar while signed in. If you forgot it, choose "Forgot password?" on the sign-in page and follow the emailed link.',
+      "For extra safety turn on two-factor sign-in under Settings, My security. You will then need a 6-digit code from an authenticator app each time you sign in.",
     ],
   },
   {
     title: "Limits to know",
     body: [
-      "Only vulnerabilities published in 2023 or later are matched. The agent reports installed software once an hour; it does not scan your network. Patched-by-vendor filtering covers Debian, Ubuntu and Kali.",
+      "Only vulnerabilities published in 2023 or later are matched. The agent reports installed software once an hour; it does not scan your network. A machine that has not reported for 2 days is marked as not reporting, because its findings may be out of date. Patched-by-vendor filtering covers Debian, Ubuntu and Kali.",
     ],
   },
 ];

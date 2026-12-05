@@ -34,10 +34,23 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..008). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-008.
+Files in `server/migrations/` run in order (001..009). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-009.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.
+
+## Owner console and clients
+- Sign in as an owner and open **Owner console** in the sidebar: all organizations, admins, machine counts, open critical findings, last report. You can change a client's plan and machine limit, and **Suspend** or **Reactivate** them (suspended = their people and machines get 403 ORG_SUSPENDED).
+- Make someone an owner (SQL editor): `insert into platform_admins (user_id, email) select id, email from auth.users where email = 'person@example.com';` Remove: `delete from platform_admins where email = '...';`
+- A client who cannot get in because the only admin left: add an admin by SQL: `update org_members set role='admin' where org_id='...' and email='...';`
+- Every change you make as owner appears in that client's audit log as "plan or limits changed by the VRAS owner".
+- Client asks to delete their data: they can do it themselves (Settings, Organization); or run `delete from organizations where id = '...';` (cascades).
+
+## Weekly summary e-mail
+`weekly-digest.yml` (GitHub Actions, Mondays 04:00 UTC) runs `python -m app.cli digest`. It needs the repository secrets `DATABASE_URL`, `RESEND_API_KEY`, `ALERT_FROM_EMAIL` (same as the daily sync) and optionally the variable `DASHBOARD_URL`. Test it with *Run workflow*. No Resend key: it logs and sends nothing.
+
+## Two-factor sign-in
+Users turn it on themselves. Once on, the API refuses password-only sessions (401 `MFA_REQUIRED`) so a stolen password is not enough. If someone loses their phone: Supabase, Authentication, Users, open the user, remove the factor.
 
 ## Where the docs are
 - In the repo: `docs/LAUNCH.md`, `docs/RUNBOOK.md`, `docs/USER_GUIDE.md`.
