@@ -15,7 +15,8 @@
 | Agent says `HTTP 401 Invalid or revoked agent token` | Machine was deleted in dashboard | Create a new install token and reinstall the agent |
 | Agent says `Invalid or expired org token` | Install tokens are single use and last 24 h | Make a new one |
 | New findings never appear | Daily sync failed or matching not run | See "Feed sync" below |
-| Signup email never arrives | Supabase built-in mailer limit | Configure custom SMTP |
+| Signup or reset email never arrives | Supabase built-in mailer only reaches team addresses at a low rate | Configure custom SMTP (see LAUNCH.md step 2) |
+| Reset link says "expired or already used" | Links work once and last 1 hour; mail scanners sometimes open them first | Request a new link; if it keeps happening, check the Redirect URLs list in Supabase includes `/reset-password` |
 | Sync stops with "database too large" | Size guard at `DB_SIZE_LIMIT_MB=480` | Upgrade Supabase, or raise `NVD_MIN_YEAR` (fewer years of CVEs) and re-sync |
 
 ## Feed sync
@@ -37,6 +38,11 @@ Files in `server/migrations/` run in order (001..008). Apply new ones in the Sup
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.
+
+## Where the docs are
+- In the repo: `docs/LAUNCH.md`, `docs/RUNBOOK.md`, `docs/USER_GUIDE.md`.
+- In the claude.ai Project "Building a product from scratch".
+- Customers see only the Help page inside the dashboard. The launch checklist and runbook are for operators and are deliberately not published on the site.
 
 ## Rotating secrets
 Change the value in Render (or GitHub Actions secrets), then redeploy. To revoke one machine: delete it in the dashboard (its agent token stops working immediately).

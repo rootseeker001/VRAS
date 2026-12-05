@@ -19,21 +19,22 @@ Status as of 2026-12-04. Tick items as you finish them.
 - [x] Live end-to-end test on the real API (register two machines with one hostname, inventory, scoring)
 - [x] SPA fallback page (`404.html`) so refreshing `/machines` works on any static host
 
+## Done and verified on 2026-12-05
+- [x] Phase 5 code pushed; API and dashboard both live on commit `35f322e`
+- [x] Test data from the live end-to-end test deleted from the database
+- [x] Render rewrite rule `/*` -> `/index.html` saved on the dashboard site
+- [x] Supabase Site URL is the dashboard address; Redirect URLs list the dashboard and its `/reset-password` page
+- [x] API env: `CORS_ORIGINS` is correct (checked from the dashboard origin); `APP_ENV` is set
+- [x] Password reset: "Forgot password?" on sign-in, `/reset-password` page, "Change password" in the sidebar
+- [x] In-app Help page (user guide) in the sidebar
+
 ## Only you can do (in this order)
-1. **Push the Phase 5 zip** (`git add -A`, commit, push) and wait for Render to redeploy API and dashboard. CI must be green.
-2. **Delete the test data** left by the live test. In the Supabase SQL editor run:
-   ```sql
-   delete from public.organizations where slug = 'zz-e2e-test-20261204';
-   ```
-   (cascades to its two machines, packages, findings and tokens).
-3. **Render, dashboard site, Redirects/Rewrites**: add a rule Source `/*`, Destination `/index.html`, Action **Rewrite**. (Not required any more thanks to `404.html`, but it gives clean 200 responses.)
-4. **Supabase, Authentication, URL Configuration**: Site URL `https://vras-dashboard.onrender.com`; add the same address under Redirect URLs. Without this, signup confirmation links point at localhost.
-5. **Check the API environment** in Render has `CORS_ORIGINS=https://vras-dashboard.onrender.com` and `ENVIRONMENT=production`.
-6. **Email**: Supabase's built-in mailer allows only a few signup emails per hour. Before inviting users, set up custom SMTP (Resend) in Supabase, Authentication, SMTP settings. Type the key yourself; never paste it in chat.
-7. **Database size**: the free 500 MB is nearly used (~440 MB). Before real customers, upgrade Supabase to Pro (a payment only you can make). Pro also enables leaked-password protection (Authentication, Providers, Email).
-8. **No more cold starts**: upgrade the Render API to the Starter plan (payment only you can make). Until then the first dashboard visit after idle time is slow.
-9. **Windows agent**: run the Windows installer once on a real Windows machine and confirm the machine shows up with packages.
-10. Create a real admin account yourself and remove the old `admin@admin.com` test user (Supabase, Authentication, Users).
+1. **Push the password-reset update** (`vras-phase5b.zip`: unzip in the repo root, `git add -A`, commit, push) and wait for both Render deploys to show Live.
+2. **Custom email (SMTP)**. Supabase's built-in mailer only delivers to a few team addresses at a very low rate, so signup confirmations and reset links will not reach normal users. Supabase, Authentication, Emails, SMTP Settings: enable custom SMTP with Resend (host `smtp.resend.com`, port 465, user `resend`, password = your Resend API key, sender on a domain you verified). Type the key yourself; never paste it in chat. Then test: request a reset on the sign-in page and follow the link.
+3. **Database size**: the free 500 MB is nearly used (~440 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
+4. **No more cold starts**: upgrade the Render API to Starter (payment only you can make). On the free plan the first visit after idle takes ~30 s.
+5. **Windows agent**: run the Windows installer once on a real Windows machine and confirm packages arrive.
+6. Remove the old `admin@admin.com` test user (Supabase, Authentication, Users).
 
 ## Known limits (be upfront with users)
 - Only CVEs published 2023 or later are matched (`NVD_MIN_YEAR=2023`).

@@ -28,5 +28,11 @@ Each finding has a status: **open**, **acknowledged**, **resolved** or **false p
 ## 6. Alerts
 On the **Alerts** page create a rule such as "email me when a CRITICAL appears". Emails are sent only if the operator has configured the email key; otherwise alerts are still recorded in the log on that page.
 
+## 7. Password
+Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour).
+
+## 8. Help inside the app
+The **Help** page in the sidebar has this guide.
+
 ## Limits to know
 Only CVEs from 2023 onward are matched. The agent reads installed software once an hour (a systemd timer on Linux); it does not scan the network.

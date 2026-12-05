@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 
 const NAV = [
@@ -7,6 +7,7 @@ const NAV = [
   { to: "/risks", label: "Risks" },
   { to: "/machines", label: "Machines" },
   { to: "/alerts", label: "Alerts" },
+  { to: "/help", label: "Help" },
 ];
 
 export function Layout() {
@@ -56,9 +57,14 @@ export function Layout() {
           <div className="mt-0.5 text-slate-500">
             {org?.role} · {org?.plan} plan
           </div>
-          <button className="mt-2 text-sky-300 hover:underline" onClick={() => void signOut()}>
-            Sign out
-          </button>
+          <div className="mt-2 flex gap-3">
+            <Link to="/reset-password" className="text-sky-300 hover:underline">
+              Change password
+            </Link>
+            <button className="text-sky-300 hover:underline" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 md:p-8 md:pb-16">

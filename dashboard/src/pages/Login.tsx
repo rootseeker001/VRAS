@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { supabase } from "../lib/supabase";
 
@@ -88,6 +88,13 @@ export function Login() {
             {mode === "up" && (
               <p className="mt-1 text-xs text-slate-500">
                 At least 8 characters.
+              </p>
+            )}
+            {mode === "in" && (
+              <p className="mt-1 text-right text-xs">
+                <Link to="/forgot-password" className="text-sky-700 hover:underline">
+                  Forgot password?
+                </Link>
               </p>
             )}
           </div>
