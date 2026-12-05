@@ -55,6 +55,7 @@ vi.mock("../lib/paddle", () => ({
 }));
 
 import { BillingTab } from "../components/Billing";
+import { Subscription } from "../pages/Subscription";
 
 function show() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -154,5 +155,22 @@ describe("BillingTab", () => {
       await screen.findByText(/arranged directly with VRAS/),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Pro plan")).toBeNull();
+  });
+});
+
+describe("Subscription page", () => {
+  it("has its own heading and shows the plan", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <Subscription />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Subscription" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/Upgrade to Pro/i)).toBeInTheDocument();
   });
 });

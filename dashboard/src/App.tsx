@@ -7,6 +7,7 @@ import { Admin } from "./pages/Admin";
 import { Privacy, Terms } from "./pages/Legal";
 import { Report } from "./pages/Report";
 import { Settings } from "./pages/Settings";
+import { Subscription } from "./pages/Subscription";
 import { Layout } from "./components/Layout";
 import { ErrorBox, Spinner } from "./components/ui";
 import { CONFIG_OK } from "./lib/config";
@@ -96,6 +97,11 @@ export default function App() {
         <Route path="help" element={<Help />} />
         <Route path="settings" element={<Settings />} />
         <Route path="report" element={<Report />} />
+        <Route path="subscription" element={<Subscription />} />
+        <Route
+          path="billing"
+          element={<Navigate to="/subscription" replace />}
+        />
         <Route path="admin" element={<Admin />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

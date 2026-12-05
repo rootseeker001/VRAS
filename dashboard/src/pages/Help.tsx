@@ -38,7 +38,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Plans and billing",
     body: [
-      "Settings, Billing shows your plan and how many machines you use. The Free plan covers a small number of machines; Pro raises the limit. Admins upgrade with the Upgrade to Pro button and pay by card in a secure window run by Paddle, our payment provider, which also sends the invoices and handles tax. VRAS never sees your card.",
+      "The Subscription page in the sidebar shows your plan and how many machines you use. The Free plan covers a small number of machines; Pro raises the limit. Admins upgrade with the Upgrade to Pro button and pay by card in a secure window run by Paddle, our payment provider, which also sends the invoices and handles tax. VRAS never sees your card.",
       "Admins use Manage billing to update the card, download invoices or cancel. After you cancel you keep Pro until the period you paid for ends, then the organization returns to Free. Your data is kept. If a payment fails the plan stays active while the card is retried and you get an e-mail. Machines above the Free limit keep reporting, but new ones cannot be added until you are back under it.",
     ],
   },

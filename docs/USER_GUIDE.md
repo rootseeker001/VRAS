@@ -31,7 +31,7 @@ On the **Alerts** page create a rule such as "email me when a CRITICAL appears".
 ## 7. Team (Settings, Team)
 Admins invite colleagues by e-mail and choose a role. The invited person signs up or signs in with that same address and presses **Accept**. Admins can change roles or remove people; anyone can leave. An organization always keeps at least one admin, so the last admin cannot be removed or demoted.
 
-## 7b. Plans and billing (Settings, Billing)
+## 7b. Plans and billing (Subscription page)
 - **Free** covers a small number of machines; **Pro** raises the limit. Everyone can see the plan and usage; admins can change it.
 - **Upgrade to Pro** opens a secure payment window run by Paddle, our payment provider (merchant of record): it takes the card, handles tax and sends invoices. VRAS never sees card details. Choose monthly or yearly.
 - **Manage billing** opens Paddle's portal: update the card, download invoices, cancel.

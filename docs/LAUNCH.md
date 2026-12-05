@@ -40,7 +40,7 @@ Status as of 2026-12-05. Tick items as you finish them.
 - Paid plans are managed by hand in the Owner console until Phase 7 billing is switched on (below)
 
 ## Phase 7 (2026-12-05): built, waiting for your Paddle account
-- [x] Billing with Paddle (merchant of record): Free plan (5 machines) and Pro (50 machines), monthly and yearly. Settings, Billing: plan, usage, **Upgrade to Pro** (Paddle checkout window), **Manage billing** (Paddle portal: card, invoices, cancel). Signed webhooks set the plan automatically; failed cards keep Pro while Paddle retries and e-mail the admins; cancellation returns the organization to Free at period end. Owner console shows each organization's billing status.
+- [x] Billing with Paddle (merchant of record): Free plan (5 machines) and Pro (50 machines), monthly and yearly. Subscription page (sidebar): plan, usage, **Upgrade to Pro** (Paddle checkout window), **Manage billing** (Paddle portal: card, invoices, cancel). Signed webhooks set the plan automatically; failed cards keep Pro while Paddle retries and e-mail the admins; cancellation returns the organization to Free at period end. Owner console shows each organization's billing status.
 - [x] Migration 010 applied to the live database
 - [x] Windows agent release pipeline: versioned `.exe`, release workflow with checksums and build attestation, installer that downloads and verifies, `-UpdateOnly` and `-Uninstall`; CI now runs the built program on Windows and Linux runners
 - Not done: payment keys (yours), code-signing certificate (costs money), a per-machine or per-seat price, free trial

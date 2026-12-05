@@ -82,7 +82,7 @@ Failures never break a request: a refused send is logged (`SMTP e-mail failed ..
 5. Checkout, Checkout settings: set the **default payment link** to the dashboard URL (`https://vras-dashboard.onrender.com`) and, for live, get the domain approved.
 6. Supabase: apply `server/migrations/010_billing.sql` (SQL editor) before deploying the code.
 7. Render, `vras-api`, Environment: `PADDLE_ENV` (`sandbox` or `live`), `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, `PADDLE_PRICE_PRO_MONTHLY`, `PADDLE_PRICE_PRO_YEARLY`. Type secrets yourself; never paste them in chat. Redeploy.
-8. Test in sandbox with a Paddle test card (Paddle docs: *Test payment methods*): upgrade, check Settings, Billing shows Pro, open *Manage billing*, cancel, and watch the plan return to Free at the end of the period. In Paddle's sandbox you can also *Cancel immediately* to see the downgrade.
+8. Test in sandbox with a Paddle test card (Paddle docs: *Test payment methods*): upgrade, check the Subscription page shows Pro, open *Manage billing*, cancel, and watch the plan return to Free at the end of the period. In Paddle's sandbox you can also *Cancel immediately* to see the downgrade.
 9. Going live: repeat steps 2 to 5 in the live account, switch the six `PADDLE_*` env vars to live values (`PADDLE_ENV=live`), redeploy, and make one small real purchase with your own card, then refund it in Paddle.
 
 **Day to day.**
