@@ -1,10 +1,17 @@
-"""Alert emails through Resend (https://resend.com, free tier is enough to start).
+"""Outgoing e-mail: alerts, invitations and the weekly summary.
 
-Without RESEND_API_KEY nothing is sent; the alert is still recorded in the
-database so the dashboard can show it.
+Two ways out, chosen by configuration:
+* SMTP (SMTP_HOST set): any provider, e.g. a Gmail account with an app password;
+* Resend's HTTP API (RESEND_API_KEY set): needs a verified domain for real recipients.
+With neither nothing is sent; the alert is still recorded in the database so the dashboard can show it.
 """
 
+import asyncio
 import logging
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr, parseaddr
 from html import escape
 
 import httpx
@@ -34,12 +41,46 @@ def build_digest(rule_name: str, findings: list[dict], limit: int = 50) -> tuple
     return subject, html
 
 
+def _smtp_sender(settings: Settings) -> str:
+    return settings.smtp_from or formataddr(("VRAS", settings.smtp_user))
+
+
+def _send_smtp_blocking(settings: Settings, to: list[str], subject: str, html: str) -> None:
+    msg = EmailMessage()
+    msg["From"] = _smtp_sender(settings)
+    msg["To"] = ", ".join(to)
+    msg["Subject"] = subject
+    msg["Reply-To"] = parseaddr(msg["From"])[1]
+    msg.set_content("This message is best read in an HTML-capable e-mail program.")
+    msg.add_alternative(html, subtype="html")
+    context = ssl.create_default_context()
+    if settings.smtp_port == 465:
+        server: smtplib.SMTP = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=20, context=context)
+    else:
+        server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20)
+    with server:
+        if settings.smtp_port != 465:
+            server.starttls(context=context)
+        if settings.smtp_user:
+            server.login(settings.smtp_user, settings.smtp_password)
+        server.send_message(msg)
+
+
 async def send_email(
     settings: Settings, to: list[str], subject: str, html: str, client: httpx.AsyncClient | None = None
 ) -> bool:
     """True if the provider accepted the message."""
-    if not settings.resend_api_key or not to:
-        log.info("Alert email not sent (no RESEND_API_KEY or no recipients): %s", subject)
+    if not to:
+        return False
+    if settings.smtp_host:
+        try:
+            await asyncio.to_thread(_send_smtp_blocking, settings, to, subject, html)
+            return True
+        except (OSError, smtplib.SMTPException) as exc:
+            log.error("SMTP e-mail failed (%s): %s", subject, exc)
+            return False
+    if not settings.resend_api_key:
+        log.info("E-mail not sent (no SMTP_HOST or RESEND_API_KEY configured): %s", subject)
         return False
     payload = {"from": settings.alert_from_email, "to": to, "subject": subject, "html": html}
     headers = {"Authorization": f"Bearer {settings.resend_api_key}"}

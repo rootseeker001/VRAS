@@ -40,8 +40,8 @@ Status as of 2026-12-04. Tick items as you finish them.
 - Not built: payment/billing (needs your payment provider account and decisions; plans and limits are managed by hand in the Owner console until then)
 
 ## Only you can do (in this order)
-1. **Push `vras-phase6.zip`** (unzip in the repo root, `git add -A`, commit, push) and wait for both Render deploys to show Live. Then add the GitHub Actions secrets `RESEND_API_KEY` and `ALERT_FROM_EMAIL` if not already there (the weekly e-mail uses them) and run the *Weekly digest* workflow once by hand.
-2. **Custom email (SMTP)**. Supabase's built-in mailer only delivers to a few team addresses at a very low rate, so signup confirmations and reset links will not reach normal users. Supabase, Authentication, Emails, SMTP Settings: enable custom SMTP with Resend (host `smtp.resend.com`, port 465, user `resend`, password = your Resend API key, sender on a domain you verified). Type the key yourself; never paste it in chat. Then test: request a reset on the sign-in page and follow the link.
+1. **Push `vras-phase6.zip`** (unzip in the repo root, `git add -A`, commit, push) and wait for both Render deploys to show Live. Then set up e-mail (see *E-mail* in the runbook): with no domain, use a Gmail account + app password via the `SMTP_*` settings (Render env vars and GitHub Actions secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`); with a domain, use Resend (`RESEND_API_KEY`, `ALERT_FROM_EMAIL`). Run the *Weekly digest* workflow once by hand to test.
+2. **Custom e-mail for sign-up and password reset (Supabase SMTP)**. Supabase's built-in mailer only delivers to a few team addresses at a very low rate, so confirmations and reset links will not reach normal users. Supabase, Authentication, Emails, SMTP Settings: enable custom SMTP. Without a domain use Gmail: host `smtp.gmail.com`, port `587`, user = the full Gmail address, password = a Google *app password*, sender = that Gmail address, name `VRAS`. With a verified domain use Resend (host `smtp.resend.com`, port `465`, user `resend`, password = API key). Type the password yourself; never paste it in chat. Then test: request a reset on the sign-in page with an address that is not on your Supabase team and follow the link (check spam).
 3. **Database size**: the free 500 MB is nearly used (~440 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
 4. **No more cold starts**: upgrade the Render API to Starter (payment only you can make). On the free plan the first visit after idle takes ~30 s.
 5. **Windows agent**: run the Windows installer once on a real Windows machine and confirm packages arrive.
@@ -54,7 +54,8 @@ Status as of 2026-12-04. Tick items as you finish them.
 - Only CVEs published 2023 or later are matched (`NVD_MIN_YEAR=2023`).
 - The "already patched by your distro" filter covers Debian, Ubuntu and Kali only. Red Hat family and Windows use plain version matching.
 - The risk score saturates at 100, so many different CVEs can share the top score.
-- No password reset page and no PDF export yet (CSV export exists).
+- No server-side PDF export (the Report page prints to PDF from the browser; CSV export exists).
+- Without a domain, e-mail goes out from a Gmail account (about 500 a day, sender is the Gmail address, may land in spam).
 - Free-tier limits above.
 
 ## Before each release

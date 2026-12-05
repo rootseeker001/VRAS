@@ -47,7 +47,22 @@ Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Datab
 - Client asks to delete their data: they can do it themselves (Settings, Organization); or run `delete from organizations where id = '...';` (cascades).
 
 ## Weekly summary e-mail
-`weekly-digest.yml` (GitHub Actions, Mondays 04:00 UTC) runs `python -m app.cli digest`. It needs the repository secrets `DATABASE_URL`, `RESEND_API_KEY`, `ALERT_FROM_EMAIL` (same as the daily sync) and optionally the variable `DASHBOARD_URL`. Test it with *Run workflow*. No Resend key: it logs and sends nothing.
+`weekly-digest.yml` (GitHub Actions, Mondays 04:00 UTC) runs `python -m app.cli digest`. It needs the repository secrets `DATABASE_URL` plus the e-mail secrets (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, or `RESEND_API_KEY` and `ALERT_FROM_EMAIL`; same as the daily sync) and optionally the variable `DASHBOARD_URL`. Test it with *Run workflow*. No e-mail configured: it logs and sends nothing.
+
+## E-mail
+
+Two kinds of e-mail leave the system, through two different senders:
+
+| What | Sent by | Configured in |
+|---|---|---|
+| Sign-up confirmation, password reset | Supabase Auth | Supabase → Authentication → Emails → SMTP Settings |
+| Alerts, team invitations, weekly summary | The VRAS API / GitHub Actions | `SMTP_*` (or `RESEND_API_KEY`) env vars on Render + GitHub secrets |
+
+**No domain yet (Gmail).** Create a dedicated Gmail account, turn on 2-Step Verification, create an *app password* (myaccount.google.com/apppasswords) and use it as the SMTP password. Settings: host `smtp.gmail.com`, port `587`, user = the full Gmail address, from = `VRAS <that address>`. Gmail allows about 500 messages a day on a personal account and always rewrites the sender to the account itself.
+
+**With a domain.** Verify it at Resend and set `RESEND_API_KEY` + `ALERT_FROM_EMAIL`, or point `SMTP_*` at any provider. When `SMTP_HOST` is set it wins over Resend.
+
+Failures never break a request: a refused send is logged (`SMTP e-mail failed ...`) and the alert is still stored. If invitations do not arrive, check the Render logs for that line first; an expired or revoked app password is the usual cause. Rotate by creating a new app password and updating Render and GitHub.
 
 ## Two-factor sign-in
 Users turn it on themselves. Once on, the API refuses password-only sessions (401 `MFA_REQUIRED`) so a stolen password is not enough. If someone loses their phone: Supabase, Authentication, Users, open the user, remove the factor.

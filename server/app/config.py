@@ -58,6 +58,13 @@ class Settings(BaseSettings):
     sev_medium: float = 30.0
 
     # Alerts
+    # E-mail can leave through plain SMTP (Gmail, Brevo, Zoho...) or through Resend's API.
+    # SMTP wins when SMTP_HOST is set. Without either, nothing is sent (alerts are still recorded).
+    smtp_host: str = ""
+    smtp_port: int = 587  # 587 = STARTTLS, 465 = implicit TLS
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # e.g. "VRAS <vras.notifications@gmail.com>"; defaults to the SMTP user
     resend_api_key: str = ""
     alert_from_email: str = "VRAS Alerts <onboarding@resend.dev>"
 
