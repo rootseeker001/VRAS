@@ -85,3 +85,15 @@ def test_config_file_is_private(tmp_path):
     path = config.save(config.AgentConfig("https://x/api/v1", "a", "secret"), tmp_path / "c.json")
     if sys.platform != "win32":
         assert oct(os.stat(path).st_mode & 0o777) == "0o600"
+
+
+def test_version_flag_prints_the_version(capsys):
+    import pytest
+
+    from agent.shared.runner import main
+    from agent.shared.version import __version__
+
+    with pytest.raises(SystemExit) as exc:
+        main([], "linux", lambda: "x", ["--version"])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out.strip() == f"vras-agent {__version__}"

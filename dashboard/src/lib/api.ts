@@ -2,6 +2,8 @@ import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
   AdminOrg,
+  Billing,
+  Checkout,
   AdminStats,
   AuditPage,
   Invite,
@@ -138,6 +140,10 @@ export const api = {
   }) => request<{ id: string; message?: string }>("POST", "/alerts/rules", r),
   deleteAlertRule: (id: string) =>
     request<void>("DELETE", `/alerts/rules/${id}`),
+  billing: () => request<Billing>("GET", "/billing"),
+  billingCheckout: (interval: "month" | "year") =>
+    request<Checkout>("POST", "/billing/checkout", { interval }),
+  billingPortal: () => request<{ url: string }>("POST", "/billing/portal"),
   org: () => request<OrgDetail>("GET", "/org"),
   updateOrg: (b: { name?: string; weekly_digest?: boolean }) =>
     request<OrgDetail>("PATCH", "/org", b),

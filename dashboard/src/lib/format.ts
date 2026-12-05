@@ -149,6 +149,8 @@ const AUDIT_TEXT: Record<string, string> = {
   "invite.revoke": "revoked an invitation",
   "invite.accept": "accepted an invitation",
   "invite.decline": "declined an invitation",
+  "billing.checkout_started": "started a plan upgrade",
+  "billing.subscription": "subscription updated",
 };
 
 /** One readable line for an audit-log row, e.g. "invited someone: bob@example.com (analyst)". */

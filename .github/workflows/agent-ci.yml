@@ -21,6 +21,14 @@ jobs:
           python-version: "3.11"
       - run: pip install -r agent/requirements-dev.txt
       - run: python -m pytest agent/tests -v
+      - name: install.ps1 parses (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\agent\windows\install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
+          Write-Host "install.ps1 parsed without errors"
 
   # Binaries must be built on the OS they target (PyInstaller does not cross-compile).
   # Building in CI also guarantees a clean environment, which keeps binaries small.
@@ -39,7 +47,22 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r agent/requirements-dev.txt
-      - run: pyinstaller --onefile --name vras-agent --paths . ${{ matrix.entry }}
+      - name: Windows version details
+        if: runner.os == 'Windows'
+        run: python agent/windows/make_version_file.py version_info.txt
+      - name: Build (Linux)
+        if: runner.os != 'Windows'
+        run: pyinstaller --onefile --name vras-agent --paths . ${{ matrix.entry }}
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: pyinstaller --onefile --name vras-agent --paths . --version-file version_info.txt ${{ matrix.entry }}
+      # Run the program we just built, on the OS it was built for: a real read of this machine's installed software.
+      - name: Smoke test the binary
+        shell: bash
+        run: |
+          dist/${{ matrix.out }} --version
+          dist/${{ matrix.out }} run --dry-run > dry-run.json
+          python -c "import json; d = json.load(open('dry-run.json')); n = len(d['packages']); print(n, 'packages collected'); assert n > 10, 'too few packages'"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}

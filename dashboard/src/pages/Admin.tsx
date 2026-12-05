@@ -115,6 +115,7 @@ export function Admin() {
                 <th className="px-3 py-2">Organization</th>
                 <th className="px-3 py-2">Admins</th>
                 <th className="px-3 py-2">Plan</th>
+                <th className="px-3 py-2">Billing</th>
                 <th className="px-3 py-2">Machines / limit</th>
                 <th className="px-3 py-2 text-right">People</th>
                 <th className="px-3 py-2 text-right">Critical</th>
@@ -176,6 +177,17 @@ function OrgRow({
             <option key={p}>{p}</option>
           ))}
         </select>
+      </td>
+      <td className="px-3 py-2 text-xs">
+        {o.billing_status ? (
+          <span
+            className={`rounded px-2 py-0.5 font-medium ${o.billing_status === "past_due" ? "bg-amber-100 text-amber-900" : o.billing_status === "active" || o.billing_status === "trialing" ? "bg-emerald-100 text-emerald-900" : "bg-slate-100 text-slate-700"}`}
+          >
+            {o.billing_status.replace("_", " ")}
+          </span>
+        ) : (
+          <span className="text-slate-400">-</span>
+        )}
       </td>
       <td className="px-3 py-2">
         <span className="tabular-nums">{o.machine_count} / </span>

@@ -15,8 +15,13 @@
 | Agent says `HTTP 401 Invalid or revoked agent token` | Machine was deleted in dashboard | Create a new install token and reinstall the agent |
 | Agent says `Invalid or expired org token` | Install tokens are single use and last 24 h | Make a new one |
 | New findings never appear | Daily sync failed or matching not run | See "Feed sync" below |
+| Invitation or alert e-mail never arrives; Render log says `SMTP e-mail failed ... Network is unreachable` | Render **free** web services block outbound SMTP (ports 25/465/587) since Sept 2025 | Upgrade `vras-api` to a paid instance (Starter), or send through an HTTPS e-mail API (Resend, needs a verified domain). Until then an invited person still sees the invite after signing in with that e-mail |
 | Signup or reset email never arrives | Supabase built-in mailer only reaches team addresses at a low rate | Configure custom SMTP (see LAUNCH.md step 2) |
 | Reset link says "expired or already used" | Links work once and last 1 hour; mail scanners sometimes open them first | Request a new link; if it keeps happening, check the Redirect URLs list in Supabase includes `/reset-password` |
+| Customer paid but the plan did not change | Webhook not arriving or rejected | Paddle, Developer tools, Notifications, open the destination, Logs: look for failed deliveries. Then `select event_type, outcome, received_at from paddle_events order by received_at desc limit 20;` (see Billing below) |
+| Webhook log shows 400 `BAD_SIGNATURE` | `PADDLE_WEBHOOK_SECRET` does not belong to that destination, or sandbox and live secrets are mixed | Copy the secret from the same destination Paddle is calling, update Render, redeploy, then *Resend* the failed event in Paddle |
+| Upgrade button says online payment is not switched on | `PADDLE_API_KEY` or both price ids missing on `vras-api` | Set them (see Billing), redeploy |
+| Checkout window does not open | `PADDLE_CLIENT_TOKEN` or `PADDLE_ENV` wrong, domain not approved in live, or an ad blocker | Check the browser console; sandbox tokens start `test_`, live tokens `live_` |
 | Sync stops with "database too large" | Size guard at `DB_SIZE_LIMIT_MB=480` | Upgrade Supabase, or raise `NVD_MIN_YEAR` (fewer years of CVEs) and re-sync |
 
 ## Feed sync
@@ -34,7 +39,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..009). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-009.
+Files in `server/migrations/` run in order (001..010). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-010.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.
@@ -62,7 +67,41 @@ Two kinds of e-mail leave the system, through two different senders:
 
 **With a domain.** Verify it at Resend and set `RESEND_API_KEY` + `ALERT_FROM_EMAIL`, or point `SMTP_*` at any provider. When `SMTP_HOST` is set it wins over Resend.
 
+**Render free plan cannot send SMTP.** Render blocks outbound SMTP ports (25, 465, 587) on free web services; ports 465 and 587 work on any paid instance (port 25 never). So on the free plan the API's own e-mails (invitations, alerts) fail with `[Errno 101] Network is unreachable`, while Supabase's sign-up/reset e-mails and the GitHub Actions jobs (daily sync, weekly summary) are unaffected because they do not run on Render. The invite itself is still created: the person signs in or signs up with the invited address and sees it as a pending invite. Fix: upgrade `vras-api` to Starter.
+
 Failures never break a request: a refused send is logged (`SMTP e-mail failed ...`) and the alert is still stored. If invitations do not arrive, check the Render logs for that line first; an expired or revoked app password is the usual cause. Rotate by creating a new app password and updating Render and GitHub.
+
+## Billing (Paddle)
+**How it works.** Paddle is the merchant of record: it takes the card, charges and remits tax, issues invoices and handles refunds and card retries. VRAS stores only the organization's plan, limits and Paddle ids (migration 010). Upgrade: the dashboard asks the API to create a Paddle transaction for the organization (the organization id travels in Paddle's `custom_data`), then opens Paddle's checkout window. Paddle then calls `POST /api/v1/billing/webhook` (signed); the API verifies the signature, ignores repeats and out-of-date events, and sets the plan: *active / trialing / past_due* = Pro (`PLAN_PRO_MACHINES`, default 50 machines); *canceled / paused* = Free (`PLAN_FREE_MACHINES`, default 5). A failed card keeps Pro while Paddle retries; admins get an e-mail on `past_due` and when the subscription ends. Organizations on the hand-managed *enterprise* plan are never changed by Paddle, and cannot check out.
+
+**One-time setup (do it in the Paddle sandbox first, then repeat for live).**
+1. Create the account: sandbox at sandbox-login.paddle.com/signup; live at paddle.com (needs business/identity verification, a website with pricing, terms and privacy pages, and a payout bank account; Paddle decides approval).
+2. Catalog, Products: create *VRAS Pro* with two recurring prices, monthly and yearly. Copy the two price ids (`pri_...`).
+3. Developer tools, Authentication: create a **server API key** (`pdl_...`) and a **client-side token** (`test_...` in sandbox, `live_...` in live).
+4. Developer tools, Notifications, New destination: URL `https://vras-api.onrender.com/api/v1/billing/webhook`, tick all *subscription.* events. Copy the destination's **secret key** (`pdl_ntfset_...`).
+5. Checkout, Checkout settings: set the **default payment link** to the dashboard URL (`https://vras-dashboard.onrender.com`) and, for live, get the domain approved.
+6. Supabase: apply `server/migrations/010_billing.sql` (SQL editor) before deploying the code.
+7. Render, `vras-api`, Environment: `PADDLE_ENV` (`sandbox` or `live`), `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, `PADDLE_PRICE_PRO_MONTHLY`, `PADDLE_PRICE_PRO_YEARLY`. Type secrets yourself; never paste them in chat. Redeploy.
+8. Test in sandbox with a Paddle test card (Paddle docs: *Test payment methods*): upgrade, check Settings, Billing shows Pro, open *Manage billing*, cancel, and watch the plan return to Free at the end of the period. In Paddle's sandbox you can also *Cancel immediately* to see the downgrade.
+9. Going live: repeat steps 2 to 5 in the live account, switch the six `PADDLE_*` env vars to live values (`PADDLE_ENV=live`), redeploy, and make one small real purchase with your own card, then refund it in Paddle.
+
+**Day to day.**
+- Who is paying: Owner console shows each organization's plan and billing status; Paddle's dashboard shows money, invoices, refunds and failed payments.
+- Look at recent webhooks: `select event_type, outcome, received_at from paddle_events order by received_at desc limit 20;` An outcome beginning `applied` changed a plan; `duplicate`, `ignored: ...` are harmless. After fixing a problem, use *Resend* on the failed event in Paddle's notification log.
+- One organization: `select plan, max_agents, billing_status, billing_interval, billing_period_end, billing_cancel_at, paddle_subscription_id from organizations where id = '...';`
+- Give an organization Pro for free or a custom deal: set plan and machine limit in the Owner console (use *enterprise* so a card subscription never overrides it).
+- Refunds: do them in Paddle. A refund alone does not end the subscription; cancel it in Paddle too if that is what you want.
+- Over the limit after a downgrade: machines are never deleted; the organization just cannot add more until it is under the Free limit.
+- Limits of this first version: one paid plan (Pro) with monthly and yearly prices, flat per organization (not per machine), no free trial, no coupons in the app (Paddle discounts work in its checkout), upgrades between prices happen in Paddle's portal.
+
+## Releasing the agent (Windows and Linux)
+The agent is published as a GitHub Release so new installs and updates always download a build that was made in a clean environment and checked.
+1. Change `__version__` in `agent/shared/version.py` (for example `0.2.1`), commit and push to `main`; wait for CI to be green.
+2. Tag and push: `git tag agent-v0.2.1` then `git push origin agent-v0.2.1`. The *Agent release* workflow tests, builds both binaries on their own OS, runs each one (`--version`, then a real `run --dry-run`), writes `SHA256SUMS`, records a GitHub build attestation and publishes the release. It refuses to run if the tag and `version.py` disagree.
+3. Check the release page lists `vras-agent.exe`, `vras-agent-linux`, `install.ps1`, `install.sh`, `SHA256SUMS`.
+4. New Windows installs (the dashboard command) use `releases/latest`; existing machines update with `install.ps1 -UpdateOnly` (add `-Version 0.2.1` to pin).
+5. Verify a download yourself: `gh attestation verify vras-agent.exe --repo rootseeker001/VRAS`, or compare `Get-FileHash vras-agent.exe` with `SHA256SUMS`.
+Windows warnings: the `.exe` is not code-signed yet, so SmartScreen can show "unknown publisher". Real fix = an Authenticode certificate; see the *Windows code signing* note in `agent/README.md`.
 
 ## Two-factor sign-in
 Users turn it on themselves. Once on, the API refuses password-only sessions (401 `MFA_REQUIRED`) so a stolen password is not enough. If someone loses their phone: Supabase, Authentication, Users, open the user, remove the factor.

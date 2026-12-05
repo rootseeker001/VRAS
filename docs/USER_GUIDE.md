@@ -7,7 +7,7 @@ Open the dashboard, choose **Sign up**, confirm your email, then sign in. The fi
 
 ## 2. Add a machine
 1. Go to **Machines**, click **Add machine**, choose Linux or Windows.
-2. Copy the install command (the **Copy** button) and run it on the machine as administrator (`sudo` on Linux). The command contains a single-use token that expires after 24 hours.
+2. Copy the install command (the **Copy** button) and run it on the machine as administrator (`sudo` on Linux; an elevated PowerShell on Windows). The command contains a single-use token that expires after 24 hours. On Windows it downloads the agent from the VRAS releases page and checks its checksum before installing. Later: `install.ps1 -UpdateOnly` updates the agent, `install.ps1 -Uninstall` removes it (then delete the machine in the dashboard too).
 3. The machine appears in the list within a minute and its first scan starts. Several machines may share a hostname; they are told apart by IP address.
 
 ## 3. Read the Risks page
@@ -31,6 +31,14 @@ On the **Alerts** page create a rule such as "email me when a CRITICAL appears".
 ## 7. Team (Settings, Team)
 Admins invite colleagues by e-mail and choose a role. The invited person signs up or signs in with that same address and presses **Accept**. Admins can change roles or remove people; anyone can leave. An organization always keeps at least one admin, so the last admin cannot be removed or demoted.
 
+## 7b. Plans and billing (Settings, Billing)
+- **Free** covers a small number of machines; **Pro** raises the limit. Everyone can see the plan and usage; admins can change it.
+- **Upgrade to Pro** opens a secure payment window run by Paddle, our payment provider (merchant of record): it takes the card, handles tax and sends invoices. VRAS never sees card details. Choose monthly or yearly.
+- **Manage billing** opens Paddle's portal: update the card, download invoices, cancel.
+- After you cancel you keep Pro until the paid period ends, then return to Free. Data is kept. Machines above the Free limit keep reporting, but new ones cannot be added until you are under the limit.
+- If a payment fails the plan stays active while the card is retried, and admins get an e-mail.
+- Larger needs (more machines, invoicing, a custom agreement): contact the VRAS owner.
+
 ## 8. Organization, report, audit log
 - **Settings, Organization**: rename, plan and machine usage, weekly summary e-mail on/off, **Download my data**, **Delete this organization**.
 - **Settings, Audit log** (admins): who did what and when.
@@ -38,7 +46,6 @@ Admins invite colleagues by e-mail and choose a role. The invited person signs u
 
 ## 9. Password and two-factor
 Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour). Under **Settings, My security** you can turn on two-factor sign-in with an authenticator app.
-Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour).
 
 ## 10. Help inside the app
 The **Help** page in the sidebar has this guide.

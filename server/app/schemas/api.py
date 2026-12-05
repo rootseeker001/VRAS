@@ -263,6 +263,48 @@ class OrgDelete(BaseModel):
     confirm_name: str
 
 
+# ---- billing ----
+
+
+class BillingPrice(BaseModel):
+    interval: Literal["month", "year"]
+    amount: str | None = None  # "29.00", read from Paddle so it can never drift from what checkout charges
+    currency: str | None = None
+
+
+class BillingOut(BaseModel):
+    plan: str
+    max_agents: int
+    machine_count: int
+    free_machines: int
+    pro_machines: int
+    status: str | None  # Paddle subscription status, null when never subscribed
+    interval: str | None
+    period_end: datetime | None
+    cancel_at: datetime | None
+    billing_enabled: bool  # checkout is available
+    can_manage: bool  # the caller is an admin
+    has_subscription: bool
+    managed_by_owner: bool  # enterprise / hand-managed: no self-service checkout
+    environment: str
+    client_token: str | None
+    prices: list[BillingPrice]
+
+
+class CheckoutRequest(BaseModel):
+    interval: Literal["month", "year"] = "month"
+
+
+class CheckoutOut(BaseModel):
+    transaction_id: str
+    environment: str
+    client_token: str
+
+
+class PortalOut(BaseModel):
+    url: str
+
+
 # ---- owner console ----
 
 
@@ -278,6 +320,7 @@ class AdminOrg(BaseModel):
     last_seen_at: datetime | None
     created_at: datetime
     suspended: bool
+    billing_status: str | None = None
 
 
 class AdminOrgUpdate(BaseModel):

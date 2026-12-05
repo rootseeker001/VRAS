@@ -1000,6 +1000,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/billing:
+    get:
+      tags:
+      - Billing
+      summary: Get Billing
+      description: Current plan, usage and (when billing is on) the prices to show on the upgrade buttons.
+      operationId: get_billing_api_v1_billing_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/billing/checkout:
+    post:
+      tags:
+      - Billing
+      summary: Start Checkout
+      description: Create a Paddle transaction for this organization. The browser then opens it with Paddle.js.
+      operationId: start_checkout_api_v1_billing_checkout_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/billing/portal:
+    post:
+      tags:
+      - Billing
+      summary: Open Portal
+      description: 'A short-lived link to Paddle''s customer portal: update card, cancel, download invoices.'
+      operationId: open_portal_api_v1_billing_portal_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/admin/stats:
     get:
       tags:
@@ -1136,6 +1235,11 @@ components:
         suspended:
           type: boolean
           title: Suspended
+        billing_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Billing Status
       type: object
       required:
       - id
@@ -1429,6 +1533,139 @@ components:
       required:
       - items
       title: AuditResponse
+    BillingOut:
+      properties:
+        plan:
+          type: string
+          title: Plan
+        max_agents:
+          type: integer
+          title: Max Agents
+        machine_count:
+          type: integer
+          title: Machine Count
+        free_machines:
+          type: integer
+          title: Free Machines
+        pro_machines:
+          type: integer
+          title: Pro Machines
+        status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+        interval:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Interval
+        period_end:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Period End
+        cancel_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Cancel At
+        billing_enabled:
+          type: boolean
+          title: Billing Enabled
+        can_manage:
+          type: boolean
+          title: Can Manage
+        has_subscription:
+          type: boolean
+          title: Has Subscription
+        managed_by_owner:
+          type: boolean
+          title: Managed By Owner
+        environment:
+          type: string
+          title: Environment
+        client_token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Client Token
+        prices:
+          items:
+            $ref: '#/components/schemas/BillingPrice'
+          type: array
+          title: Prices
+      type: object
+      required:
+      - plan
+      - max_agents
+      - machine_count
+      - free_machines
+      - pro_machines
+      - status
+      - interval
+      - period_end
+      - cancel_at
+      - billing_enabled
+      - can_manage
+      - has_subscription
+      - managed_by_owner
+      - environment
+      - client_token
+      - prices
+      title: BillingOut
+    BillingPrice:
+      properties:
+        interval:
+          type: string
+          enum:
+          - month
+          - year
+          title: Interval
+        amount:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Amount
+        currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Currency
+      type: object
+      required:
+      - interval
+      title: BillingPrice
+    CheckoutOut:
+      properties:
+        transaction_id:
+          type: string
+          title: Transaction Id
+        environment:
+          type: string
+          title: Environment
+        client_token:
+          type: string
+          title: Client Token
+      type: object
+      required:
+      - transaction_id
+      - environment
+      - client_token
+      title: CheckoutOut
+    CheckoutRequest:
+      properties:
+        interval:
+          type: string
+          enum:
+          - month
+          - year
+          title: Interval
+          default: month
+      type: object
+      title: CheckoutRequest
     DashboardSummary:
       properties:
         total_machines:
@@ -1917,6 +2154,15 @@ components:
       - role
       - expires_at
       title: PendingInvite
+    PortalOut:
+      properties:
+        url:
+          type: string
+          title: Url
+      type: object
+      required:
+      - url
+      title: PortalOut
     RiskScoreOut:
       properties:
         id:

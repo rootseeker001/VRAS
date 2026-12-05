@@ -6,6 +6,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Go to Machines, click Add machine and choose Linux or Windows. Copy the install command and run it on the machine as administrator (sudo on Linux).",
       "The command holds a single-use token that expires after 24 hours. The machine appears within a minute and its first scan starts. Several machines can share a hostname; they are told apart by IP address, and admins can give each one a friendly name with Rename.",
+      "On Windows the command downloads the agent from the VRAS releases page and checks its checksum before installing. To update it later run install.ps1 -UpdateOnly; to remove it run install.ps1 -Uninstall (then delete the machine here too).",
     ],
   },
   {
@@ -32,6 +33,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",
       "Viewers can look but not change anything; analysts can also change finding status; admins can also manage machines, people and settings.",
+    ],
+  },
+  {
+    title: "Plans and billing",
+    body: [
+      "Settings, Billing shows your plan and how many machines you use. The Free plan covers a small number of machines; Pro raises the limit. Admins upgrade with the Upgrade to Pro button and pay by card in a secure window run by Paddle, our payment provider, which also sends the invoices and handles tax. VRAS never sees your card.",
+      "Admins use Manage billing to update the card, download invoices or cancel. After you cancel you keep Pro until the period you paid for ends, then the organization returns to Free. Your data is kept. If a payment fails the plan stays active while the card is retried and you get an e-mail. Machines above the Free limit keep reporting, but new ones cannot be added until you are back under it.",
     ],
   },
   {

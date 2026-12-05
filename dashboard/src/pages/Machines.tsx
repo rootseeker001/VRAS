@@ -10,7 +10,7 @@ import {
   Spinner,
 } from "../components/ui";
 import { api } from "../lib/api";
-import { API_URL } from "../lib/config";
+import { AGENT_RELEASE_URL, API_URL } from "../lib/config";
 import { copyText } from "../lib/clipboard";
 import {
   atLeast,
@@ -316,7 +316,7 @@ function AddMachine({ onClose }: { onClose: () => void }) {
     : "";
 
   const linux = `sudo VRAS_SERVER=${API_URL} \\\n     VRAS_ORG_TOKEN=${token ?? "…"} \\\n     bash ./agent/linux/install.sh ./vras-agent`;
-  const windows = `.\\install.ps1 -Server ${API_URL} -OrgToken ${token ?? "…"}`;
+  const windows = `Invoke-WebRequest -UseBasicParsing ${AGENT_RELEASE_URL}/install.ps1 -OutFile install.ps1\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\install.ps1 -Server ${API_URL} -OrgToken ${token ?? "…"}`;
 
   return (
     <Modal title="Add a machine" onClose={onClose}>

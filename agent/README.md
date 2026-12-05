@@ -45,6 +45,10 @@ pyinstaller --onefile --name vras-agent --paths . agent/entry_windows.py   # Win
 
 The GitHub Actions workflow (`.github/workflows/agent-ci.yml`) does both builds automatically and attaches the binaries to each run.
 
+## Releases
+
+Tagging `agent-vX.Y.Z` (must equal `agent/shared/version.py`) runs `.github/workflows/agent-release.yml`: tests, builds each binary on its own OS (the Windows `.exe` carries a version resource so Explorer shows publisher, description and version), runs the built program (`--version` and a real `run --dry-run`), publishes `vras-agent.exe`, `vras-agent-linux`, `install.ps1`, `install.sh` and `SHA256SUMS` as a GitHub Release, and records a build attestation (`gh attestation verify vras-agent.exe --repo rootseeker001/VRAS`). The same build and smoke test runs on every change to `agent/` (Agent CI).
+
 ## Install on a machine
 
 1. In the dashboard, generate a one-time org token (Settings → Add Machine).
@@ -52,12 +56,23 @@ The GitHub Actions workflow (`.github/workflows/agent-ci.yml`) does both builds 
    ```bash
    sudo VRAS_SERVER=https://HOST/api/v1 VRAS_ORG_TOKEN=vras_org_xxx ./agent/linux/install.sh ./vras-agent
    ```
-   Windows (elevated PowerShell):
+   Windows (elevated PowerShell): copy the command from the dashboard. It downloads `install.ps1` from the latest release and runs it; the script downloads `vras-agent.exe`, checks its SHA-256 against `SHA256SUMS`, installs it, registers the machine and schedules the hourly task:
    ```powershell
-   .\agent\windows\install.ps1 -Server https://HOST/api/v1 -OrgToken vras_org_xxx -Binary .\vras-agent.exe
+   Invoke-WebRequest -UseBasicParsing https://github.com/rootseeker001/VRAS/releases/latest/download/install.ps1 -OutFile install.ps1
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Server https://HOST/api/v1 -OrgToken vras_org_xxx
    ```
+   Offline machine or your own build: add `-Binary .\vras-agent.exe`. Update later: `.\install.ps1 -UpdateOnly` (keeps the registration). Remove: `.\install.ps1 -Uninstall`, then delete the machine in the dashboard.
 
-The installer registers the machine and schedules an hourly run (systemd timer / Scheduled Task).
+The installer registers the machine and schedules an hourly run (systemd timer / Scheduled Task). The checksum protects against a damaged or swapped download; it comes from the same release, so for stronger assurance verify the build attestation (see Releases).
+
+### Windows code signing
+
+Without a signature Windows shows "unknown publisher" and SmartScreen's "Windows protected your PC" (More info, Run anyway), and some antivirus products are suspicious of unsigned PyInstaller programs. Options, as of late 2026:
+
+- **Azure Artifact Signing** (about $10 a month, the cheapest) is open to individuals only in the USA and Canada and to organizations in the USA, Canada, the EU and the UK, so it is not an option from Pakistan today.
+- **A standard (OV) code-signing certificate** from a certificate authority (roughly $130 to $300 a year) works anywhere. Since 2023 the key must live in a hardware token or a cloud signing service, which also works from GitHub Actions. Even signed, SmartScreen reputation builds slowly with downloads.
+- **SignPath Foundation** signs open-source projects for free, but needs an OSI licence and no proprietary parts, so it only fits if the agent is published as its own open-source project.
+- Meanwhile: customers can verify the checksum or the build attestation, and companies can allow-list the file by its SHA-256 hash.
 
 ## Security notes
 
@@ -69,7 +84,7 @@ The installer registers the machine and schedules an hourly run (systemd timer /
 ## Known limitations
 
 - **macOS** is not collected yet (the schema allows it; we'd add a `brew`/`system_profiler` collector).
-- **Windows** is only partly verified. The registry-parsing logic is unit-tested, but the live registry reader, the `.exe` build, and `install.ps1` have **not been run on a real Windows machine yet** (they were written and tested from a Linux sandbox). The CI workflow will test and build on `windows-latest` the first time you push; test `install.ps1` on a throwaway VM before any real machine.
+- **Windows**: CI builds the `.exe` on `windows-latest`, runs it (a real read of that machine's installed software) and parses `install.ps1`. What CI cannot do is run `install.ps1` end to end (Scheduled Task, SYSTEM account, icacls) against a real server: test that on a throwaway Windows machine or VM before the first customer.
 - `install.sh` was syntax-checked but not run against a live systemd host.
 - Even with `source_package`, names don't always line up with NVD products (vendor/product pairs, renamed projects). The rest of that gap is the Phase 3 CPE-matching problem.
 - pip packages have no source-package concept; their names usually match NVD well enough.

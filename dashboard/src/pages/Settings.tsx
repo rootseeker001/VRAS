@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
+import { BillingTab } from "../components/Billing";
 import { MfaSetup } from "../components/Mfa";
 import {
   EmptyState,
@@ -21,7 +22,7 @@ const ROLE_HELP: Record<Role, string> = {
   analyst: "can also change finding status",
   admin: "can also manage machines, people and settings",
 };
-type Tab = "team" | "org" | "audit" | "security";
+type Tab = "team" | "org" | "billing" | "audit" | "security";
 
 export function Settings() {
   const { org } = useAuth();
@@ -30,6 +31,7 @@ export function Settings() {
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: "team", label: "Team", show: true },
     { id: "org", label: "Organization", show: true },
+    { id: "billing", label: "Billing", show: true },
     { id: "audit", label: "Audit log", show: isAdmin },
     { id: "security", label: "My security", show: true },
   ];
@@ -57,6 +59,7 @@ export function Settings() {
       </div>
       {tab === "team" && <TeamTab isAdmin={isAdmin} />}
       {tab === "org" && <OrgTab isAdmin={isAdmin} />}
+      {tab === "billing" && <BillingTab />}
       {tab === "audit" && isAdmin && <AuditTab />}
       {tab === "security" && <SecurityTab />}
     </div>
@@ -437,7 +440,7 @@ function OrgTab({ isAdmin }: { isAdmin: boolean }) {
           />
         </div>
         <p className="mt-2 text-sm text-slate-600">
-          Need more machines?{" "}
+          Need more machines? See the Billing tab, or{" "}
           {CONTACT_EMAIL ? (
             <a
               className="text-sky-700 hover:underline"

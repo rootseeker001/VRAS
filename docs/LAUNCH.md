@@ -1,6 +1,6 @@
 # VRAS launch checklist
 
-Status as of 2026-12-04. Tick items as you finish them.
+Status as of 2026-12-05. Tick items as you finish them.
 
 ## Live services
 | Piece | Where | Notes |
@@ -37,18 +37,27 @@ Status as of 2026-12-04. Tick items as you finish them.
 - [x] Two-factor sign-in (authenticator app), enforced by the API once a user turns it on
 - [x] Terms and Privacy pages (draft: have them reviewed before you take paying clients)
 - [x] Migration 009 applied to the live database
-- Not built: payment/billing (needs your payment provider account and decisions; plans and limits are managed by hand in the Owner console until then)
+- Paid plans are managed by hand in the Owner console until Phase 7 billing is switched on (below)
+
+## Phase 7 (2026-12-05): built, waiting for your Paddle account
+- [x] Billing with Paddle (merchant of record): Free plan (5 machines) and Pro (50 machines), monthly and yearly. Settings, Billing: plan, usage, **Upgrade to Pro** (Paddle checkout window), **Manage billing** (Paddle portal: card, invoices, cancel). Signed webhooks set the plan automatically; failed cards keep Pro while Paddle retries and e-mail the admins; cancellation returns the organization to Free at period end. Owner console shows each organization's billing status.
+- [x] Migration 010 applied to the live database
+- [x] Windows agent release pipeline: versioned `.exe`, release workflow with checksums and build attestation, installer that downloads and verifies, `-UpdateOnly` and `-Uninstall`; CI now runs the built program on Windows and Linux runners
+- Not done: payment keys (yours), code-signing certificate (costs money), a per-machine or per-seat price, free trial
+
+## Done on 2026-12-05 (by you, checked)
+- [x] E-mail: Supabase custom SMTP on the Gmail account; GitHub secrets `SMTP_*`; Render `SMTP_*` (the weekly summary arrived in an inbox; password reset works)
+- [x] Two-factor on the owner account; old `admin@admin.com` user removed; `VITE_CONTACT_EMAIL` set
+- [x] Terms and Privacy accepted as a starting point
 
 ## Only you can do (in this order)
-1. **Push `vras-phase6.zip`** (unzip in the repo root, `git add -A`, commit, push) and wait for both Render deploys to show Live. Then set up e-mail (see *E-mail* in the runbook): with no domain, use a Gmail account + app password via the `SMTP_*` settings (Render env vars and GitHub Actions secrets `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`); with a domain, use Resend (`RESEND_API_KEY`, `ALERT_FROM_EMAIL`). Run the *Weekly digest* workflow once by hand to test.
-2. **Custom e-mail for sign-up and password reset (Supabase SMTP)**. Supabase's built-in mailer only delivers to a few team addresses at a very low rate, so confirmations and reset links will not reach normal users. Supabase, Authentication, Emails, SMTP Settings: enable custom SMTP. Without a domain use Gmail: host `smtp.gmail.com`, port `587`, user = the full Gmail address, password = a Google *app password*, sender = that Gmail address, name `VRAS`. With a verified domain use Resend (host `smtp.resend.com`, port `465`, user `resend`, password = API key). Type the password yourself; never paste it in chat. Then test: request a reset on the sign-in page with an address that is not on your Supabase team and follow the link (check spam).
-3. **Database size**: the free 500 MB is nearly used (~440 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
-4. **No more cold starts**: upgrade the Render API to Starter (payment only you can make). On the free plan the first visit after idle takes ~30 s.
-5. **Windows agent**: run the Windows installer once on a real Windows machine and confirm packages arrive.
-6. Remove the old `admin@admin.com` test user (Supabase, Authentication, Users).
-7. **Terms and Privacy**: read `/terms` and `/privacy`, adjust to your company details, and set `VITE_CONTACT_EMAIL` on the Render dashboard site (Environment) so a contact address shows. Have a lawyer review before charging anyone.
-8. **Billing**: decide how you will charge (Stripe, Paddle, bank transfer). Until then plan and limits are set by hand in the Owner console.
-9. Turn on two-factor for your own owner account (Settings, My security).
+1. **Push `vras-phase7.zip`** (unzip in the repo root, `git add -A`, commit, push). It contains everything since `vras-phase6b`. Migration 010 is already applied, so the new code starts cleanly. Wait for both Render deploys to show Live and for CI and Agent CI to go green (Agent CI now builds and runs the Windows `.exe` on a Windows runner).
+2. **Publish the first agent release**: `git tag agent-v0.2.0` then `git push origin agent-v0.2.0`; wait for the *Agent release* workflow and check the release has `vras-agent.exe`, `install.ps1`, `SHA256SUMS`. The dashboard's Windows command downloads from this release, so it does not work until the first release exists.
+3. **Run the Windows installer once on a real Windows machine** (a spare PC or VM): Machines, Add machine, Windows, run the command in an elevated PowerShell. Confirm the machine and its packages arrive, then try `install.ps1 -UpdateOnly` and `-Uninstall`.
+4. **Billing (Paddle)**: follow *Billing, one-time setup* in the runbook. Start in the Paddle **sandbox** (fake cards, no verification needed): product and two prices, API key, client token, webhook destination, then set the six `PADDLE_*` variables on Render. Test a full upgrade, cancel and downgrade. Later open a live Paddle account (identity/business verification and Paddle's approval), repeat with live values and make one small real purchase. Paddle takes a fee per sale, so price Pro above your costs.
+5. **Upgrade the Render API to Starter** when the product is ready (payment only you can make). It removes the ~30 s cold start **and** unblocks outgoing SMTP: on the free plan Render blocks ports 25/465/587, so invitation and alert e-mails sent by the API fail until you upgrade. After upgrading, send a test invite.
+6. **Database size**: the free 500 MB is nearly used (~440 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
+7. **Before charging anyone**: have a lawyer review `/terms` and `/privacy` and adjust them to your company details. Consider a code-signing certificate for the Windows agent (see `agent/README.md`).
 
 ## Known limits (be upfront with users)
 - Only CVEs published 2023 or later are matched (`NVD_MIN_YEAR=2023`).
@@ -56,6 +65,8 @@ Status as of 2026-12-04. Tick items as you finish them.
 - The risk score saturates at 100, so many different CVEs can share the top score.
 - No server-side PDF export (the Report page prints to PDF from the browser; CSV export exists).
 - Without a domain, e-mail goes out from a Gmail account (about 500 a day, sender is the Gmail address, may land in spam).
+- One paid plan (Pro), flat per organization, monthly or yearly; no free trial; upgrades between prices happen in Paddle's portal.
+- The Windows `.exe` is not code-signed (see `agent/README.md`), so SmartScreen may warn.
 - Free-tier limits above.
 
 ## Before each release

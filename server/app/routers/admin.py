@@ -15,7 +15,7 @@ from app.services import audit
 router = APIRouter(prefix="/admin", tags=["Owner console"])
 
 _ORG_SELECT = """
-SELECT o.id, o.name, o.plan, o.max_agents, o.created_at, o.suspended_at,
+SELECT o.id, o.name, o.plan, o.max_agents, o.created_at, o.suspended_at, o.billing_status,
        (SELECT count(*) FROM agents a WHERE a.org_id = o.id AND a.is_active) AS machines,
        (SELECT count(*) FROM org_members m WHERE m.org_id = o.id) AS members,
        (SELECT count(*) FROM risk_scores r WHERE r.org_id = o.id AND r.status = 'open'
@@ -40,6 +40,7 @@ def _out(r) -> AdminOrg:
         last_seen_at=r.last_seen_at,
         created_at=r.created_at,
         suspended=r.suspended_at is not None,
+        billing_status=r.billing_status,
     )
 
 

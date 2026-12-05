@@ -18,6 +18,7 @@ from collections.abc import Callable, Sequence
 
 from agent.shared import client, config
 from agent.shared.models import Package, clean
+from agent.shared.version import __version__
 
 log = logging.getLogger("vras")
 
@@ -51,6 +52,7 @@ def run_collectors(collectors: Sequence[Collector]) -> list[Package]:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="vras-agent")
     p.add_argument("-v", "--verbose", action="store_true")
+    p.add_argument("--version", action="version", version=f"vras-agent {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
     reg = sub.add_parser("register", help="register this machine with the server")

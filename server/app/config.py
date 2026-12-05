@@ -68,6 +68,17 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     alert_from_email: str = "VRAS Alerts <onboarding@resend.dev>"
 
+    # Billing (Paddle). Leave PADDLE_API_KEY empty to run without billing: plans are then set by hand in the owner console.
+    paddle_env: str = "sandbox"  # "sandbox" for testing with fake cards, "live" for real money
+    paddle_api_key: str = ""  # server-side key (pdl_...): never goes to the browser
+    paddle_webhook_secret: str = ""  # per-destination secret (pdl_ntfset_...), verifies webhook signatures
+    paddle_client_token: str = ""  # public client-side token (test_... / live_...) used by Paddle.js
+    paddle_price_pro_monthly: str = ""  # price ids (pri_...) created in the Paddle dashboard
+    paddle_price_pro_yearly: str = ""
+    webhook_tolerance_seconds: int = 300
+    plan_free_machines: int = 5
+    plan_pro_machines: int = 50
+
     # Background jobs
     celery_enabled: bool = False
     redis_url: str = "redis://localhost:6379/0"

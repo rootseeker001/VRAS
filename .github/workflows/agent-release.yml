@@ -1,0 +1,96 @@
+name: Agent release
+
+# Publishes the agent as a GitHub Release when you push a tag named agent-vX.Y.Z (X.Y.Z must equal
+# agent/shared/version.py). The release holds: vras-agent.exe (Windows), vras-agent-linux, install.ps1,
+# install.sh and SHA256SUMS. install.ps1 downloads from "latest" and checks the hash, so a new release
+# reaches new installs and `install.ps1 -UpdateOnly` straight away.
+#
+#   git tag agent-v0.2.0 && git push origin agent-v0.2.0
+
+on:
+  push:
+    tags: ["agent-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest,  name: vras-agent-linux,   entry: agent/entry_linux.py,   out: vras-agent }
+          - { os: windows-latest, name: vras-agent-windows, entry: agent/entry_windows.py, out: vras-agent.exe }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: The tag must match the agent version
+        shell: bash
+        run: |
+          v=$(python -c "from agent.shared.version import __version__ as v; print(v)")
+          if [ "$GITHUB_REF_NAME" != "agent-v$v" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match agent/shared/version.py ($v). Fix the version or the tag." >&2
+            exit 1
+          fi
+      - run: pip install -r agent/requirements-dev.txt
+      - run: python -m pytest agent/tests -v
+      - name: Windows version details
+        if: runner.os == 'Windows'
+        run: python agent/windows/make_version_file.py version_info.txt
+      - name: Build (Linux)
+        if: runner.os != 'Windows'
+        run: pyinstaller --onefile --name vras-agent --paths . ${{ matrix.entry }}
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: pyinstaller --onefile --name vras-agent --paths . --version-file version_info.txt ${{ matrix.entry }}
+      - name: Smoke test the binary
+        shell: bash
+        run: |
+          dist/${{ matrix.out }} --version
+          dist/${{ matrix.out }} run --dry-run > dry-run.json
+          python -c "import json; d = json.load(open('dry-run.json')); n = len(d['packages']); print(n, 'packages collected'); assert n > 10, 'too few packages'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.out }}
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create the release
+      id-token: write        # sign the build provenance
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect the files and checksums
+        run: |
+          mkdir release
+          cp artifacts/vras-agent-windows/vras-agent.exe release/vras-agent.exe
+          cp artifacts/vras-agent-linux/vras-agent release/vras-agent-linux
+          cp agent/windows/install.ps1 agent/linux/install.sh release/
+          cd release
+          sha256sum vras-agent.exe vras-agent-linux install.ps1 install.sh > SHA256SUMS
+          cat SHA256SUMS
+      # A signed statement from GitHub that these exact files were built by this workflow from this commit.
+      # Check one with: gh attestation verify vras-agent.exe --repo rootseeker001/VRAS
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "release/vras-agent.exe, release/vras-agent-linux"
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "VRAS agent ${GITHUB_REF_NAME#agent-v}" \
+            --generate-notes

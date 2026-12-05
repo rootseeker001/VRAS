@@ -7,5 +7,11 @@ export const SUPABASE_KEY: string =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
 export const CONFIG_OK = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
+/** Where the agent installer is published (GitHub Releases of this project). Must match the repo in agent/windows/install.ps1. */
+export const AGENT_RELEASE_URL: string = (
+  import.meta.env.VITE_AGENT_RELEASE_URL ??
+  "https://github.com/rootseeker001/VRAS/releases/latest/download"
+).replace(/\/$/, "");
+
 /** Optional public contact address shown on plan, terms and privacy pages. */
 export const CONTACT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL ?? "";

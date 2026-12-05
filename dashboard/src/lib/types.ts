@@ -84,6 +84,35 @@ export interface AdminOrg {
   last_seen_at: string | null;
   created_at: string;
   suspended: boolean;
+  billing_status?: string | null;
+}
+export interface BillingPrice {
+  interval: "month" | "year";
+  amount: string | null;
+  currency: string | null;
+}
+export interface Billing {
+  plan: string;
+  max_agents: number;
+  machine_count: number;
+  free_machines: number;
+  pro_machines: number;
+  status: "active" | "trialing" | "past_due" | "paused" | "canceled" | null;
+  interval: "month" | "year" | null;
+  period_end: string | null;
+  cancel_at: string | null;
+  billing_enabled: boolean;
+  can_manage: boolean;
+  has_subscription: boolean;
+  managed_by_owner: boolean;
+  environment: "sandbox" | "live";
+  client_token: string | null;
+  prices: BillingPrice[];
+}
+export interface Checkout {
+  transaction_id: string;
+  environment: "sandbox" | "live";
+  client_token: string;
 }
 export interface AdminStats {
   orgs: number;
