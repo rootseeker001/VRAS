@@ -264,6 +264,10 @@ async def revoke_invite(
 
 async def _my_invite(conn: AsyncConnection, user: UserCtx, invite_id: UUID):
     """An open invitation addressed to the signed-in person's e-mail (Supabase has verified it)."""
+    if not user.email_verified:
+        raise ApiError(
+            403, "EMAIL_NOT_VERIFIED", "Your sign-in provider has not verified this e-mail address, so the invitation cannot be used"
+        )
     row = (
         await conn.execute(
             text(

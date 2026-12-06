@@ -15,3 +15,9 @@ export const AGENT_RELEASE_URL: string = (
 
 /** Optional public contact address shown on plan, terms and privacy pages. */
 export const CONTACT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL ?? "";
+
+/** Social sign-in buttons. Set to "true" only after the provider is enabled in Supabase, so no broken button is ever shown. */
+export const OAUTH_GOOGLE: boolean =
+  import.meta.env.VITE_OAUTH_GOOGLE === "true";
+export const OAUTH_GITHUB: boolean =
+  import.meta.env.VITE_OAUTH_GITHUB === "true";

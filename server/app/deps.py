@@ -31,6 +31,9 @@ class AgentCtx:
 class UserCtx:
     user_id: UUID
     email: str | None
+    # False when the login provider says it has NOT verified the address (a social sign-in can carry one).
+    # Such an address is shown, but never used to match invitations: anyone could type it into a provider.
+    email_verified: bool = True
 
 
 @dataclass(frozen=True)
@@ -132,7 +135,8 @@ async def _user_from_creds(creds: HTTPAuthorizationCredentials | None) -> UserCt
     try:
         # PyJWKClient does blocking network I/O the first time, so keep it off the event loop.
         claims = await run_in_threadpool(decode_supabase_jwt, creds.credentials)
-        user = UserCtx(user_id=UUID(claims["sub"]), email=claims.get("email"))
+        verified = (claims.get("user_metadata") or {}).get("email_verified") is not False
+        user = UserCtx(user_id=UUID(claims["sub"]), email=claims.get("email"), email_verified=verified)
     except (JWTError, ValueError) as exc:
         raise ApiError(401, "AUTH_INVALID_TOKEN", "Invalid or expired login token") from exc
     # A password-only session (aal1) must not work for someone who turned two-factor on:

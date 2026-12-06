@@ -5,6 +5,8 @@ VRAS tells you which of your machines have software with known vulnerabilities, 
 ## 1. Sign in
 Open the dashboard, choose **Sign up**, confirm your email, then sign in. The first person to create an organisation becomes its admin.
 
+If **Continue with Google** or **Continue with GitHub** is shown on the sign-in page, you can use it instead of a password. Use the same email address your invitation was sent to; an invitation can only be accepted from an address the provider has verified. Two-factor sign-in (section 9), if enabled on your account, is still asked for.
+
 ## 2. Add a machine
 1. Go to **Machines**, click **Add machine**, choose Linux or Windows.
 2. Copy the install command (the **Copy** button) and run it on the machine as administrator (`sudo` on Linux; an elevated PowerShell on Windows). The command contains a single-use token that expires after 24 hours. On Windows it downloads the agent from the VRAS releases page and checks its checksum before installing. Later: `install.ps1 -UpdateOnly` updates the agent, `install.ps1 -Uninstall` removes it (then delete the machine in the dashboard too).

@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
+import { OAUTH_GITHUB, OAUTH_GOOGLE } from "../lib/config";
 import { supabase } from "../lib/supabase";
+
+type Provider = "google" | "github";
 
 export function Login() {
   const { session } = useAuth();
@@ -13,6 +16,21 @@ export function Login() {
   const [notice, setNotice] = useState<string | null>(null);
 
   if (session) return <Navigate to="/" replace />;
+
+  async function social(provider: Provider) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    // On success the browser leaves for the provider and comes back signed in, so there is nothing more to do here.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) {
+      setError(error.message);
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -56,6 +74,35 @@ export function Login() {
             </p>
           </div>
         </div>
+        {(OAUTH_GOOGLE || OAUTH_GITHUB) && (
+          <>
+            <div className="space-y-2">
+              {OAUTH_GOOGLE && (
+                <button
+                  type="button"
+                  className="btn-secondary w-full"
+                  disabled={busy}
+                  onClick={() => void social("google")}
+                >
+                  Continue with Google
+                </button>
+              )}
+              {OAUTH_GITHUB && (
+                <button
+                  type="button"
+                  className="btn-secondary w-full"
+                  disabled={busy}
+                  onClick={() => void social("github")}
+                >
+                  Continue with GitHub
+                </button>
+              )}
+            </div>
+            <p className="my-4 text-center text-xs uppercase tracking-wide text-slate-400">
+              or use email
+            </p>
+          </>
+        )}
         <form onSubmit={submit} className="space-y-4">
           <div>
             <label htmlFor="email" className="label">

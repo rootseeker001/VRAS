@@ -43,7 +43,7 @@ async def me(
     user: UserCtx = Depends(current_user), conn: AsyncConnection = Depends(get_conn, scope="function")
 ) -> MeResponse:
     invites = []
-    if user.email:
+    if user.email and user.email_verified:
         rows = await conn.execute(
             text(
                 """SELECT i.id, o.name AS org_name, i.role, i.expires_at, m.email AS invited_by

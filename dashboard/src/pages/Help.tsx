@@ -98,6 +98,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Sign in with Google or GitHub",
+    body: [
+      "If your administrator has switched it on, the sign-in page shows Continue with Google and Continue with GitHub. Use the same email address your invitation was sent to: if it matches, you land in your organization's invitation as usual. A first sign-in with a new address creates a new account, so you can then create your own organization.",
+      "An invitation can only be accepted from an email address the provider has confirmed. If you see that your provider has not verified the address, confirm it with Google or GitHub first, or sign in with email and password instead. Two-factor sign-in, if you turned it on, is still asked for after a social sign-in.",
+    ],
+  },
+  {
     title: "API keys",
     body: [
       "Under Settings, API keys, admins can create read-only keys. A script, spreadsheet or other tool sends the key with each request and can then read your machines, findings, software, actions, groups, deadlines and reports, without anyone's password. A key cannot change anything and cannot see people, billing or settings.",
