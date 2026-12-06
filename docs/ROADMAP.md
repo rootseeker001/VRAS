@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 8.
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 9.
 
 ## Build rules (locked)
 
@@ -26,7 +26,7 @@ Free-tier limits that shape the order:
 | Software deployment, scripts, remote desktop | Yes | None |
 | Reporting | Built-in and custom reports, scheduled delivery, compliance dashboards, audit trail | Printable Report with remediation deadlines and time-to-fix evidence (done), saved reports as CSV downloads and scheduled e-mails (done), weekly summary, audit log |
 | Alerts | Conditions, Slack and Teams | E-mail rules by severity; Slack, Teams, Discord and JSON webhooks for new findings, CISA-listed findings and silent machines (done) |
-| Access and admin | RBAC, multi-organization for MSPs, SSO, REST API | Roles, organization switcher, MFA, invites, owner console; no API keys, no SSO |
+| Access and admin | RBAC, multi-organization for MSPs, SSO, REST API | Roles, organization switcher, MFA, invites, owner console, read-only API keys (done); no SSO |
 
 ## Phase 1: Action1 parity checklist (build in this order)
 
@@ -42,7 +42,7 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 | 6 | **Saved and scheduled reports** **(done, phase 8h)** | Report types (vulnerabilities by machine, missing updates, software, SLA) as CSV and print. Schedule through a GitHub Actions cron that e-mails (same path as the weekly summary) | 3 | no |
 | 7 | **System and hardware inventory** **(done, phase 8i)** | Agent adds OS build, manufacturer and model, serial, CPU, RAM, disks, MAC, uptime, pending reboot, using the standard library, `/proc`, `/sys` and PowerShell/WMI. End-of-life flag from a bundled table checked against endoflife.date (no run-time calls; review every few months). Needs agent 0.3.0 | 3-4 | yes |
 | 8 | **Pending updates on Linux** **(done, phase 8j)** | Agent runs read-only `apt list --upgradable` and `dnf check-update`, marks security updates. Server shows "missing updates" per machine and links them to CVEs | 2-3 | yes |
-| 9 | **Read-only API keys** | Hashed, per-organization, viewer scope, revocable, audit-logged. OpenAPI (`docs/api.yaml`) is already generated | 2-3 | no |
+| 9 | **Read-only API keys** **(done, phase 8k)** | Hashed, per-organization, viewer scope, revocable, audit-logged. OpenAPI (`docs/api.yaml`) is already generated | 2-3 | no |
 | 10 | **Google and GitHub sign-in** | Supabase social providers (free). SAML, Entra ID and Okta need Supabase Pro, so they are excluded | 1 | no |
 | 11 | **Windows missing updates** | Agent queries the built-in Windows Update Agent (`Microsoft.Update.Session`, read-only) for uninstalled updates: KB, title, severity, CVE ids. Must be proven on a real Windows machine first | 5-7 | yes |
 | 12 | **Red Hat family fix data** | Distro errata for RHEL, Alma, Rocky (public feeds); follow the `distro_fixes` pattern so backported fixes stop showing as vulnerable. Store only CVEs we track. SUSE after | 7-10 | no |

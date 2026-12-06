@@ -152,6 +152,8 @@ const AUDIT_TEXT: Record<string, string> = {
   "report.update": "changed a saved report",
   "report.delete": "deleted a saved report",
   "report.send": "e-mailed a saved report",
+  "api_key.create": "created an API key",
+  "api_key.revoke": "revoked an API key",
   "sla.update": "changed the remediation deadlines",
   "sla.reset": "reset the remediation deadlines to the defaults",
   "member.role": "changed someone's role",

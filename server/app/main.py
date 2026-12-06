@@ -12,7 +12,7 @@ from app.config import get_settings
 from app.db import dispose_engine, get_engine
 from app.errors import install_error_handlers
 from app.ratelimit import SlidingWindow
-from app.routers import actions, admin, agents, alerts, billing, dashboard, groups, orgs, saved_reports, sla, software, team, webhooks
+from app.routers import actions, admin, agents, alerts, api_keys, billing, dashboard, groups, orgs, saved_reports, sla, software, team, webhooks
 
 MAX_BODY_BYTES = 8 * 1024 * 1024  # 10,000 packages is about 2 MB; this leaves headroom
 
@@ -27,6 +27,12 @@ API_DESCRIPTION = """\
 - **The dashboard** sends the user's Supabase login token (a JWT) as the Bearer token. Users who
   belong to several organizations choose one with the `X-Org-Id` header. Roles: `viewer` < `analyst`
   < `admin`.
+
+- **API keys** (`vras_key_...`) are read-only keys an organization admin creates under Settings, API keys.
+  They are sent as the Bearer token like the others, act as a `viewer` of one organization, and can only
+  call `GET` on the reporting endpoints (`/dashboard/summary`, `/risks`, `/actions`, `/machines`,
+  `/software`, `/groups`, `/sla`, `/reports/...`); anything else answers 403 `API_KEY_SCOPE`. A key is
+  shown once, stored only as a hash, can expire, and can be revoked at any time.
 
 ## Risk score
 `final_score = min(100, cvss * 7 + epss * 200 + (10 if public exploit else 0))`, where `cvss` is
@@ -111,7 +117,7 @@ def create_app() -> FastAPI:
             failures.hit(ip)
         return _with_security_headers(response, production)
 
-    for router in (agents.router, dashboard.router, actions.router, groups.router, sla.router, saved_reports.router, software.router, alerts.router, webhooks.router, orgs.router, team.router, billing.router, admin.router):
+    for router in (agents.router, dashboard.router, actions.router, groups.router, sla.router, saved_reports.router, software.router, api_keys.router, alerts.router, webhooks.router, orgs.router, team.router, billing.router, admin.router):
         app.include_router(router, prefix="/api/v1")
 
     @app.get("/health", tags=["Health"])

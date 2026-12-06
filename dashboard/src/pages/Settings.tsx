@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
+import { ApiKeys } from "../components/ApiKeys";
 import { MfaSetup } from "../components/Mfa";
 import {
   EmptyState,
@@ -21,7 +22,7 @@ const ROLE_HELP: Record<Role, string> = {
   analyst: "can also change finding status",
   admin: "can also manage machines, people and settings",
 };
-type Tab = "team" | "org" | "audit" | "security";
+type Tab = "team" | "org" | "keys" | "audit" | "security";
 
 export function Settings() {
   const { org } = useAuth();
@@ -30,6 +31,7 @@ export function Settings() {
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: "team", label: "Team", show: true },
     { id: "org", label: "Organization", show: true },
+    { id: "keys", label: "API keys", show: isAdmin },
     { id: "audit", label: "Audit log", show: isAdmin },
     { id: "security", label: "My security", show: true },
   ];
@@ -57,6 +59,7 @@ export function Settings() {
       </div>
       {tab === "team" && <TeamTab isAdmin={isAdmin} />}
       {tab === "org" && <OrgTab isAdmin={isAdmin} />}
+      {tab === "keys" && isAdmin && <ApiKeys />}
       {tab === "audit" && isAdmin && <AuditTab />}
       {tab === "security" && <SecurityTab />}
     </div>

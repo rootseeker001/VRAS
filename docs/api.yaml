@@ -8,7 +8,12 @@ info:
     \ token* (`vras_agent_...`).\n  The agent token is the Bearer token for `POST /inventory`. Tokens\
     \ are shown once and stored only as\n  SHA-256 hashes.\n- **The dashboard** sends the user's Supabase\
     \ login token (a JWT) as the Bearer token. Users who\n  belong to several organizations choose one\
-    \ with the `X-Org-Id` header. Roles: `viewer` < `analyst`\n  < `admin`.\n\n## Risk score\n`final_score\
+    \ with the `X-Org-Id` header. Roles: `viewer` < `analyst`\n  < `admin`.\n\n- **API keys** (`vras_key_...`)\
+    \ are read-only keys an organization admin creates under Settings, API keys.\n  They are sent as the\
+    \ Bearer token like the others, act as a `viewer` of one organization, and can only\n  call `GET`\
+    \ on the reporting endpoints (`/dashboard/summary`, `/risks`, `/actions`, `/machines`,\n  `/software`,\
+    \ `/groups`, `/sla`, `/reports/...`); anything else answers 403 `API_KEY_SCOPE`. A key is\n  shown\
+    \ once, stored only as a hash, can expire, and can be revoked at any time.\n\n## Risk score\n`final_score\
     \ = min(100, cvss * 7 + epss * 200 + (10 if public exploit else 0))`, where `cvss` is\n0-10 and `epss`\
     \ is 0-1. Severity: CRITICAL >= 80, HIGH >= 60, MEDIUM >= 30, else LOW\n(thresholds are configurable\
     \ on the server).\n\n## Errors\nEvery error is JSON `{\"detail\": \"...\", \"code\": \"MACHINE_READABLE_CODE\"\
@@ -1394,6 +1399,111 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SoftwareExport'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/api-keys:
+    get:
+      tags:
+      - API keys
+      summary: List Keys
+      operationId: list_keys_api_v1_api_keys_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApiKeyOut'
+                title: Response List Keys Api V1 Api Keys Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - API keys
+      summary: Create Key
+      description: Create a read-only key. The full key is in this response only; VRAS keeps just its
+        hash.
+      operationId: create_key_api_v1_api_keys_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyCreated'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/api-keys/{key_id}:
+    delete:
+      tags:
+      - API keys
+      summary: Revoke Key
+      description: Stop a key working, at once. The row stays in the list (as revoked) so there is a record
+        of it.
+      operationId: revoke_key_api_v1_api_keys__key_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: key_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Key Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
         '422':
           description: Validation Error
           content:
@@ -2856,6 +2966,147 @@ components:
       - is_active
       - created_at
       title: AlertRuleOut
+    ApiKeyCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        expires_in_days:
+          anyOf:
+          - type: integer
+            enum:
+            - 30
+            - 90
+            - 180
+            - 365
+          - type: 'null'
+          title: Expires In Days
+      type: object
+      required:
+      - name
+      title: ApiKeyCreate
+    ApiKeyCreated:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        key_prefix:
+          type: string
+          title: Key Prefix
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - revoked
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        created_by_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By Email
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        last_used_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Used At
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revoked At
+        key:
+          type: string
+          title: Key
+      type: object
+      required:
+      - id
+      - name
+      - key_prefix
+      - status
+      - created_at
+      - created_by_email
+      - expires_at
+      - last_used_at
+      - revoked_at
+      - key
+      title: ApiKeyCreated
+    ApiKeyOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        key_prefix:
+          type: string
+          title: Key Prefix
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - revoked
+          title: Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        created_by_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By Email
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        last_used_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Used At
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revoked At
+      type: object
+      required:
+      - id
+      - name
+      - key_prefix
+      - status
+      - created_at
+      - created_by_email
+      - expires_at
+      - last_used_at
+      - revoked_at
+      title: ApiKeyOut
     AuditEntry:
       properties:
         id:

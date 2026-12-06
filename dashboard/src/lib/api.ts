@@ -2,6 +2,8 @@ import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
   ActionsResponse,
+  ApiKey,
+  ApiKeyCreated,
   Group,
   Hardware,
   MachineUpdates,
@@ -236,6 +238,10 @@ export const api = {
   }) => request<{ id: string; message?: string }>("POST", "/alerts/rules", r),
   deleteAlertRule: (id: string) =>
     request<void>("DELETE", `/alerts/rules/${id}`),
+  apiKeys: () => request<ApiKey[]>("GET", "/api-keys"),
+  createApiKey: (name: string, expires_in_days: number | null) =>
+    request<ApiKeyCreated>("POST", "/api-keys", { name, expires_in_days }),
+  revokeApiKey: (id: string) => request<void>("DELETE", `/api-keys/${id}`),
   webhooks: () => request<Webhook[]>("GET", "/webhooks"),
   createWebhook: (b: WebhookInput) => request<Webhook>("POST", "/webhooks", b),
   setWebhookActive: (id: string, is_active: boolean) =>

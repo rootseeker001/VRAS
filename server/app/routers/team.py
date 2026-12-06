@@ -396,6 +396,13 @@ async def export_org(
         ),
         {"o": org.org_id},
     )
+    key_rows = await conn.execute(
+        text(
+            """SELECT id, name, key_prefix, created_by_email, created_at, expires_at, last_used_at, revoked_at
+               FROM api_keys WHERE org_id = :o ORDER BY created_at"""
+        ),
+        {"o": org.org_id},
+    )  # never the hash
     hooks = await conn.execute(
         text(
             """SELECT name, kind, on_new_finding, severity_threshold, on_new_kev, on_machine_stale, is_active
@@ -415,6 +422,7 @@ async def export_org(
         "webhooks": [dict(r._mapping) for r in hooks],
         "hardware": [dict(r._mapping) for r in hardware_rows],
         "pending_updates": [dict(r._mapping) for r in update_rows],
+        "api_keys": [dict(r._mapping) for r in key_rows],
     }
 
 

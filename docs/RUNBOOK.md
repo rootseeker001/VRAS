@@ -65,6 +65,14 @@ Check: `select name, kind, is_active, last_ok_at, last_error, failures from webh
 - Audit log: `report.create`, `report.update`, `report.delete`, `report.send`. Scheduled sends are not audited (no person acted); `last_sent_on` and `last_error` show them.
 Check: `select name, report_type, frequency, is_active, last_sent_on, last_error from report_schedules order by created_at;`
 
+## API keys
+`api_keys` (migration 020) holds each organization's read-only keys (max 20 active). A key is `vras_key_` plus 256 random bits; **only its SHA-256 hash is stored** (like agent tokens), plus the first 13 characters so a person can recognise it. Row level security is on with no policy. The full key is returned once, by `POST /api-keys`, and can never be shown again: a lost key is revoked and replaced.
+- **What a key can do** (`app/deps.py`, `API_KEY_ROUTES`): `GET` on `/dashboard/summary`, `/risks` (and one risk), `/actions`, `/machines` (with `/hardware` and `/updates`), `/software` (with `/export` and `/machines`), `/groups`, `/sla`, `/reports/remediation` (and `/export`), `/reports/download`. It acts as a `viewer` of its own organization (the `X-Org-Id` header is ignored). Anything else answers 403 `API_KEY_SCOPE`: every write, people, invitations, the audit log, saved reports (recipient addresses), webhooks, billing, tokens, keys, `/org/export`. **It is an allow-list: a route added later is closed to keys until you add it to `API_KEY_ROUTES` on purpose** (and a test in `tests/test_api_keys.py`).
+- **Lifecycle**: optional expiry (30, 90, 180, 365 days or never); revoking sets `revoked_at` and takes effect on the next request; revoked and expired rows stay in the list as a record and do not count towards the limit of 20. `last_used_at` is updated at most every 10 minutes. A key stops working when its organization is suspended and is deleted with the organization. It is **not** tied to the admin who made it: if that person leaves the team, review the list (the creator's e-mail is shown) and revoke what they no longer need.
+- **Audit**: `api_key.create` and `api_key.revoke` (with the name, never the key). Individual key requests are not audited (too many); `last_used_at` shows activity. A wrong key is a 401 and counts towards the per-IP failed-login throttle.
+- **Check**: `select name, key_prefix, created_by_email, expires_at, last_used_at, revoked_at from api_keys order by created_at desc;`. Revoke one by hand: `update api_keys set revoked_at = now() where id = '...';`. Revoke everything for an organization after a suspected leak: `update api_keys set revoked_at = now() where org_id = '...' and revoked_at is null;`.
+- **For customers**: the API reference is `docs/api.yaml` (OpenAPI), regenerated with `python -m app.export_openapi`; the app's Help page explains keys in plain words.
+
 ## Machine groups
 `machine_groups` and `machine_group_members` (migration 014). A group is a named set of machines; a machine can be in several (so a group doubles as a tag). Admins manage them on the Groups page; everyone can filter by group on Overview, Risks, Actions, Machines, Software and Report (`?group_id=` on the API). Names are unique per organization ignoring case, at most 40 characters, at most 50 groups per organization. Membership rows carry `org_id` and composite foreign keys, so the database itself refuses a group holding another organization's machine. Deleting a group or a machine only removes the membership. Group changes are in the audit log (`group.create`, `group.rename`, `group.members`, `group.delete`) and the groups are part of *Download my data*. The 30-day trend (`risk_daily_counts`) is stored per organization, so it is empty when a group is chosen.
 Check: `select g.name, count(m.agent_id) from machine_groups g left join machine_group_members m on m.group_id = g.id group by 1;`
@@ -97,7 +105,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..019). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-019.
+Files in `server/migrations/` run in order (001..020). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-020.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.

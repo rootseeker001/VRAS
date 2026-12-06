@@ -298,6 +298,35 @@ class WebhookUpdate(BaseModel):
     is_active: bool
 
 
+class ApiKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    expires_in_days: Literal[30, 90, 180, 365] | None = None  # None = never expires
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        cleaned = _printable(v)
+        if not cleaned:
+            raise ValueError("a key needs a name")
+        return cleaned
+
+
+class ApiKeyOut(BaseModel):
+    id: UUID
+    name: str
+    key_prefix: str  # the start of the key, to recognise it in the list; never enough to use it
+    status: Literal["active", "expired", "revoked"]
+    created_at: datetime
+    created_by_email: str | None
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class ApiKeyCreated(ApiKeyOut):
+    key: str  # the whole key: shown once, here, and never again
+
+
 class WebhookOut(BaseModel):
     id: UUID
     name: str

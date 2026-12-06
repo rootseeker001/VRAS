@@ -578,3 +578,28 @@ export interface SavedReport extends SavedReportInput {
   last_attempt_at: string | null;
   last_error: string | null;
 }
+
+// ---- API keys ----
+export type ApiKeyStatus = "active" | "expired" | "revoked";
+export const API_KEY_EXPIRY_CHOICES: { days: number | null; label: string }[] =
+  [
+    { days: null, label: "Never" },
+    { days: 30, label: "30 days" },
+    { days: 90, label: "90 days" },
+    { days: 180, label: "180 days" },
+    { days: 365, label: "1 year" },
+  ];
+export interface ApiKey {
+  id: string;
+  name: string;
+  key_prefix: string;
+  status: ApiKeyStatus;
+  created_at: string;
+  created_by_email: string | null;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+export interface ApiKeyCreated extends ApiKey {
+  key: string;
+}

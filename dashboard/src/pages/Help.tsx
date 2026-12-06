@@ -98,6 +98,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "API keys",
+    body: [
+      "Under Settings, API keys, admins can create read-only keys. A script, spreadsheet or other tool sends the key with each request and can then read your machines, findings, software, actions, groups, deadlines and reports, without anyone's password. A key cannot change anything and cannot see people, billing or settings.",
+      "The key is shown once when you create it; VRAS keeps only a fingerprint. Choose an expiry (90 days is a good default), give each tool its own key so you can revoke one without breaking the others, and press Revoke if a key might have leaked. The list shows when each key was last used. Creating and revoking keys is recorded in the audit log.",
+    ],
+  },
+  {
     title: "Your data",
     body: [
       "Admins can download everything VRAS holds about the organization, or delete the organization completely, under Settings, Organization. The Audit log tab shows who did what and when.",

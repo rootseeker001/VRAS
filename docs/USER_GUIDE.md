@@ -104,6 +104,16 @@ The **Saved reports** page turns your data into spreadsheets, and can e-mail the
 - Someone who is removed from your team stops receiving reports. Deleting a group also deletes the saved reports that were limited to it.
 - For a one-page summary to print or save as PDF, use the Report page.
 
+## 8c. API keys (Settings, API keys, admins)
+An API key lets a script, a spreadsheet or another tool read your VRAS data without anyone's password, for example to pull the open findings into your own reporting every night.
+1. Open **Settings, API keys**, type what the key is for (give each tool its own key), choose when it expires (90 days is a good default) and press **Create key**.
+2. **Copy the key now.** It is shown once; VRAS keeps only a fingerprint. The window also shows a ready-to-run `curl` example. If you lose a key, revoke it and make a new one.
+3. The tool sends the key with each request as `Authorization: Bearer <key>`. The list of calls is the API reference (`docs/api.yaml`).
+- A key is **read-only**: it can read machines, findings, software, actions, groups, deadlines and reports. It cannot change anything and cannot see people, billing, settings or the audit log.
+- The list shows each key's start (never the whole key), when it was last used and when it expires. **Revoke** stops a key at once. Revoke a key if it might have leaked or the person who set it up has left.
+- Creating and revoking keys is recorded in the audit log. A key belongs to the organization, not to the admin who made it.
+- Never put a key in a web page, a chat message or a public repository.
+
 ## 9. Password and two-factor
 Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour). Under **Settings, My security** you can turn on two-factor sign-in with an authenticator app.
 

@@ -10,6 +10,7 @@ from app.config import get_settings
 
 AGENT_TOKEN_PREFIX = "vras_agent_"
 ORG_TOKEN_PREFIX = "vras_org_"
+API_KEY_PREFIX = "vras_key_"
 
 
 def new_token(prefix: str) -> str:

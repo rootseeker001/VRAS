@@ -1,10 +1,11 @@
 """FastAPI dependencies: who is calling, and what are they allowed to do."""
 
 import time
+from datetime import UTC, datetime
 from dataclasses import dataclass
 from uuid import UUID
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.db import get_conn, get_engine
 from app.errors import ApiError
-from app.security import AGENT_TOKEN_PREFIX, JWTError, decode_supabase_jwt, hash_token
+from app.security import AGENT_TOKEN_PREFIX, API_KEY_PREFIX, JWTError, decode_supabase_jwt, hash_token
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -34,10 +35,37 @@ class UserCtx:
 
 @dataclass(frozen=True)
 class OrgCtx:
-    user_id: UUID
+    user_id: UUID | None  # None when the caller is an API key (a key is not a person)
     org_id: UUID
     role: str
     email: str | None = None
+    api_key_id: UUID | None = None
+
+
+# What a read-only API key may call: GET on these routes and nothing else. Everything that names people (members,
+# invitations, the audit log, recipients of saved reports), money (billing), secrets (webhooks, tokens, keys) or the
+# whole-organization export is deliberately absent. An allow-list means a route added later is closed to keys until
+# someone decides otherwise.
+API_KEY_ROUTES = frozenset(
+    {
+        "/dashboard/summary",
+        "/risks",
+        "/risks/{risk_id}",
+        "/actions",
+        "/machines",
+        "/machines/{agent_id}/hardware",
+        "/machines/{agent_id}/updates",
+        "/software",
+        "/software/export",
+        "/software/machines",
+        "/groups",
+        "/sla",
+        "/reports/remediation",
+        "/reports/remediation/export",
+        "/reports/download",
+    }
+)
+API_KEY_USE_RECORDED_EVERY = "10 minutes"
 
 
 async def current_agent(
@@ -95,6 +123,10 @@ async def current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
 ) -> UserCtx:
     """Authenticate a dashboard user by their Supabase login token."""
+    return await _user_from_creds(creds)
+
+
+async def _user_from_creds(creds: HTTPAuthorizationCredentials | None) -> UserCtx:
     if creds is None:
         raise ApiError(401, "AUTH_MISSING_TOKEN", "Missing bearer token")
     try:
@@ -110,12 +142,51 @@ async def current_user(
     return user
 
 
+def _route_template(request: Request) -> str:
+    route = request.scope.get("route")
+    path = getattr(route, "path", None) or request.url.path
+    return path.split("/api/v1", 1)[-1] or "/"
+
+
+async def _org_from_api_key(request: Request, token: str, conn: AsyncConnection) -> OrgCtx:
+    """A read-only API key: a viewer of its own organization, limited to GET on API_KEY_ROUTES."""
+    row = (
+        await conn.execute(
+            text(
+                """SELECT k.id, k.org_id, k.name, k.expires_at, k.revoked_at, o.suspended_at
+                   FROM api_keys k JOIN organizations o ON o.id = k.org_id WHERE k.key_hash = :h"""
+            ),
+            {"h": hash_token(token)},
+        )
+    ).first()
+    if row is None or row.revoked_at is not None:
+        raise ApiError(401, "AUTH_INVALID_TOKEN", "Invalid or revoked API key")
+    if row.expires_at is not None and row.expires_at <= datetime.now(UTC):
+        raise ApiError(401, "AUTH_INVALID_TOKEN", "This API key has expired")
+    if row.suspended_at is not None:
+        raise ApiError(403, "ORG_SUSPENDED", "This organization is suspended. Contact the VRAS owner.")
+    if request.method != "GET" or _route_template(request) not in API_KEY_ROUTES:
+        raise ApiError(403, "API_KEY_SCOPE", "API keys are read-only and can only call the reporting endpoints")
+    await conn.execute(
+        text(
+            f"""UPDATE api_keys SET last_used_at = now()
+                WHERE id = :i AND (last_used_at IS NULL OR last_used_at < now() - interval '{API_KEY_USE_RECORDED_EVERY}')"""
+        ),
+        {"i": row.id},
+    )
+    return OrgCtx(user_id=None, org_id=row.org_id, role="viewer", email=f"API key: {row.name}", api_key_id=row.id)
+
+
 async def current_org(
-    user: UserCtx = Depends(current_user),
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
     x_org_id: str | None = Header(default=None),
 ) -> OrgCtx:
-    """The org the user is acting in. Users in several orgs pick one with X-Org-Id."""
+    """The org the caller is acting in. Users in several orgs pick one with X-Org-Id; an API key has exactly one."""
+    if creds is not None and creds.credentials.startswith(API_KEY_PREFIX):
+        return await _org_from_api_key(request, creds.credentials, conn)
+    user = await _user_from_creds(creds)
     params: dict = {"u": user.user_id}
     sql = (
         "SELECT m.org_id, m.role, o.suspended_at FROM org_members m JOIN organizations o ON o.id = m.org_id"
