@@ -15,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.config import Settings, get_settings
-from app.services import notifier
+from app.services import notifier, webhooks
 from app.services.cpe import parse_cpe23
 from app.services.distro import drop_fixed, fixed_version, parse_distro
 from app.services.matcher import (
@@ -234,6 +234,7 @@ async def process_agent(
 ) -> ProcessResult:
     settings = settings or get_settings()
     pending_emails: list[tuple[str, list[str], list[dict], list[UUID]]] = []
+    webhook_jobs: list[webhooks.Job] = []
 
     async with engine.begin() as conn:
         # Only one processing run per machine at a time.
@@ -386,8 +387,24 @@ async def process_agent(
                     ]
                     pending_emails.append((rule.name, list(rule.notify_email), findings, event_ids))
                 alert_count += len(event_ids)
+            webhook_jobs = await webhooks.prepare_new_findings(
+                conn,
+                settings,
+                agent.org_id,
+                agent.hostname,
+                [
+                    {
+                        "severity": r.severity_label,
+                        "cve_id": r.cve_id,
+                        "package": names.get(r.package_id, "?"),
+                        "score": float(r.final_score),
+                    }
+                    for r in new
+                ],
+            )
 
-    # Emails go out after the database work is committed.
+    # Webhooks and e-mails go out after the database work is committed.
+    await webhooks.send_jobs(engine, webhook_jobs)
     for rule_name, recipients, findings, event_ids in pending_emails:
         subject, html = notifier.build_digest(rule_name, findings)
         if await notifier.send_email(settings, recipients, subject, html):

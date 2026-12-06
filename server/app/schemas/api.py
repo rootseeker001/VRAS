@@ -274,6 +274,48 @@ class AlertEventOut(BaseModel):
     channels: list[str]
 
 
+# ---- webhooks ----
+
+WebhookName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+WebhookKind = Literal["slack", "teams", "discord", "generic"]
+
+
+class WebhookCreate(BaseModel):
+    name: WebhookName
+    kind: WebhookKind
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    on_new_finding: bool = True
+    severity_threshold: Severity = "CRITICAL"
+    on_new_kev: bool = False
+    on_machine_stale: bool = False
+
+
+class WebhookUpdate(BaseModel):
+    is_active: bool
+
+
+class WebhookOut(BaseModel):
+    id: UUID
+    name: str
+    kind: WebhookKind
+    url_masked: str  # the full address is a secret and is never sent back
+    on_new_finding: bool
+    severity_threshold: Severity
+    on_new_kev: bool
+    on_machine_stale: bool
+    is_active: bool
+    created_at: datetime
+    last_attempt_at: datetime | None = None
+    last_ok_at: datetime | None = None
+    last_error: str | None = None
+    failures: int = 0
+
+
+class WebhookTestResult(BaseModel):
+    ok: bool
+    detail: str
+
+
 # ---- organizations ----
 
 

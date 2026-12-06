@@ -986,6 +986,188 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/webhooks:
+    get:
+      tags:
+      - Alerts
+      summary: List Webhooks
+      operationId: list_webhooks_api_v1_webhooks_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WebhookOut'
+                title: Response List Webhooks Api V1 Webhooks Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Alerts
+      summary: Create Webhook
+      operationId: create_webhook_api_v1_webhooks_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/webhooks/{webhook_id}:
+    patch:
+      tags:
+      - Alerts
+      summary: Update Webhook
+      description: Pause or resume. To change anything else, delete the webhook and add it again.
+      operationId: update_webhook_api_v1_webhooks__webhook_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Webhook Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Alerts
+      summary: Delete Webhook
+      operationId: delete_webhook_api_v1_webhooks__webhook_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Webhook Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/webhooks/{webhook_id}/test:
+    post:
+      tags:
+      - Alerts
+      summary: Test Webhook
+      description: Send a sample message now and say what happened.
+      operationId: test_webhook_api_v1_webhooks__webhook_id__test_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Webhook Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookTestResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me:
     get:
       tags:
@@ -3268,6 +3450,153 @@ components:
       - msg
       - type
       title: ValidationError
+    WebhookCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        kind:
+          type: string
+          enum:
+          - slack
+          - teams
+          - discord
+          - generic
+          title: Kind
+        url:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Url
+        on_new_finding:
+          type: boolean
+          title: On New Finding
+          default: true
+        severity_threshold:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+          title: Severity Threshold
+          default: CRITICAL
+        on_new_kev:
+          type: boolean
+          title: On New Kev
+          default: false
+        on_machine_stale:
+          type: boolean
+          title: On Machine Stale
+          default: false
+      type: object
+      required:
+      - name
+      - kind
+      - url
+      title: WebhookCreate
+    WebhookOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        kind:
+          type: string
+          enum:
+          - slack
+          - teams
+          - discord
+          - generic
+          title: Kind
+        url_masked:
+          type: string
+          title: Url Masked
+        on_new_finding:
+          type: boolean
+          title: On New Finding
+        severity_threshold:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+          title: Severity Threshold
+        on_new_kev:
+          type: boolean
+          title: On New Kev
+        on_machine_stale:
+          type: boolean
+          title: On Machine Stale
+        is_active:
+          type: boolean
+          title: Is Active
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        last_attempt_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Attempt At
+        last_ok_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Ok At
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+        failures:
+          type: integer
+          title: Failures
+          default: 0
+      type: object
+      required:
+      - id
+      - name
+      - kind
+      - url_masked
+      - on_new_finding
+      - severity_threshold
+      - on_new_kev
+      - on_machine_stale
+      - is_active
+      - created_at
+      title: WebhookOut
+    WebhookTestResult:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - ok
+      - detail
+      title: WebhookTestResult
+    WebhookUpdate:
+      properties:
+        is_active:
+          type: boolean
+          title: Is Active
+      type: object
+      required:
+      - is_active
+      title: WebhookUpdate
   securitySchemes:
     HTTPBearer:
       type: http

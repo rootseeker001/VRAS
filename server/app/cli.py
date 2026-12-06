@@ -9,6 +9,7 @@
     python -m app.cli sync all             # everything above in the right order, then rescore
     python -m app.cli rescore              # re-run matching for every machine
     python -m app.cli digest               # e-mail each organization's admins their weekly summary
+    python -m app.cli check-stale          # webhook alert for machines that stopped reporting (daily)
 
 Needs DATABASE_URL (see server/.env.example). Scheduled daily by
 .github/workflows/sync-feeds.yml.
@@ -36,6 +37,11 @@ async def _run(args: argparse.Namespace) -> int:
             from app.services.digest import send_weekly_digests
 
             print(f"sent {await send_weekly_digests(engine, settings)} weekly summary e-mail(s)")
+            return 0
+        if args.command == "check-stale":
+            from app.services.webhooks import notify_stale_machines
+
+            print(f"announced {await notify_stale_machines(engine, settings)} silent machine(s)")
             return 0
         if args.command == "rescore":
             print(f"rescored {await rescore_all(engine, settings)} machine(s)")
@@ -75,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("feed", choices=["nvd", "epss", "exploitdb", "kev", "debian", "ubuntu", "all"])
     s.add_argument("--full", action="store_true", help="re-download all CVEs, not just changes")
     sub.add_parser("rescore", help="recompute findings for every machine")
+    sub.add_parser("check-stale", help="send webhook alerts for machines that stopped reporting")
     sub.add_parser("digest", help="e-mail each organization's admins a weekly summary")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

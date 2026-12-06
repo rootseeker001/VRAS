@@ -381,6 +381,13 @@ async def export_org(
         ),
         {"o": org.org_id},
     )
+    hooks = await conn.execute(
+        text(
+            """SELECT name, kind, on_new_finding, severity_threshold, on_new_kev, on_machine_stale, is_active
+               FROM webhook_endpoints WHERE org_id = :o ORDER BY created_at"""
+        ),
+        {"o": org.org_id},
+    )  # the addresses are secrets and are left out on purpose
     await audit.record(conn, org.org_id, org.user_id, org.email, "org.export")
     return {
         "exported_at": datetime.now(UTC).isoformat(),
@@ -390,6 +397,7 @@ async def export_org(
         "findings": [dict(r._mapping) for r in findings],
         "finding_history": [dict(r._mapping) for r in history],
         "groups": [dict(r._mapping) for r in groups],
+        "webhooks": [dict(r._mapping) for r in hooks],
     }
 
 

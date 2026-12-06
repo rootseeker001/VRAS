@@ -71,3 +71,10 @@ jobs:
           else
             python -m app.cli sync all
           fi
+      - name: Tell webhooks about machines that stopped reporting
+        if: always()
+        working-directory: server
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://vras-dashboard.onrender.com' }}
+        run: python -m app.cli check-stale

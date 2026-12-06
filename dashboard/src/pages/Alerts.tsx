@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthProvider";
+import { Webhooks } from "../components/Webhooks";
 import {
   EmptyState,
   ErrorBox,
@@ -67,7 +68,7 @@ export function Alerts() {
     <>
       <PageHeader
         title="Alerts"
-        subtitle="Get an email when a new finding at or above a severity appears on any machine."
+        subtitle="Get an email, or a message in Slack, Teams or Discord, when something needs your attention."
       />
 
       {isAdmin && (
@@ -178,6 +179,8 @@ export function Alerts() {
           ))}
         </div>
       )}
+
+      <Webhooks />
 
       <h2 className="mb-2 mt-8 text-sm font-semibold text-slate-700">
         Recent alerts

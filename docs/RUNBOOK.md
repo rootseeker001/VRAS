@@ -24,6 +24,14 @@
 | Checkout window does not open | `PADDLE_CLIENT_TOKEN` or `PADDLE_ENV` wrong, domain not approved in live, or an ad blocker | Check the browser console; sandbox tokens start `test_`, live tokens `live_` |
 | Sync stops with "database too large" | Size guard at `DB_SIZE_LIMIT_MB=480` | Upgrade Supabase, or raise `NVD_MIN_YEAR` (fewer years of CVEs) and re-sync |
 
+## Webhook alerts
+`webhook_endpoints` (migration 015) holds each organization's Slack, Teams, Discord or generic JSON destinations (max 10). **The address is a secret** (anyone holding a Slack or Discord webhook URL can post to the channel): the table has row level security on and no policy, so the dashboard login and the Supabase REST API cannot read it; the VRAS API masks it in everything it returns and it is left out of *Download my data*.
+- **When messages go out.** New findings: at the end of processing a machine report (and of the daily rescore), once per endpoint per run, worst first, up to 10 listed. "Machine stopped reporting": `python -m app.cli check-stale`, a step in the daily *Sync vulnerability feeds* workflow (runs even if the sync fails). It announces a machine once per silent period (`agents.stale_alert_for` remembers which `last_seen_at` was announced), ignores machines silent for more than 30 days, and retries the next day if every endpoint failed.
+- **Safety rules for the outgoing request** (`app/services/webhooks.py`): https and port 443 only; no user:password; host name required (no IP addresses); the name is looked up at send time and every address must be public (private, loopback, link-local, carrier-grade NAT, multicast, reserved and IPv4-in-IPv6 forms are refused); the connection goes to that checked address with the certificate verified against the real name; redirects are never followed; 5 second limit; at most 2 KB of the reply is read. Machine names and package names in messages are stripped of control characters and cut; Slack text is escaped and Discord mentions are disabled so a hostname cannot ping a channel.
+- **When one fails.** The dashboard shows the last error and the failures in a row; nothing is retried within the same run and a failure never blocks the machine's report. Common errors: *The receiver answered HTTP 404/410* (webhook deleted at the chat tool: delete and re-add), *security certificate is not valid*, *points inside a private network*, *No answer within 5 seconds*.
+- **Render free plan:** webhooks work (they are HTTPS, not SMTP). The API may be asleep, so alerts for a report are sent when that report is processed.
+Check: `select name, kind, is_active, last_ok_at, last_error, failures from webhook_endpoints order by created_at;`
+
 ## Machine groups
 `machine_groups` and `machine_group_members` (migration 014). A group is a named set of machines; a machine can be in several (so a group doubles as a tag). Admins manage them on the Groups page; everyone can filter by group on Overview, Risks, Actions, Machines, Software and Report (`?group_id=` on the API). Names are unique per organization ignoring case, at most 40 characters, at most 50 groups per organization. Membership rows carry `org_id` and composite foreign keys, so the database itself refuses a group holding another organization's machine. Deleting a group or a machine only removes the membership. Group changes are in the audit log (`group.create`, `group.rename`, `group.members`, `group.delete`) and the groups are part of *Download my data*. The 30-day trend (`risk_daily_counts`) is stored per organization, so it is empty when a group is chosen.
 Check: `select g.name, count(m.agent_id) from machine_groups g left join machine_group_members m on m.group_id = g.id group by 1;`
@@ -56,7 +64,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..014). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-014.
+Files in `server/migrations/` run in order (001..015). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-015.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.

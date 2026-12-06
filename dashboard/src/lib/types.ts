@@ -205,6 +205,45 @@ export interface OrgToken {
   org_token: string;
   expires_at: string;
 }
+export type WebhookKind = "slack" | "teams" | "discord" | "generic";
+export const WEBHOOK_KINDS: WebhookKind[] = [
+  "slack",
+  "teams",
+  "discord",
+  "generic",
+];
+export const WEBHOOK_KIND_LABELS: Record<WebhookKind, string> = {
+  slack: "Slack",
+  teams: "Microsoft Teams",
+  discord: "Discord",
+  generic: "Other (JSON)",
+};
+export interface Webhook {
+  id: string;
+  name: string;
+  kind: WebhookKind;
+  url_masked: string;
+  on_new_finding: boolean;
+  severity_threshold: Severity;
+  on_new_kev: boolean;
+  on_machine_stale: boolean;
+  is_active: boolean;
+  created_at: string;
+  last_attempt_at: string | null;
+  last_ok_at: string | null;
+  last_error: string | null;
+  failures: number;
+}
+export interface WebhookInput {
+  name: string;
+  kind: WebhookKind;
+  url: string;
+  on_new_finding: boolean;
+  severity_threshold: Severity;
+  on_new_kev: boolean;
+  on_machine_stale: boolean;
+}
+
 export interface AlertRule {
   id: string;
   name: string;

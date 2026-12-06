@@ -3,6 +3,8 @@ import { supabase } from "./supabase";
 import type {
   ActionsResponse,
   Group,
+  Webhook,
+  WebhookInput,
   InstallSource,
   SoftwareExport,
   SoftwareFilters,
@@ -183,6 +185,13 @@ export const api = {
   }) => request<{ id: string; message?: string }>("POST", "/alerts/rules", r),
   deleteAlertRule: (id: string) =>
     request<void>("DELETE", `/alerts/rules/${id}`),
+  webhooks: () => request<Webhook[]>("GET", "/webhooks"),
+  createWebhook: (b: WebhookInput) => request<Webhook>("POST", "/webhooks", b),
+  setWebhookActive: (id: string, is_active: boolean) =>
+    request<Webhook>("PATCH", `/webhooks/${id}`, { is_active }),
+  deleteWebhook: (id: string) => request<void>("DELETE", `/webhooks/${id}`),
+  testWebhook: (id: string) =>
+    request<{ ok: boolean; detail: string }>("POST", `/webhooks/${id}/test`),
   billing: () => request<Billing>("GET", "/billing"),
   billingCheckout: (interval: "month" | "year") =>
     request<Checkout>("POST", "/billing/checkout", { interval }),
