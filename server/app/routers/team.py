@@ -389,6 +389,13 @@ async def export_org(
         ),
         {"o": org.org_id},
     )
+    update_rows = await conn.execute(
+        text(
+            """SELECT agent_id, name, arch, installed_version, available_version, is_security, repo
+               FROM pending_updates WHERE org_id = :o ORDER BY agent_id, name"""
+        ),
+        {"o": org.org_id},
+    )
     hooks = await conn.execute(
         text(
             """SELECT name, kind, on_new_finding, severity_threshold, on_new_kev, on_machine_stale, is_active
@@ -407,6 +414,7 @@ async def export_org(
         "groups": [dict(r._mapping) for r in groups],
         "webhooks": [dict(r._mapping) for r in hooks],
         "hardware": [dict(r._mapping) for r in hardware_rows],
+        "pending_updates": [dict(r._mapping) for r in update_rows],
     }
 
 

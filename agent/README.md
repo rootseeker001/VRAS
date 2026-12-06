@@ -9,6 +9,8 @@ A small program that runs on each monitored machine, lists the installed softwar
 | Linux | `dpkg` (Debian/Ubuntu), `rpm` (RHEL/Fedora/SUSE), `pip` (system Python), running kernel version |
 | Windows | Registry "Uninstall" keys (64-bit and 32-bit views), OS build number |
 
+From version 0.3.0 the agent also sends **system details** (manufacturer, model, serial number, processor, memory, disks, network card addresses, uptime, restart pending; Linux from `/proc` and `/sys`, Windows from PowerShell CIM and the registry). From version 0.4.0 on Linux it sends the **updates waiting** in apt, dnf or yum (names, installed and available versions, whether each is a security update). Both are read-only: the agent installs and changes nothing, never runs `apt update`, and if either part fails the package list is still uploaded. `run --dry-run` prints exactly what would be sent, including the `system` and `updates` blocks.
+
 Each entry is `{name, version, install_source, vendor?, source_package?}`. The agent sends **names and versions only**: no files, no user data, no environment variables.
 
 `source_package` is the upstream package a distro package was built from, sent only when it differs from `name` (Ubuntu's `libssl3t64` → `openssl`, `libc6` → `glibc`). Distro package names rarely match NVD product names, so the server's CVE matcher uses this field first. On a stock Ubuntu 24.04 machine, about 86% of dpkg packages carry one.

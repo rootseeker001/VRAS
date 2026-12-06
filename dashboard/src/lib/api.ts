@@ -4,6 +4,7 @@ import type {
   ActionsResponse,
   Group,
   Hardware,
+  MachineUpdates,
   Webhook,
   WebhookInput,
   RemediationExport,
@@ -214,6 +215,8 @@ export const api = {
   machines: () => request<MachinesResponse>("GET", "/machines"),
   machineHardware: (id: string) =>
     request<Hardware | null>("GET", `/machines/${id}/hardware`),
+  machineUpdates: (id: string) =>
+    request<MachineUpdates | null>("GET", `/machines/${id}/updates`),
   renameMachine: (id: string, display_name: string | null) =>
     request<Machine>("PATCH", `/machines/${id}`, { display_name }),
   deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),

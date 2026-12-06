@@ -212,6 +212,39 @@ export interface Hardware {
   reboot_required: boolean | null;
 }
 
+export interface UpdateSummary {
+  total: number;
+  security: number;
+  security_known: boolean;
+  checked_at: string;
+  manager: string;
+}
+export interface PendingFinding {
+  cve_id: string;
+  severity: Severity;
+  score: number;
+}
+export interface PendingUpdate {
+  name: string;
+  arch: string | null;
+  installed_version: string | null;
+  available_version: string;
+  security: boolean;
+  repo: string | null;
+  clears: PendingFinding[];
+  related: number;
+}
+export interface MachineUpdates {
+  agent_id: string;
+  manager: string;
+  checked_at: string;
+  total: number;
+  security_total: number;
+  security_known: boolean;
+  truncated: boolean;
+  items: PendingUpdate[];
+}
+
 export interface Machine {
   agent_id: string;
   hostname: string;
@@ -226,6 +259,7 @@ export interface Machine {
   groups: GroupRef[];
   risk_summary: RiskSummary;
   lifecycle: Lifecycle | null;
+  updates: UpdateSummary | null;
 }
 export interface MachinesResponse {
   items: Machine[];
@@ -502,7 +536,12 @@ export interface RemediationExport {
 
 // ---- Saved and scheduled reports ----
 export type ReportType =
-  "vulnerabilities" | "machines" | "software" | "remediation" | "hardware";
+  | "vulnerabilities"
+  | "machines"
+  | "software"
+  | "remediation"
+  | "hardware"
+  | "updates";
 export type ReportFrequency = "none" | "daily" | "weekly" | "monthly";
 export const REPORT_TYPES: ReportType[] = [
   "vulnerabilities",
@@ -510,6 +549,7 @@ export const REPORT_TYPES: ReportType[] = [
   "software",
   "remediation",
   "hardware",
+  "updates",
 ];
 export const REPORT_TYPE_LABELS: Record<ReportType, string> = {
   vulnerabilities: "Open vulnerabilities",
@@ -517,6 +557,7 @@ export const REPORT_TYPE_LABELS: Record<ReportType, string> = {
   software: "Installed software",
   remediation: "Remediation deadlines and time to fix",
   hardware: "Hardware and end-of-support",
+  updates: "Missing updates",
 };
 export interface SavedReportInput {
   name: string;

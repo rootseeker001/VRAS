@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
@@ -24,11 +29,13 @@ import {
   machineLabels,
   presentFamilies,
   timeAgo,
+  updatesText,
 } from "../lib/format";
 import {
   OS_FAMILIES,
   OS_FAMILY_LABELS,
   type Machine,
+  type MachineUpdates,
   type OsFamily,
 } from "../lib/types";
 
@@ -133,6 +140,7 @@ export function Machines() {
                   <tr>
                     <th className="px-3 py-2">Hostname</th>
                     <th className="px-3 py-2">OS</th>
+                    <th className="px-3 py-2">Updates</th>
                     <th className="px-3 py-2">IP</th>
                     <th className="px-3 py-2">Last report</th>
                     <th className="px-3 py-2 text-right">Critical</th>
@@ -191,6 +199,19 @@ export function Machines() {
                               {lifecycleBadge(m.lifecycle)}
                             </div>
                           )}
+                        </td>
+                        <td className="px-3 py-2 text-xs">
+                          <span
+                            className={
+                              m.updates && m.updates.security > 0
+                                ? "font-medium text-red-700"
+                                : m.updates && m.updates.total > 0
+                                  ? "text-amber-800"
+                                  : "text-slate-600"
+                            }
+                          >
+                            {updatesText(m.updates)}
+                          </span>
                         </td>
                         <td className="px-3 py-2 font-mono text-xs">
                           {m.ip_address ?? "–"}
@@ -462,6 +483,100 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const SHOWN_UPDATES = 25;
+
+function WaitingUpdates({
+  query,
+}: {
+  query: UseQueryResult<MachineUpdates | null>;
+}) {
+  const [all, setAll] = useState(false);
+  if (query.isLoading) return null;
+  if (query.error) {
+    return (
+      <div className="mt-4">
+        <ErrorBox error={query.error} onRetry={() => void query.refetch()} />
+      </div>
+    );
+  }
+  const u = query.data;
+  if (!u) {
+    return (
+      <section className="mt-4 border-t border-slate-100 pt-3">
+        <h3 className="text-sm font-semibold">Waiting updates</h3>
+        <p className="mt-1 text-sm text-slate-600">
+          Not reported. Waiting updates come from agent version 0.4.0 or newer
+          on Debian, Ubuntu and Red Hat family Linux machines.
+        </p>
+      </section>
+    );
+  }
+  const items = all ? u.items : u.items.slice(0, SHOWN_UPDATES);
+  return (
+    <section className="mt-4 border-t border-slate-100 pt-3">
+      <h3 className="text-sm font-semibold">Waiting updates</h3>
+      <p className="mt-1 text-sm text-slate-600">
+        {u.total === 0
+          ? "Nothing is waiting."
+          : `${u.total} waiting${u.security_known ? `, ${u.security_total} of them security updates` : " (this system cannot say which are security updates)"}.`}{" "}
+        <span className="text-slate-500">
+          Checked {timeAgo(u.checked_at)} with {u.manager}, from the package
+          lists the machine already has.
+        </span>
+      </p>
+      {items.length > 0 && (
+        <ul className="mt-2 divide-y divide-slate-100 text-sm">
+          {items.map((i) => (
+            <li key={`${i.name}/${i.arch ?? ""}`} className="py-1.5">
+              <span className="font-medium">{i.name}</span>
+              {i.security && (
+                <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">
+                  security
+                </span>
+              )}
+              <div className="text-xs text-slate-600">
+                {i.installed_version ? `${i.installed_version} → ` : "to "}
+                <span className="font-mono">{i.available_version}</span>
+              </div>
+              {i.clears.length > 0 && (
+                <div className="text-xs text-emerald-800">
+                  Clears {i.clears.length} open{" "}
+                  {i.clears.length === 1 ? "finding" : "findings"}:{" "}
+                  {i.clears
+                    .slice(0, 3)
+                    .map((c) => `${c.cve_id} (${c.severity})`)
+                    .join(", ")}
+                  {i.clears.length > 3 && ` and ${i.clears.length - 3} more`}
+                </div>
+              )}
+              {i.related > 0 && (
+                <div className="text-xs text-slate-500">
+                  {i.related} other open{" "}
+                  {i.related === 1 ? "finding" : "findings"} on this package may
+                  also be fixed.
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!all && u.items.length > SHOWN_UPDATES && (
+        <button
+          className="mt-2 text-xs text-sky-700 hover:underline"
+          onClick={() => setAll(true)}
+        >
+          Show all {u.items.length}
+        </button>
+      )}
+      {u.truncated && (
+        <p className="mt-2 text-xs text-slate-500">
+          Only the first {u.items.length} of {u.total} are listed.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function MachineDetails({
   machine,
   name,
@@ -477,6 +592,10 @@ function MachineDetails({
   });
   const hw = q.data;
   const life = machine.lifecycle;
+  const upd = useQuery({
+    queryKey: ["machine-updates", machine.agent_id],
+    queryFn: () => api.machineUpdates(machine.agent_id),
+  });
   const none = <span className="text-slate-400">not reported</span>;
   return (
     <Modal title={name} onClose={onClose}>
@@ -577,6 +696,7 @@ function MachineDetails({
           )}
         </dl>
       )}
+      <WaitingUpdates query={upd} />
       <div className="mt-5 flex justify-end">
         <button className="btn-primary" onClick={onClose}>
           Close

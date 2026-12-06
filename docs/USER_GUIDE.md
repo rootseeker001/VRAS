@@ -48,6 +48,13 @@ Each finding has a status: **open**, **acknowledged**, **resolved** or **false p
 - A **red "Support ended"** or **amber "Support ends …"** label next to a machine's operating system means the vendor has stopped, or will soon stop, giving it security updates. Such a machine keeps collecting vulnerabilities that can never be patched, so plan its upgrade or replacement. Systems VRAS does not know show no label. On Windows, Home and Pro editions reach end of support earlier than Enterprise and Education; if the edition is not reported yet, the earlier (Home/Pro) date is used.
 - "Restart needed: Yes" means updates are installed but not active until the machine is restarted. On Red Hat family Linux systems this cannot be told and shows "cannot tell".
 
+## 4c. Missing updates (Machines page, Linux)
+- The **Updates** column shows how many updates the machine's package manager says are waiting, and how many are security updates. A dash means the machine does not report updates yet (it needs **agent version 0.4.0**, on Debian, Ubuntu or Red Hat family Linux).
+- Press **Details** for the list. Security updates come first. For each update VRAS shows the open findings it is **known to fix** (your vendor's fixed version is reached) and, separately, how many other open findings on the same package it **may also fix**. Install the updates that clear the most serious findings first; the Actions page gives the commands.
+- VRAS only reads the list the machine already has. It does not refresh the package lists and never installs anything, so the answer is as fresh as the machine's own refresh (most systems do this daily).
+- On some Red Hat family systems the vendor publishes no security labels. The page then says it cannot tell which updates are security updates instead of showing zero.
+- Windows machines are not covered yet. The **Missing updates** saved report lists every waiting update on every machine (one row each), for a patch meeting or an auditor.
+
 ## 5. Manage machines (admins)
 - **Rename** gives a machine a friendly name shown everywhere.
 - **Delete** removes the machine and its findings; its agent stops working.
@@ -91,7 +98,7 @@ The Remediation speed section on the Report page shows how fast findings get fix
 
 ## 8b. Saved reports
 The **Saved reports** page turns your data into spreadsheets, and can e-mail them to your team on a schedule.
-- **Download a report now**: choose the report, optionally a group, and press **Download CSV**. The five reports are *Open vulnerabilities* (one row per finding, with the fixed version and whether CISA says it is being exploited), *Machines and their open findings*, *Installed software*, and *Remediation deadlines and time to fix* (one row per finding with its deadline and whether it was fixed on time), and *Hardware and end-of-support* (one row per machine: model, serial number, processor, memory, disk space, uptime, restart needed and the vendor support date). Files open in Excel or Google Sheets and hold up to 20,000 rows.
+- **Download a report now**: choose the report, optionally a group, and press **Download CSV**. The six reports are *Open vulnerabilities* (one row per finding, with the fixed version and whether CISA says it is being exploited), *Machines and their open findings*, *Installed software*, and *Remediation deadlines and time to fix* (one row per finding with its deadline and whether it was fixed on time), *Hardware and end-of-support* (one row per machine: model, serial number, processor, memory, disk space, uptime, restart needed and the vendor support date), and *Missing updates* (one row per waiting update per machine, security first, with the findings it clears). Files open in Excel or Google Sheets and hold up to 20,000 rows.
 - **Save a report** (admins): press **New saved report**, name it, choose what goes in it, and choose to e-mail it every day, week or month. Pick the people to send it to from your team (invite others under Settings, Team first). The e-mail goes out in the morning UTC (09:30 in Pakistan) with the file attached. Choose *Never* to keep it saved just for one-click download.
 - **Send now** e-mails a saved report immediately. **Edit** changes it; untick *Active* to pause the e-mails. If an e-mail could not be sent, the reason is shown on the report and VRAS tries again at the next daily run.
 - Someone who is removed from your team stops receiving reports. Deleting a group also deletes the saved reports that were limited to it.

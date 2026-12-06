@@ -1,4 +1,10 @@
-import type { AuditEntry, Lifecycle, Role, Severity } from "./types";
+import type {
+  AuditEntry,
+  Lifecycle,
+  Role,
+  Severity,
+  UpdateSummary,
+} from "./types";
 
 export function timeAgo(iso: string | null, now: Date = new Date()): string {
   if (!iso) return "never";
@@ -279,4 +285,14 @@ export function lifecycleBadge(l: Lifecycle | null): string | null {
     return l.ends_on ? `Support ends ${l.ends_on}` : "Support ending soon";
   }
   return l.ends_on ? `Support ended ${l.ends_on}` : "Support ended";
+}
+
+/** "12 waiting (3 security)", "Up to date", or "–" when the agent does not report updates. */
+export function updatesText(u: UpdateSummary | null): string {
+  if (!u) return "–";
+  if (u.total === 0) return "Up to date";
+  if (!u.security_known) return `${u.total} waiting`;
+  return u.security > 0
+    ? `${u.total} waiting (${u.security} security)`
+    : `${u.total} waiting`;
 }

@@ -337,6 +337,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/machines/{agent_id}/updates:
+    get:
+      tags:
+      - Dashboard
+      summary: Machine Updates
+      description: 'Updates waiting on the machine, security ones first, with the open findings each would
+        clear.
+
+        Null when the machine''s agent does not report updates (before agent 0.4.0, or no supported package
+        manager).'
+      operationId: machine_updates_api_v1_machines__agent_id__updates_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Agent Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/MachineUpdatesOut'
+                - type: 'null'
+                title: Response Machine Updates Api V1 Machines  Agent Id  Updates Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/machines/{agent_id}:
     patch:
       tags:
@@ -1084,6 +1129,7 @@ paths:
           - software
           - remediation
           - hardware
+          - updates
           type: string
           title: Report Type
       - name: group_id
@@ -3248,6 +3294,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SystemInfoIn'
           - type: 'null'
+        updates:
+          anyOf:
+          - $ref: '#/components/schemas/UpdatesIn'
+          - type: 'null'
       type: object
       required:
       - packages
@@ -3404,6 +3454,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Lifecycle'
           - type: 'null'
+        updates:
+          anyOf:
+          - $ref: '#/components/schemas/UpdateSummary'
+          - type: 'null'
         risk_summary:
           $ref: '#/components/schemas/RiskSummary'
       type: object
@@ -3427,6 +3481,47 @@ components:
           title: Display Name
       type: object
       title: MachineRename
+    MachineUpdatesOut:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        manager:
+          type: string
+          title: Manager
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+        total:
+          type: integer
+          title: Total
+        security_total:
+          type: integer
+          title: Security Total
+        security_known:
+          type: boolean
+          title: Security Known
+        truncated:
+          type: boolean
+          title: Truncated
+        items:
+          items:
+            $ref: '#/components/schemas/PendingUpdateOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - agent_id
+      - manager
+      - checked_at
+      - total
+      - security_total
+      - security_known
+      - truncated
+      - items
+      title: MachineUpdatesOut
     MachinesResponse:
       properties:
         items:
@@ -3686,6 +3781,23 @@ components:
       - name
       - version
       title: PackageIn
+    PendingFinding:
+      properties:
+        cve_id:
+          type: string
+          title: Cve Id
+        severity:
+          type: string
+          title: Severity
+        score:
+          type: number
+          title: Score
+      type: object
+      required:
+      - cve_id
+      - severity
+      - score
+      title: PendingFinding
     PendingInvite:
       properties:
         id:
@@ -3714,6 +3826,90 @@ components:
       - role
       - expires_at
       title: PendingInvite
+    PendingUpdateIn:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        arch:
+          anyOf:
+          - type: string
+            maxLength: 30
+          - type: 'null'
+          title: Arch
+        installed_version:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Installed Version
+        available_version:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Available Version
+        security:
+          type: boolean
+          title: Security
+          default: false
+        repo:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Repo
+      type: object
+      required:
+      - name
+      - available_version
+      title: PendingUpdateIn
+    PendingUpdateOut:
+      properties:
+        name:
+          type: string
+          title: Name
+        arch:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Arch
+        installed_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Installed Version
+        available_version:
+          type: string
+          title: Available Version
+        security:
+          type: boolean
+          title: Security
+        repo:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Repo
+        clears:
+          items:
+            $ref: '#/components/schemas/PendingFinding'
+          type: array
+          title: Clears
+        related:
+          type: integer
+          title: Related
+      type: object
+      required:
+      - name
+      - arch
+      - installed_version
+      - available_version
+      - security
+      - repo
+      - clears
+      - related
+      title: PendingUpdateOut
     PortalOut:
       properties:
         url:
@@ -4024,6 +4220,7 @@ components:
           - software
           - remediation
           - hardware
+          - updates
           title: Report Type
         group_id:
           anyOf:
@@ -4093,6 +4290,7 @@ components:
           - software
           - remediation
           - hardware
+          - updates
           title: Report Type
         group_id:
           anyOf:
@@ -4810,6 +5008,71 @@ components:
       - critical
       - high
       title: TrendPoint
+    UpdateSummary:
+      properties:
+        total:
+          type: integer
+          title: Total
+        security:
+          type: integer
+          title: Security
+        security_known:
+          type: boolean
+          title: Security Known
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+        manager:
+          type: string
+          title: Manager
+      type: object
+      required:
+      - total
+      - security
+      - security_known
+      - checked_at
+      - manager
+      title: UpdateSummary
+    UpdatesIn:
+      properties:
+        manager:
+          type: string
+          enum:
+          - apt
+          - dnf
+          - yum
+          title: Manager
+        items:
+          items:
+            $ref: '#/components/schemas/PendingUpdateIn'
+          type: array
+          maxItems: 1000
+          title: Items
+        total:
+          anyOf:
+          - type: integer
+            maximum: 1000000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Total
+        security_total:
+          anyOf:
+          - type: integer
+            maximum: 1000000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Security Total
+        security_known:
+          type: boolean
+          title: Security Known
+          default: true
+      type: object
+      required:
+      - manager
+      title: UpdatesIn
+      description: 'What the package manager says is waiting. An empty list is a real answer: "checked,
+        nothing pending".'
     ValidationError:
       properties:
         loc:

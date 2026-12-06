@@ -42,6 +42,7 @@ class InventorySubmitRequest(BaseModel):
     packages: list[PackageIn] = Field(min_length=1, max_length=10000)
     collected_at: datetime | None = None
     system: "SystemInfoIn | None" = None  # hardware and OS details; agents before 0.3.0 do not send it
+    updates: "UpdatesIn | None" = None  # waiting updates; agents before 0.4.0 do not send it
 
 
 class InventorySubmitResponse(BaseModel):
@@ -209,6 +210,7 @@ class MachineOut(BaseModel):
     stale: bool = False  # not heard from for STALE_AFTER_HOURS: findings may be out of date
     groups: list[GroupRef] = []
     lifecycle: "Lifecycle | None" = None  # is the operating system still supported (None = cannot tell)
+    updates: "UpdateSummary | None" = None  # waiting updates (None = this agent has not reported them)
     risk_summary: RiskSummary
 
 
@@ -608,7 +610,7 @@ class RemediationExport(BaseModel):
 
 # ---- Saved and scheduled reports ----
 
-ReportType = Literal["vulnerabilities", "machines", "software", "remediation", "hardware"]
+ReportType = Literal["vulnerabilities", "machines", "software", "remediation", "hardware", "updates"]
 ReportFrequency = Literal["none", "daily", "weekly", "monthly"]
 
 
@@ -700,6 +702,72 @@ class SystemInfoIn(BaseModel):
     @classmethod
     def _clean(cls, v: str | None) -> str | None:
         return _printable(v)
+
+
+class PendingUpdateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    arch: str | None = Field(default=None, max_length=30)
+    installed_version: str | None = Field(default=None, max_length=200)
+    available_version: str = Field(min_length=1, max_length=200)
+    security: bool = False
+    repo: str | None = Field(default=None, max_length=120)
+
+    @field_validator("name", "arch", "installed_version", "available_version", "repo")
+    @classmethod
+    def _clean(cls, v: str | None) -> str | None:
+        return _printable(v)
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "PendingUpdateIn":
+        if not self.name or not self.available_version:
+            raise ValueError("an update needs a name and a version")
+        return self
+
+
+class UpdatesIn(BaseModel):
+    """What the package manager says is waiting. An empty list is a real answer: "checked, nothing pending"."""
+
+    manager: Literal["apt", "dnf", "yum"]
+    items: list[PendingUpdateIn] = Field(default_factory=list, max_length=1000)
+    total: int | None = Field(default=None, ge=0, le=1_000_000)  # when the agent had to cut the list
+    security_total: int | None = Field(default=None, ge=0, le=1_000_000)
+    security_known: bool = True  # False: the package manager could not tell which updates are security fixes
+
+
+class PendingFinding(BaseModel):
+    cve_id: str
+    severity: str
+    score: float
+
+
+class PendingUpdateOut(BaseModel):
+    name: str
+    arch: str | None
+    installed_version: str | None
+    available_version: str
+    security: bool
+    repo: str | None
+    clears: list[PendingFinding]  # open findings this update is known to fix (the vendor's fixed version is reached)
+    related: int  # other open findings on the same package that the update may or may not fix
+
+
+class MachineUpdatesOut(BaseModel):
+    agent_id: UUID
+    manager: str
+    checked_at: datetime
+    total: int
+    security_total: int
+    security_known: bool
+    truncated: bool  # more updates exist than are listed
+    items: list[PendingUpdateOut]
+
+
+class UpdateSummary(BaseModel):
+    total: int
+    security: int
+    security_known: bool
+    checked_at: datetime
+    manager: str
 
 
 class DiskOut(BaseModel):

@@ -9,7 +9,12 @@ import {
   lifecycleBadge,
 } from "../lib/format";
 import { REPORT_TYPES, REPORT_TYPE_LABELS } from "../lib/types";
-import type { Hardware, Lifecycle, Machine } from "../lib/types";
+import type {
+  Hardware,
+  Lifecycle,
+  Machine,
+  MachineUpdates,
+} from "../lib/types";
 
 let role = "admin";
 let hardware: Hardware | null = null;
@@ -33,8 +38,14 @@ const machine = (
   groups: [],
   risk_summary: { critical: 0, high: 0, medium: 0, low: 0 },
   lifecycle,
+  updates: null,
 });
 
+const updates: MachineUpdates | null = null;
+const machineUpdates = vi.fn(async (id: string) => {
+  void id;
+  return updates;
+});
 const machineHardware = vi.fn(async (id: string) => {
   void id;
   if (hardwareError) throw hardwareError;
@@ -69,6 +80,7 @@ vi.mock("../lib/api", () => ({
       total: 4,
     })),
     machineHardware: (...a: unknown[]) => machineHardware(...(a as [string])),
+    machineUpdates: (...a: unknown[]) => machineUpdates(...(a as [string])),
   },
 }));
 

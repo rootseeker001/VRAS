@@ -142,6 +142,7 @@ def submit_inventory(
     cfg: AgentConfig,
     packages: Sequence[Package],
     system: dict | None = None,
+    updates: dict | None = None,
     *,
     collected_at: datetime | None = None,
     http: httpx.Client | None = None,
@@ -158,6 +159,8 @@ def submit_inventory(
     body: dict = {"packages": [p.to_dict() for p in packages], "collected_at": when}
     if system:
         body["system"] = system
+    if updates is not None:  # an empty list is an answer ("nothing pending"), so only None is left out
+        body["updates"] = updates
     owns_client = http is None
     http = http or _client()
     try:

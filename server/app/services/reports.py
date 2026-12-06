@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.services import lifecycle, sla
+from app.services import lifecycle, sla, updates as updates_service
 from app.services.groups import add_group_filter
 
 TYPES = {
@@ -22,6 +22,7 @@ TYPES = {
     "software": "Installed software",
     "remediation": "Remediation deadlines and time to fix",
     "hardware": "Hardware and operating system inventory",
+    "updates": "Missing updates",
 }
 ROW_LIMIT = 20_000  # keeps an e-mail attachment to a few megabytes
 
@@ -196,6 +197,48 @@ async def _hardware(conn: AsyncConnection, org_id: UUID, group_id: UUID | None) 
     )  # fmt: skip
 
 
+async def _updates(conn: AsyncConnection, org_id: UUID, group_id: UUID | None) -> Report:
+    """One row per waiting update per machine, security updates first. Machines whose agent does not report
+    updates are not listed (there is nothing to say about them); the machines report shows every machine."""
+    where, params = ["u.org_id = :org", "a.is_active"], {"org": org_id, "lim": ROW_LIMIT + 1}
+    add_group_filter(where, params, "u.agent_id", group_id)
+    rows = (
+        await conn.execute(
+            text(
+                """SELECT u.agent_id, COALESCE(a.display_name, a.hostname) AS machine, a.os_type, u.name, u.arch,
+                          COALESCE(u.installed_version, (SELECT p.version FROM installed_packages p
+                                                         WHERE p.agent_id = u.agent_id AND p.name = u.name
+                                                         ORDER BY p.id LIMIT 1)) AS installed_version,
+                          u.available_version, u.is_security, u.repo, c.checked_at
+                   FROM pending_updates u
+                   JOIN agents a ON a.id = u.agent_id
+                   JOIN machine_update_checks c ON c.agent_id = u.agent_id
+                   WHERE """
+                + " AND ".join(where)
+                + " ORDER BY u.is_security DESC, lower(COALESCE(a.display_name, a.hostname)), u.name, u.agent_id LIMIT :lim"
+            ),
+            params,
+        )
+    ).all()
+    linked = await updates_service.findings_by_package(conn, org_id, None, group_id)
+    out = []
+    for r in rows[:ROW_LIMIT]:
+        clears, related = updates_service.link(r.available_version, linked.get((r.agent_id, r.name), []))
+        worst = max(clears, key=lambda c: updates_service.SEVERITY_RANK.get(c.severity_label, 0), default=None)
+        out.append([
+            r.machine, r.os_type, r.name, r.arch or None, r.installed_version, r.available_version, r.is_security,
+            len(clears), worst.severity_label if worst else None, " ".join(c.cve_id for c in clears[:10]) or None,
+            related, r.repo, r.checked_at,
+        ])  # fmt: skip
+    return Report(
+        "updates",
+        ["machine", "os", "package", "arch", "installed_version", "available_version", "security_update",
+         "findings_cleared", "worst_cleared", "cves_cleared", "other_open_findings", "source", "checked"],
+        out,
+        len(rows) > ROW_LIMIT,
+    )  # fmt: skip
+
+
 async def build(
     conn: AsyncConnection, org_id: UUID, report_type: str, group_id: UUID | None = None, period_days: int = 90
 ) -> Report:
@@ -207,6 +250,8 @@ async def build(
         return await _software(conn, org_id, group_id)
     if report_type == "hardware":
         return await _hardware(conn, org_id, group_id)
+    if report_type == "updates":
+        return await _updates(conn, org_id, group_id)
     if report_type == "remediation":
         return await _remediation(conn, org_id, group_id, period_days)
     raise ValueError(f"unknown report type {report_type!r}")

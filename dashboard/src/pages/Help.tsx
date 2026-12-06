@@ -59,7 +59,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Saved reports",
     body: [
-      "The Saved reports page gives you five spreadsheets (CSV files): open vulnerabilities, machines and their open findings, installed software, remediation deadlines with time to fix, and hardware with end-of-support. Choose one, optionally a group, and press Download CSV. They open in Excel or Google Sheets.",
+      "The Saved reports page gives you six spreadsheets (CSV files): open vulnerabilities, machines and their open findings, installed software, remediation deadlines with time to fix, hardware with end-of-support, and missing updates. Choose one, optionally a group, and press Download CSV. They open in Excel or Google Sheets.",
       "Admins can save a report and have it e-mailed every day, week or month to people in your organization, with the file attached. Mail goes out in the morning UTC. Send now e-mails it straight away; Edit changes it, and unticking Active pauses it. If an e-mail fails, the reason is shown on the report and VRAS tries again at the next daily run. Deleting a group also deletes the saved reports that were limited to it.",
     ],
   },
@@ -68,6 +68,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Press Details on a machine to see its manufacturer, model, serial number, processor, memory, disks, network card addresses, how long it has been running and whether it is waiting for a restart. These details come from the agent (version 0.3.0 or newer) with its normal hourly report; older agents only report the operating system. Nothing is collected beyond that list, and VRAS only reads: it changes nothing on the machine.",
       "A red or amber label next to a machine's operating system means the vendor has stopped, or is about to stop, giving it security updates. A machine in that state keeps accumulating vulnerabilities that can never be patched, so plan its upgrade or replacement. The dates come from a table we keep for Ubuntu, Debian, Red Hat family systems, Windows 10, Windows 11 and Windows Server; systems not in the table show no label. The Hardware and end-of-support report in Saved reports lists every machine with these details.",
+    ],
+  },
+  {
+    title: "Missing updates",
+    body: [
+      "The Updates column on Machines shows how many updates each Linux machine's package manager says are waiting, and how many of them are security updates. Press Details to see the list: security updates first, and for each one the open findings it is known to fix (when your vendor's fixed version is reached) and how many other open findings on the same package it may also fix.",
+      "This works for Debian, Ubuntu and Red Hat family machines (apt, dnf, yum) running agent version 0.4.0 or newer. VRAS only reads the list the machine already has; it never refreshes the package lists, installs or changes anything, so the answer is as fresh as the machine's own refresh (most systems do it daily). A dash means the machine does not report updates yet. On some Red Hat family systems the vendor publishes no security labels; the page then says it cannot tell which are security updates. Windows machines are not covered yet.",
     ],
   },
   {
