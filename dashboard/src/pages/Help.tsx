@@ -50,6 +50,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Remediation deadlines",
+    body: [
+      "The Report page has a Remediation speed section: how many open findings are past their deadline, how long fixes took (the middle one, and the time within which nine in ten were fixed), and how many were fixed on time. Deadlines start at 7 days for critical, 30 high, 90 medium, 180 low, and 14 for findings CISA says are being exploited. Admins can change them with Change deadlines.",
+      'Only findings fixed by updating or removing the software, or marked resolved, count as fixes. Findings already open when history tracking began show "at least" their age and are left out of the timing figures. Export CSV gives one row per finding for a spreadsheet or an auditor.',
+    ],
+  },
+  {
     title: "People and roles",
     body: [
       "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",

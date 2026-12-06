@@ -5,6 +5,10 @@ import type {
   Group,
   Webhook,
   WebhookInput,
+  RemediationExport,
+  RemediationReport,
+  SlaPolicy,
+  SlaPolicyInput,
   InstallSource,
   SoftwareExport,
   SoftwareFilters,
@@ -192,6 +196,19 @@ export const api = {
   deleteWebhook: (id: string) => request<void>("DELETE", `/webhooks/${id}`),
   testWebhook: (id: string) =>
     request<{ ok: boolean; detail: string }>("POST", `/webhooks/${id}/test`),
+  sla: () => request<SlaPolicy>("GET", "/sla"),
+  saveSla: (b: SlaPolicyInput) => request<SlaPolicy>("PUT", "/sla", b),
+  resetSla: () => request<SlaPolicy>("DELETE", "/sla"),
+  remediation: (days: number, group_id?: string) =>
+    request<RemediationReport>(
+      "GET",
+      `/reports/remediation?days=${days}${group_id ? `&group_id=${group_id}` : ""}`,
+    ),
+  remediationExport: (days: number, group_id?: string) =>
+    request<RemediationExport>(
+      "GET",
+      `/reports/remediation/export?days=${days}${group_id ? `&group_id=${group_id}` : ""}`,
+    ),
   billing: () => request<Billing>("GET", "/billing"),
   billingCheckout: (interval: "month" | "year") =>
     request<Checkout>("POST", "/billing/checkout", { interval }),

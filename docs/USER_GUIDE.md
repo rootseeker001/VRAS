@@ -74,7 +74,14 @@ Admins invite colleagues by e-mail and choose a role. The invited person signs u
 ## 8. Organization, report, audit log
 - **Settings, Organization**: rename, plan and machine usage, weekly summary e-mail on/off, **Download my data**, **Delete this organization**.
 - **Settings, Audit log** (admins): who did what and when.
-- **Report**: one-page summary; **Print / Save as PDF**.
+- **Report**: one-page summary with a **Remediation speed** section; **Print / Save as PDF**. Choose a group to report on part of the fleet.
+
+### Remediation deadlines and proof of progress
+The Remediation speed section on the Report page shows how fast findings get fixed against deadlines you set. By default a critical finding should be fixed within 7 days, high 30, medium 90, low 180, and 14 days if CISA lists it as actively exploited. Admins press **Change deadlines** to use their own (a stricter or looser policy, for an auditor or a customer contract); **Back to defaults** undoes it.
+- It lists how many open findings are past their deadline and the ones furthest past, how many were fixed in the chosen period (30, 90, 180 or 365 days), the middle time to fix, the time within which nine in ten were fixed, and the share fixed on time. A week-by-week list shows new against fixed findings.
+- **Only fixes count as fixes**: software updated or removed, or a finding someone marked resolved. False positives and findings that disappeared because the vulnerability data changed are listed apart.
+- **Early figures are small and partly estimated.** VRAS records history from phase 8c on. Findings that were already open then show "at least N days" and are left out of time-to-fix, because their true age is longer.
+- **Export CSV** gives one row per finding (open now or closed in the period) with its deadline and whether it was fixed on time or late, for spreadsheets or auditors.
 
 ## 9. Password and two-factor
 Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour). Under **Settings, My security** you can turn on two-factor sign-in with an authenticator app.

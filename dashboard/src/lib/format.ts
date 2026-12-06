@@ -142,6 +142,8 @@ const AUDIT_TEXT: Record<string, string> = {
   "machine.rename": "renamed a machine",
   "machine.delete": "deleted a machine",
   "finding.status": "changed a finding's status",
+  "sla.update": "changed the remediation deadlines",
+  "sla.reset": "reset the remediation deadlines to the defaults",
   "member.role": "changed someone's role",
   "member.remove": "removed a person",
   "member.leave": "left the organization",

@@ -389,3 +389,83 @@ export interface SoftwareFilters {
   page?: number;
   page_size?: number;
 }
+
+// ---- Remediation deadlines (SLAs) and the evidence report ----
+export interface SlaPolicy {
+  critical_days: number;
+  high_days: number;
+  medium_days: number;
+  low_days: number;
+  kev_days: number;
+  is_default: boolean;
+}
+export type SlaPolicyInput = Omit<SlaPolicy, "is_default">;
+
+export interface SlaOpenSeverity {
+  severity: Severity;
+  open: number;
+  breached: number;
+  oldest_days: number | null;
+  deadline_days: number;
+}
+export interface SlaWorstFinding {
+  cve_id: string;
+  hostname: string;
+  package: string;
+  severity: Severity;
+  kev: boolean;
+  first_seen_at: string;
+  first_seen_estimated: boolean;
+  due_at: string;
+  days_open: number | null;
+  deadline_days: number;
+  days_overdue: number | null;
+}
+export interface SlaClosedStats {
+  total: number;
+  fixed: number;
+  resolved: number;
+  false_positive: number;
+  other: number;
+  measured: number;
+  within_deadline: number;
+  median_days: number | null;
+  p90_days: number | null;
+}
+export interface RemediationReport {
+  period_days: number;
+  policy: SlaPolicy;
+  coverage: { machines: number; reporting: number; silent: number };
+  open: {
+    total: number;
+    breached: number;
+    already_open_at_start: number;
+    by_severity: SlaOpenSeverity[];
+    worst: SlaWorstFinding[];
+  };
+  closed: SlaClosedStats & {
+    by_severity: (SlaClosedStats & { severity: Severity })[];
+  };
+  weekly: { week: string; opened: number; closed: number }[];
+  tracking_since: string | null;
+}
+export interface RemediationExportRow {
+  cve_id: string;
+  hostname: string;
+  package: string;
+  version: string | null;
+  severity: Severity;
+  kev: boolean;
+  first_seen_at: string;
+  first_seen_estimated: boolean;
+  closed_at: string | null;
+  closed_reason: string | null;
+  days_open: number | null;
+  deadline_days: number;
+  due_at: string;
+  verdict: "on time" | "late";
+}
+export interface RemediationExport {
+  items: RemediationExportRow[];
+  truncated: boolean;
+}

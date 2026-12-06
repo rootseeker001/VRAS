@@ -613,6 +613,198 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sla:
+    get:
+      tags:
+      - Reports
+      summary: Get Sla
+      operationId: get_sla_api_v1_sla_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - Reports
+      summary: Put Sla
+      operationId: put_sla_api_v1_sla_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlaPolicyIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Reports
+      summary: Reset Sla
+      description: Back to the defaults.
+      operationId: reset_sla_api_v1_sla_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/reports/remediation:
+    get:
+      tags:
+      - Reports
+      summary: Remediation
+      operationId: remediation_api_v1_reports_remediation_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 400
+          minimum: 7
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemediationReport'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/reports/remediation/export:
+    get:
+      tags:
+      - Reports
+      summary: Remediation Export
+      description: One row per finding open now or closed in the period, for a CSV file.
+      operationId: remediation_export_api_v1_reports_remediation_export_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 400
+          minimum: 7
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemediationExport'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/software:
     get:
       tags:
@@ -3044,6 +3236,127 @@ components:
       required:
       - url
       title: PortalOut
+    RemediationExport:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RemediationExportRow'
+          type: array
+          title: Items
+        truncated:
+          type: boolean
+          title: Truncated
+      type: object
+      required:
+      - items
+      - truncated
+      title: RemediationExport
+    RemediationExportRow:
+      properties:
+        cve_id:
+          type: string
+          title: Cve Id
+        hostname:
+          type: string
+          title: Hostname
+        package:
+          type: string
+          title: Package
+        version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Version
+        severity:
+          type: string
+          title: Severity
+        kev:
+          type: boolean
+          title: Kev
+        first_seen_at:
+          type: string
+          format: date-time
+          title: First Seen At
+        first_seen_estimated:
+          type: boolean
+          title: First Seen Estimated
+        closed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
+        closed_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Closed Reason
+        days_open:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Days Open
+        deadline_days:
+          type: integer
+          title: Deadline Days
+        due_at:
+          type: string
+          format: date-time
+          title: Due At
+        verdict:
+          type: string
+          title: Verdict
+      type: object
+      required:
+      - cve_id
+      - hostname
+      - package
+      - version
+      - severity
+      - kev
+      - first_seen_at
+      - first_seen_estimated
+      - closed_at
+      - closed_reason
+      - days_open
+      - deadline_days
+      - due_at
+      - verdict
+      title: RemediationExportRow
+    RemediationReport:
+      properties:
+        period_days:
+          type: integer
+          title: Period Days
+        policy:
+          $ref: '#/components/schemas/SlaPolicyOut'
+        coverage:
+          $ref: '#/components/schemas/SlaCoverage'
+        open:
+          $ref: '#/components/schemas/SlaOpen'
+        closed:
+          $ref: '#/components/schemas/SlaClosed'
+        weekly:
+          items:
+            $ref: '#/components/schemas/SlaWeek'
+          type: array
+          title: Weekly
+        tracking_since:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Tracking Since
+      type: object
+      required:
+      - period_days
+      - policy
+      - coverage
+      - open
+      - closed
+      - weekly
+      - tracking_since
+      title: RemediationReport
     RiskScoreOut:
       properties:
         id:
@@ -3209,6 +3522,326 @@ components:
       - page
       - page_size
       title: RisksListResponse
+    SlaClosed:
+      properties:
+        total:
+          type: integer
+          title: Total
+        fixed:
+          type: integer
+          title: Fixed
+        resolved:
+          type: integer
+          title: Resolved
+        false_positive:
+          type: integer
+          title: False Positive
+        other:
+          type: integer
+          title: Other
+        measured:
+          type: integer
+          title: Measured
+        within_deadline:
+          type: integer
+          title: Within Deadline
+        median_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Days
+        p90_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: P90 Days
+        by_severity:
+          items:
+            $ref: '#/components/schemas/SlaClosedSeverity'
+          type: array
+          title: By Severity
+      type: object
+      required:
+      - total
+      - fixed
+      - resolved
+      - false_positive
+      - other
+      - measured
+      - within_deadline
+      - median_days
+      - p90_days
+      - by_severity
+      title: SlaClosed
+    SlaClosedSeverity:
+      properties:
+        total:
+          type: integer
+          title: Total
+        fixed:
+          type: integer
+          title: Fixed
+        resolved:
+          type: integer
+          title: Resolved
+        false_positive:
+          type: integer
+          title: False Positive
+        other:
+          type: integer
+          title: Other
+        measured:
+          type: integer
+          title: Measured
+        within_deadline:
+          type: integer
+          title: Within Deadline
+        median_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Days
+        p90_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: P90 Days
+        severity:
+          type: string
+          title: Severity
+      type: object
+      required:
+      - total
+      - fixed
+      - resolved
+      - false_positive
+      - other
+      - measured
+      - within_deadline
+      - median_days
+      - p90_days
+      - severity
+      title: SlaClosedSeverity
+    SlaCoverage:
+      properties:
+        machines:
+          type: integer
+          title: Machines
+        reporting:
+          type: integer
+          title: Reporting
+        silent:
+          type: integer
+          title: Silent
+      type: object
+      required:
+      - machines
+      - reporting
+      - silent
+      title: SlaCoverage
+    SlaOpen:
+      properties:
+        total:
+          type: integer
+          title: Total
+        breached:
+          type: integer
+          title: Breached
+        already_open_at_start:
+          type: integer
+          title: Already Open At Start
+        by_severity:
+          items:
+            $ref: '#/components/schemas/SlaOpenSeverity'
+          type: array
+          title: By Severity
+        worst:
+          items:
+            $ref: '#/components/schemas/SlaWorstFinding'
+          type: array
+          title: Worst
+      type: object
+      required:
+      - total
+      - breached
+      - already_open_at_start
+      - by_severity
+      - worst
+      title: SlaOpen
+    SlaOpenSeverity:
+      properties:
+        severity:
+          type: string
+          title: Severity
+        open:
+          type: integer
+          title: Open
+        breached:
+          type: integer
+          title: Breached
+        oldest_days:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Oldest Days
+        deadline_days:
+          type: integer
+          title: Deadline Days
+      type: object
+      required:
+      - severity
+      - open
+      - breached
+      - oldest_days
+      - deadline_days
+      title: SlaOpenSeverity
+    SlaPolicyIn:
+      properties:
+        critical_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Critical Days
+        high_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: High Days
+        medium_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Medium Days
+        low_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Low Days
+        kev_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Kev Days
+      type: object
+      required:
+      - critical_days
+      - high_days
+      - medium_days
+      - low_days
+      - kev_days
+      title: SlaPolicyIn
+    SlaPolicyOut:
+      properties:
+        critical_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Critical Days
+        high_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: High Days
+        medium_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Medium Days
+        low_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Low Days
+        kev_days:
+          type: integer
+          maximum: 730.0
+          minimum: 1.0
+          title: Kev Days
+        is_default:
+          type: boolean
+          title: Is Default
+      type: object
+      required:
+      - critical_days
+      - high_days
+      - medium_days
+      - low_days
+      - kev_days
+      - is_default
+      title: SlaPolicyOut
+    SlaWeek:
+      properties:
+        week:
+          type: string
+          format: date
+          title: Week
+        opened:
+          type: integer
+          title: Opened
+        closed:
+          type: integer
+          title: Closed
+      type: object
+      required:
+      - week
+      - opened
+      - closed
+      title: SlaWeek
+    SlaWorstFinding:
+      properties:
+        cve_id:
+          type: string
+          title: Cve Id
+        hostname:
+          type: string
+          title: Hostname
+        package:
+          type: string
+          title: Package
+        severity:
+          type: string
+          title: Severity
+        kev:
+          type: boolean
+          title: Kev
+        first_seen_at:
+          type: string
+          format: date-time
+          title: First Seen At
+        first_seen_estimated:
+          type: boolean
+          title: First Seen Estimated
+        due_at:
+          type: string
+          format: date-time
+          title: Due At
+        days_open:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Days Open
+        deadline_days:
+          type: integer
+          title: Deadline Days
+        days_overdue:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Days Overdue
+      type: object
+      required:
+      - cve_id
+      - hostname
+      - package
+      - severity
+      - kev
+      - first_seen_at
+      - first_seen_estimated
+      - due_at
+      - days_open
+      - deadline_days
+      - days_overdue
+      title: SlaWorstFinding
     SoftwareExport:
       properties:
         items:

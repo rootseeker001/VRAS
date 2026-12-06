@@ -32,6 +32,13 @@
 - **Render free plan:** webhooks work (they are HTTPS, not SMTP). The API may be asleep, so alerts for a report are sent when that report is processed.
 Check: `select name, kind, is_active, last_ok_at, last_error, failures from webhook_endpoints order by created_at;`
 
+## Remediation deadlines and evidence report
+`sla_policies` (migration 016) holds one row per organization with the days allowed to fix a finding by severity and for CISA-listed ones (defaults 7 / 30 / 90 / 180 and 14; each 1 to 730; critical <= high <= medium <= low). No row means the defaults. Everyone in the organization can read it; admins change it (`PUT /sla`, audited as `sla.update`; `DELETE /sla` goes back to the defaults).
+- **The report** (`GET /reports/remediation?days=&group_id=`, code in `app/services/sla.py`) reads `finding_history` only; it is computed on request, nothing is stored. A finding's deadline is its first-seen time plus the days for its severity, or the CISA days if shorter. For open findings the CISA status is read live; for closed ones it is the status recorded when they closed.
+- **Time to fix** counts findings closed as `fixed` or `resolved`, and only those with a measured first-seen time. Rows backfilled when history began have `first_seen_estimated = true` (a lower bound) and are left out of time-to-fix and on-time figures, but still count as open or breached. False positives, "no longer matches" and "machine removed" are shown separately. Median and 90th percentile are exact (`percentile_cont`).
+- **CSV**: `GET /reports/remediation/export` returns up to 50,000 rows (open now plus closed in the period); the dashboard builds the file.
+- If the figures look wrong, check: `select closed_reason, first_seen_estimated, count(*) from finding_history group by 1,2;`
+
 ## Machine groups
 `machine_groups` and `machine_group_members` (migration 014). A group is a named set of machines; a machine can be in several (so a group doubles as a tag). Admins manage them on the Groups page; everyone can filter by group on Overview, Risks, Actions, Machines, Software and Report (`?group_id=` on the API). Names are unique per organization ignoring case, at most 40 characters, at most 50 groups per organization. Membership rows carry `org_id` and composite foreign keys, so the database itself refuses a group holding another organization's machine. Deleting a group or a machine only removes the membership. Group changes are in the audit log (`group.create`, `group.rename`, `group.members`, `group.delete`) and the groups are part of *Download my data*. The 30-day trend (`risk_daily_counts`) is stored per organization, so it is empty when a group is chosen.
 Check: `select g.name, count(m.agent_id) from machine_groups g left join machine_group_members m on m.group_id = g.id group by 1;`
@@ -64,7 +71,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..015). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-015.
+Files in `server/migrations/` run in order (001..016). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-016.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.

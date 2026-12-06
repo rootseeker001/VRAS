@@ -5,6 +5,7 @@ import {
   useGroupParam,
   useGroups,
 } from "../components/GroupSelect";
+import { Remediation } from "../components/Remediation";
 import { ErrorBox, PageHeader, SeverityBadge, Spinner } from "../components/ui";
 import { api } from "../lib/api";
 
@@ -81,6 +82,8 @@ export function Report() {
           medium.
         </p>
       </section>
+
+      <Remediation group={group} />
 
       <section
         className="card mb-4 overflow-x-auto"

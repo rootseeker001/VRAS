@@ -491,3 +491,114 @@ class AdminStats(BaseModel):
 class OrgTokenCreated(BaseModel):
     org_token: str
     expires_at: datetime
+
+
+# ---- Remediation deadlines (SLAs) and the evidence report ----
+
+SlaDays = Annotated[int, Field(ge=1, le=730)]
+
+
+class SlaPolicyIn(BaseModel):
+    critical_days: SlaDays
+    high_days: SlaDays
+    medium_days: SlaDays
+    low_days: SlaDays
+    kev_days: SlaDays
+
+
+class SlaPolicyOut(SlaPolicyIn):
+    is_default: bool  # True while the organization has not set its own
+
+
+class SlaCoverage(BaseModel):
+    machines: int
+    reporting: int  # sent a report in the last 48 hours
+    silent: int
+
+
+class SlaOpenSeverity(BaseModel):
+    severity: str
+    open: int
+    breached: int
+    oldest_days: float | None
+    deadline_days: int
+
+
+class SlaWorstFinding(BaseModel):
+    cve_id: str
+    hostname: str
+    package: str
+    severity: str
+    kev: bool
+    first_seen_at: datetime
+    first_seen_estimated: bool
+    due_at: datetime
+    days_open: float | None
+    deadline_days: int
+    days_overdue: float | None
+
+
+class SlaOpen(BaseModel):
+    total: int
+    breached: int
+    already_open_at_start: int  # open findings whose first-seen time is only a lower bound
+    by_severity: list[SlaOpenSeverity]
+    worst: list[SlaWorstFinding]
+
+
+class SlaClosedStats(BaseModel):
+    total: int
+    fixed: int
+    resolved: int
+    false_positive: int
+    other: int  # no longer matches, or the machine was removed
+    measured: int  # fixed or resolved with a known first-seen time
+    within_deadline: int
+    median_days: float | None
+    p90_days: float | None
+
+
+class SlaClosedSeverity(SlaClosedStats):
+    severity: str
+
+
+class SlaClosed(SlaClosedStats):
+    by_severity: list[SlaClosedSeverity]
+
+
+class SlaWeek(BaseModel):
+    week: date
+    opened: int
+    closed: int
+
+
+class RemediationReport(BaseModel):
+    period_days: int
+    policy: SlaPolicyOut
+    coverage: SlaCoverage
+    open: SlaOpen
+    closed: SlaClosed
+    weekly: list[SlaWeek]
+    tracking_since: datetime | None
+
+
+class RemediationExportRow(BaseModel):
+    cve_id: str
+    hostname: str
+    package: str
+    version: str | None
+    severity: str
+    kev: bool
+    first_seen_at: datetime
+    first_seen_estimated: bool
+    closed_at: datetime | None
+    closed_reason: str | None
+    days_open: float | None
+    deadline_days: int
+    due_at: datetime
+    verdict: str  # "on time" or "late"
+
+
+class RemediationExport(BaseModel):
+    items: list[RemediationExportRow]
+    truncated: bool
