@@ -23,6 +23,7 @@ import { Onboarding } from "./pages/Onboarding";
 import { Overview } from "./pages/Overview";
 import { ResetPassword } from "./pages/ResetPassword";
 import { Risks } from "./pages/Risks";
+import { SavedReports } from "./pages/SavedReports";
 
 function Gate() {
   const { session, loading, me, meLoading, meError, org, refreshMe, signOut } =
@@ -100,6 +101,7 @@ export default function App() {
         <Route path="software" element={<Software />} />
         <Route path="machines" element={<Machines />} />
         <Route path="alerts" element={<Alerts />} />
+        <Route path="saved-reports" element={<SavedReports />} />
         <Route path="help" element={<Help />} />
         <Route path="settings" element={<Settings />} />
         <Route path="report" element={<Report />} />

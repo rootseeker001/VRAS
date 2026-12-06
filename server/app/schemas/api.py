@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, IPvAnyAddress, StringConstraints
+from pydantic import BaseModel, EmailStr, Field, IPvAnyAddress, StringConstraints, model_validator
 
 Text255 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 Severity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
@@ -602,3 +602,54 @@ class RemediationExportRow(BaseModel):
 class RemediationExport(BaseModel):
     items: list[RemediationExportRow]
     truncated: bool
+
+
+# ---- Saved and scheduled reports ----
+
+ReportType = Literal["vulnerabilities", "machines", "software", "remediation"]
+ReportFrequency = Literal["none", "daily", "weekly", "monthly"]
+
+
+class SavedReportIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    report_type: ReportType
+    group_id: UUID | None = None
+    period_days: Annotated[int, Field(ge=7, le=400)] = 90  # used by the remediation report only
+    frequency: ReportFrequency = "none"
+    weekday: Annotated[int, Field(ge=0, le=6)] | None = None  # 0 = Monday
+    day_of_month: Annotated[int, Field(ge=1, le=28)] | None = None
+    recipients: list[EmailStr] = Field(default_factory=list, max_length=10)
+    is_active: bool = True
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "SavedReportIn":
+        if (self.frequency == "weekly") != (self.weekday is not None):
+            raise ValueError("Choose a weekday for a weekly report, and only for a weekly report")
+        if (self.frequency == "monthly") != (self.day_of_month is not None):
+            raise ValueError("Choose a day of the month for a monthly report, and only for a monthly report")
+        if self.frequency != "none" and not self.recipients:
+            raise ValueError("Add at least one recipient to e-mail a report on a schedule")
+        return self
+
+
+class SavedReportOut(BaseModel):
+    id: UUID
+    name: str
+    report_type: ReportType
+    group_id: UUID | None
+    group_name: str | None
+    period_days: int
+    frequency: ReportFrequency
+    weekday: int | None
+    day_of_month: int | None
+    recipients: list[str]
+    is_active: bool
+    created_at: datetime
+    last_sent_on: date | None
+    last_attempt_at: datetime | None
+    last_error: str | None
+
+
+class SavedReportSendResult(BaseModel):
+    ok: bool
+    detail: str

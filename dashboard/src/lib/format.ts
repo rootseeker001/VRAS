@@ -142,6 +142,10 @@ const AUDIT_TEXT: Record<string, string> = {
   "machine.rename": "renamed a machine",
   "machine.delete": "deleted a machine",
   "finding.status": "changed a finding's status",
+  "report.create": "saved a report",
+  "report.update": "changed a saved report",
+  "report.delete": "deleted a saved report",
+  "report.send": "e-mailed a saved report",
   "sla.update": "changed the remediation deadlines",
   "sla.reset": "reset the remediation deadlines to the defaults",
   "member.role": "changed someone's role",
@@ -209,4 +213,39 @@ export function downloadCsv(
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Saves a file the browser already holds (for example a downloaded report). */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+export { WEEKDAYS };
+
+/** "Every Monday", "Every day", "On day 7 of each month", "Not scheduled". Times are UTC. */
+export function scheduleText(r: {
+  frequency: "none" | "daily" | "weekly" | "monthly";
+  weekday: number | null;
+  day_of_month: number | null;
+}): string {
+  if (r.frequency === "daily") return "Every day";
+  if (r.frequency === "weekly" && r.weekday !== null)
+    return `Every ${WEEKDAYS[r.weekday]}`;
+  if (r.frequency === "monthly" && r.day_of_month !== null)
+    return `On day ${r.day_of_month} of each month`;
+  return "Not scheduled";
 }

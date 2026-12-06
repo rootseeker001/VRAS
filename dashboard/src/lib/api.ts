@@ -6,6 +6,9 @@ import type {
   Webhook,
   WebhookInput,
   RemediationExport,
+  ReportType,
+  SavedReport,
+  SavedReportInput,
   RemediationReport,
   SlaPolicy,
   SlaPolicyInput,
@@ -129,6 +132,44 @@ async function request<T>(
   return json as T;
 }
 
+/** Fetches a file (a CSV report) with the user's login. Returns the file and the name the server suggests. */
+async function download(
+  path: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const { data } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {};
+  if (data.session?.access_token)
+    headers.Authorization = `Bearer ${data.session.access_token}`;
+  if (currentOrgId) headers["X-Org-Id"] = currentOrgId;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { headers });
+  } catch {
+    throw new ApiError(
+      0,
+      "NETWORK",
+      "Cannot reach the server. If it was idle it may be waking up; try again in a moment.",
+    );
+  }
+  if (!res.ok) {
+    let json: unknown = null;
+    try {
+      json = await res.json();
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(
+      res.status,
+      (json as { code?: string } | null)?.code ?? `HTTP_${res.status}`,
+      errorMessage(json, `Request failed (${res.status})`),
+    );
+  }
+  const match = /filename="([^"]+)"/.exec(
+    res.headers.get("Content-Disposition") ?? "",
+  );
+  return { blob: await res.blob(), filename: match?.[1] ?? "vras-report.csv" };
+}
+
 export const api = {
   me: () => request<Me>("GET", "/me", undefined, false),
   createOrg: (name: string) => request<Org>("POST", "/orgs", { name }, false),
@@ -196,6 +237,24 @@ export const api = {
   deleteWebhook: (id: string) => request<void>("DELETE", `/webhooks/${id}`),
   testWebhook: (id: string) =>
     request<{ ok: boolean; detail: string }>("POST", `/webhooks/${id}/test`),
+  savedReports: () => request<SavedReport[]>("GET", "/saved-reports"),
+  createSavedReport: (b: SavedReportInput) =>
+    request<SavedReport>("POST", "/saved-reports", b),
+  updateSavedReport: (id: string, b: SavedReportInput) =>
+    request<SavedReport>("PUT", `/saved-reports/${id}`, b),
+  deleteSavedReport: (id: string) =>
+    request<void>("DELETE", `/saved-reports/${id}`),
+  sendSavedReport: (id: string) =>
+    request<{ ok: boolean; detail: string }>(
+      "POST",
+      `/saved-reports/${id}/send`,
+    ),
+  downloadSavedReport: (id: string) =>
+    download(`/saved-reports/${id}/download`),
+  downloadReport: (type: ReportType, days: number, group_id?: string) =>
+    download(
+      `/reports/download?report_type=${type}&days=${days}${group_id ? `&group_id=${group_id}` : ""}`,
+    ),
   sla: () => request<SlaPolicy>("GET", "/sla"),
   saveSla: (b: SlaPolicyInput) => request<SlaPolicy>("PUT", "/sla", b),
   resetSla: () => request<SlaPolicy>("DELETE", "/sla"),

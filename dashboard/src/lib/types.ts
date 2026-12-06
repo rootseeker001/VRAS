@@ -469,3 +469,39 @@ export interface RemediationExport {
   items: RemediationExportRow[];
   truncated: boolean;
 }
+
+// ---- Saved and scheduled reports ----
+export type ReportType =
+  "vulnerabilities" | "machines" | "software" | "remediation";
+export type ReportFrequency = "none" | "daily" | "weekly" | "monthly";
+export const REPORT_TYPES: ReportType[] = [
+  "vulnerabilities",
+  "machines",
+  "software",
+  "remediation",
+];
+export const REPORT_TYPE_LABELS: Record<ReportType, string> = {
+  vulnerabilities: "Open vulnerabilities",
+  machines: "Machines and their open findings",
+  software: "Installed software",
+  remediation: "Remediation deadlines and time to fix",
+};
+export interface SavedReportInput {
+  name: string;
+  report_type: ReportType;
+  group_id: string | null;
+  period_days: number;
+  frequency: ReportFrequency;
+  weekday: number | null;
+  day_of_month: number | null;
+  recipients: string[];
+  is_active: boolean;
+}
+export interface SavedReport extends SavedReportInput {
+  id: string;
+  group_name: string | null;
+  created_at: string;
+  last_sent_on: string | null;
+  last_attempt_at: string | null;
+  last_error: string | null;
+}

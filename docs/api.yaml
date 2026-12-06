@@ -805,6 +805,282 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/saved-reports:
+    get:
+      tags:
+      - Reports
+      summary: List Saved Reports
+      operationId: list_saved_reports_api_v1_saved_reports_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SavedReportOut'
+                title: Response List Saved Reports Api V1 Saved Reports Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Reports
+      summary: Create Saved Report
+      operationId: create_saved_report_api_v1_saved_reports_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedReportIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReportOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/saved-reports/{report_id}:
+    put:
+      tags:
+      - Reports
+      summary: Update Saved Report
+      operationId: update_saved_report_api_v1_saved_reports__report_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Report Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedReportIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReportOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Reports
+      summary: Delete Saved Report
+      operationId: delete_saved_report_api_v1_saved_reports__report_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Report Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/saved-reports/{report_id}/download:
+    get:
+      tags:
+      - Reports
+      summary: Download Saved Report
+      operationId: download_saved_report_api_v1_saved_reports__report_id__download_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Report Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/saved-reports/{report_id}/send:
+    post:
+      tags:
+      - Reports
+      summary: Send Saved Report Now
+      description: E-mail the report to its recipients now (also works for a report that has no schedule).
+      operationId: send_saved_report_now_api_v1_saved_reports__report_id__send_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Report Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedReportSendResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/reports/download:
+    get:
+      tags:
+      - Reports
+      summary: Download Report
+      description: A report as a CSV file, without saving it.
+      operationId: download_report_api_v1_reports_download_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_type
+        in: query
+        required: true
+        schema:
+          enum:
+          - vulnerabilities
+          - machines
+          - software
+          - remediation
+          type: string
+          title: Report Type
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 400
+          minimum: 7
+          default: 90
+          title: Days
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/software:
     get:
       tags:
@@ -3522,6 +3798,181 @@ components:
       - page
       - page_size
       title: RisksListResponse
+    SavedReportIn:
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Name
+        report_type:
+          type: string
+          enum:
+          - vulnerabilities
+          - machines
+          - software
+          - remediation
+          title: Report Type
+        group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+        period_days:
+          type: integer
+          maximum: 400.0
+          minimum: 7.0
+          title: Period Days
+          default: 90
+        frequency:
+          type: string
+          enum:
+          - none
+          - daily
+          - weekly
+          - monthly
+          title: Frequency
+          default: none
+        weekday:
+          anyOf:
+          - type: integer
+            maximum: 6.0
+            minimum: 0.0
+          - type: 'null'
+          title: Weekday
+        day_of_month:
+          anyOf:
+          - type: integer
+            maximum: 28.0
+            minimum: 1.0
+          - type: 'null'
+          title: Day Of Month
+        recipients:
+          items:
+            type: string
+            format: email
+          type: array
+          maxItems: 10
+          title: Recipients
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+      type: object
+      required:
+      - name
+      - report_type
+      title: SavedReportIn
+    SavedReportOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        report_type:
+          type: string
+          enum:
+          - vulnerabilities
+          - machines
+          - software
+          - remediation
+          title: Report Type
+        group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+        group_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Group Name
+        period_days:
+          type: integer
+          title: Period Days
+        frequency:
+          type: string
+          enum:
+          - none
+          - daily
+          - weekly
+          - monthly
+          title: Frequency
+        weekday:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Weekday
+        day_of_month:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Day Of Month
+        recipients:
+          items:
+            type: string
+          type: array
+          title: Recipients
+        is_active:
+          type: boolean
+          title: Is Active
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        last_sent_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Last Sent On
+        last_attempt_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Attempt At
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+      type: object
+      required:
+      - id
+      - name
+      - report_type
+      - group_id
+      - group_name
+      - period_days
+      - frequency
+      - weekday
+      - day_of_month
+      - recipients
+      - is_active
+      - created_at
+      - last_sent_on
+      - last_attempt_at
+      - last_error
+      title: SavedReportOut
+    SavedReportSendResult:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - ok
+      - detail
+      title: SavedReportSendResult
     SlaClosed:
       properties:
         total:

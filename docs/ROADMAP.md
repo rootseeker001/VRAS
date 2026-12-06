@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 5.
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 6.
 
 ## Build rules (locked)
 
@@ -24,7 +24,7 @@ Free-tier limits that shape the order:
 | Remediation guidance | Deploys the fix | Fixed version, copy-ready command, Actions page (done); we do not run anything on machines |
 | Patch deployment | Update rings, approvals, schedules, maintenance windows, reboot control, retries | None. The agent only reads |
 | Software deployment, scripts, remote desktop | Yes | None |
-| Reporting | Built-in and custom reports, scheduled delivery, compliance dashboards, audit trail | Printable Report with remediation deadlines and time-to-fix evidence (done), CSV exports, weekly summary, audit log |
+| Reporting | Built-in and custom reports, scheduled delivery, compliance dashboards, audit trail | Printable Report with remediation deadlines and time-to-fix evidence (done), saved reports as CSV downloads and scheduled e-mails (done), weekly summary, audit log |
 | Alerts | Conditions, Slack and Teams | E-mail rules by severity; Slack, Teams, Discord and JSON webhooks for new findings, CISA-listed findings and silent machines (done) |
 | Access and admin | RBAC, multi-organization for MSPs, SSO, REST API | Roles, organization switcher, MFA, invites, owner console; no API keys, no SSO |
 
@@ -39,7 +39,7 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 | 3 | **Machine groups and tags** **(done, phase 8e)** | `machine_groups` plus membership table; filter Risks, Actions, Machines and reports by group. Needed later for update rings | 2 | no |
 | 4 | **Webhook alerts** (Slack, Teams, Discord, generic JSON) **(done, phase 8f)** | HTTPS POST from the API (works on Render free). New conditions: new KEV finding, new critical, machine stopped reporting. Block private addresses (SSRF), 5 s timeout, masked URL, "Send test" | 3 | no |
 | 5 | **Remediation SLAs and evidence report** **(done, phase 8g)** | Per-organization policy (days to fix by severity and KEV). Breach list, median and 90th-percentile time to fix, coverage and cadence. Uses item 1. Extends the Report page | 4 | no |
-| 6 | **Saved and scheduled reports** | Report types (vulnerabilities by machine, missing updates, software, SLA) as CSV and print. Schedule through a GitHub Actions cron that e-mails (same path as the weekly summary) | 3 | no |
+| 6 | **Saved and scheduled reports** **(done, phase 8h)** | Report types (vulnerabilities by machine, missing updates, software, SLA) as CSV and print. Schedule through a GitHub Actions cron that e-mails (same path as the weekly summary) | 3 | no |
 | 7 | **System and hardware inventory** | Agent adds OS build, manufacturer and model, serial, CPU, RAM, disks, MAC, uptime, pending reboot, using the standard library, `/proc`, `/sys` and PowerShell/WMI. End-of-life flag from endoflife.date (free API, cached) or a bundled table | 3-4 | yes |
 | 8 | **Pending updates on Linux** | Agent runs read-only `apt list --upgradable` and `dnf check-update`, marks security updates. Server shows "missing updates" per machine and links them to CVEs | 2-3 | yes |
 | 9 | **Read-only API keys** | Hashed, per-organization, viewer scope, revocable, audit-logged. OpenAPI (`docs/api.yaml`) is already generated | 2-3 | no |

@@ -7,6 +7,7 @@ With neither nothing is sent; the alert is still recorded in the database so the
 """
 
 import asyncio
+import base64
 import logging
 import smtplib
 import ssl
@@ -41,11 +42,20 @@ def build_digest(rule_name: str, findings: list[dict], limit: int = 50) -> tuple
     return subject, html
 
 
+Attachment = tuple[str, bytes, str]  # (file name, content, MIME type such as "text/csv")
+
+
+def email_configured(settings: Settings) -> bool:
+    return bool(settings.smtp_host or settings.resend_api_key)
+
+
 def _smtp_sender(settings: Settings) -> str:
     return settings.smtp_from or formataddr(("VRAS", settings.smtp_user))
 
 
-def _send_smtp_blocking(settings: Settings, to: list[str], subject: str, html: str) -> None:
+def _send_smtp_blocking(
+    settings: Settings, to: list[str], subject: str, html: str, attachments: list[Attachment] | None = None
+) -> None:
     msg = EmailMessage()
     msg["From"] = _smtp_sender(settings)
     msg["To"] = ", ".join(to)
@@ -53,6 +63,9 @@ def _send_smtp_blocking(settings: Settings, to: list[str], subject: str, html: s
     msg["Reply-To"] = parseaddr(msg["From"])[1]
     msg.set_content("This message is best read in an HTML-capable e-mail program.")
     msg.add_alternative(html, subtype="html")
+    for filename, data, mime in attachments or []:
+        maintype, _, subtype = mime.partition("/")
+        msg.add_attachment(data, maintype=maintype, subtype=subtype or "octet-stream", filename=filename)
     context = ssl.create_default_context()
     if settings.smtp_port == 465:
         server: smtplib.SMTP = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=20, context=context)
@@ -67,14 +80,19 @@ def _send_smtp_blocking(settings: Settings, to: list[str], subject: str, html: s
 
 
 async def send_email(
-    settings: Settings, to: list[str], subject: str, html: str, client: httpx.AsyncClient | None = None
+    settings: Settings,
+    to: list[str],
+    subject: str,
+    html: str,
+    client: httpx.AsyncClient | None = None,
+    attachments: list[Attachment] | None = None,
 ) -> bool:
     """True if the provider accepted the message."""
     if not to:
         return False
     if settings.smtp_host:
         try:
-            await asyncio.to_thread(_send_smtp_blocking, settings, to, subject, html)
+            await asyncio.to_thread(_send_smtp_blocking, settings, to, subject, html, attachments)
             return True
         except (OSError, smtplib.SMTPException) as exc:
             log.error("SMTP e-mail failed (%s): %s", subject, exc)
@@ -82,7 +100,11 @@ async def send_email(
     if not settings.resend_api_key:
         log.info("E-mail not sent (no SMTP_HOST or RESEND_API_KEY configured): %s", subject)
         return False
-    payload = {"from": settings.alert_from_email, "to": to, "subject": subject, "html": html}
+    payload: dict = {"from": settings.alert_from_email, "to": to, "subject": subject, "html": html}
+    if attachments:
+        payload["attachments"] = [
+            {"filename": name, "content": base64.b64encode(data).decode()} for name, data, _ in attachments
+        ]
     headers = {"Authorization": f"Bearer {settings.resend_api_key}"}
     own = client is None
     client = client or httpx.AsyncClient()

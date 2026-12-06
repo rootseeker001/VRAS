@@ -83,6 +83,14 @@ The Remediation speed section on the Report page shows how fast findings get fix
 - **Early figures are small and partly estimated.** VRAS records history from phase 8c on. Findings that were already open then show "at least N days" and are left out of time-to-fix, because their true age is longer.
 - **Export CSV** gives one row per finding (open now or closed in the period) with its deadline and whether it was fixed on time or late, for spreadsheets or auditors.
 
+## 8b. Saved reports
+The **Saved reports** page turns your data into spreadsheets, and can e-mail them to your team on a schedule.
+- **Download a report now**: choose the report, optionally a group, and press **Download CSV**. The four reports are *Open vulnerabilities* (one row per finding, with the fixed version and whether CISA says it is being exploited), *Machines and their open findings*, *Installed software*, and *Remediation deadlines and time to fix* (one row per finding with its deadline and whether it was fixed on time). Files open in Excel or Google Sheets and hold up to 20,000 rows.
+- **Save a report** (admins): press **New saved report**, name it, choose what goes in it, and choose to e-mail it every day, week or month. Pick the people to send it to from your team (invite others under Settings, Team first). The e-mail goes out in the morning UTC (09:30 in Pakistan) with the file attached. Choose *Never* to keep it saved just for one-click download.
+- **Send now** e-mails a saved report immediately. **Edit** changes it; untick *Active* to pause the e-mails. If an e-mail could not be sent, the reason is shown on the report and VRAS tries again at the next daily run.
+- Someone who is removed from your team stops receiving reports. Deleting a group also deletes the saved reports that were limited to it.
+- For a one-page summary to print or save as PDF, use the Report page.
+
 ## 9. Password and two-factor
 Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** on the sign-in page, then follow the emailed link (valid once, for one hour). Under **Settings, My security** you can turn on two-factor sign-in with an authenticator app.
 

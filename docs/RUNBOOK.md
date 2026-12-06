@@ -39,6 +39,16 @@ Check: `select name, kind, is_active, last_ok_at, last_error, failures from webh
 - **CSV**: `GET /reports/remediation/export` returns up to 50,000 rows (open now plus closed in the period); the dashboard builds the file.
 - If the figures look wrong, check: `select closed_reason, first_seen_estimated, count(*) from finding_history group by 1,2;`
 
+## Saved and scheduled reports
+`report_schedules` (migration 017) holds each organization's saved reports (max 20): type (`vulnerabilities`, `machines`, `software`, `remediation`), optional group, period (remediation only), frequency (`none`, `daily`, `weekly` with a weekday, `monthly` with a day 1 to 28) and up to 10 recipients. Row level security is on with no policy (recipient addresses are personal data); only the API reads it.
+- **Contents** are built by `app/services/reports.py`, one builder per type, shared by the dashboard download, *Send now* and the e-mails. Up to 20,000 rows per file (the dashboard and e-mail say when it is cut). Text cells starting with `= + - @` get a leading quote so a spreadsheet cannot run a machine name as a formula.
+- **Sending**: `python -m app.cli send-reports`, run daily at 04:30 UTC by `.github/workflows/scheduled-reports.yml` (also *Run workflow* by hand). A report is due when its schedule matches today's UTC date and `last_sent_on` is not today. A failed send is not marked sent: the reason is shown on the Saved reports page and it is retried the next time the job runs (press *Run workflow* to retry the same day). The job exits with an error, so the run turns red, when any report fails. It needs the same `DATABASE_URL` and `SMTP_*` (or `RESEND_API_KEY`) secrets as the weekly summary.
+- **Who can receive**: only people who are members of the organization (checked when saving and again when sending, so someone removed from the team stops getting reports). Suspended organizations are skipped.
+- **Groups**: deleting a group deletes the scheduled reports tied to it (they must never quietly widen to the whole fleet).
+- **Send now** (admin) sends from the API, so on the Render free plan it fails with a clear reason (SMTP blocked); the scheduled job is unaffected because it runs on GitHub.
+- Audit log: `report.create`, `report.update`, `report.delete`, `report.send`. Scheduled sends are not audited (no person acted); `last_sent_on` and `last_error` show them.
+Check: `select name, report_type, frequency, is_active, last_sent_on, last_error from report_schedules order by created_at;`
+
 ## Machine groups
 `machine_groups` and `machine_group_members` (migration 014). A group is a named set of machines; a machine can be in several (so a group doubles as a tag). Admins manage them on the Groups page; everyone can filter by group on Overview, Risks, Actions, Machines, Software and Report (`?group_id=` on the API). Names are unique per organization ignoring case, at most 40 characters, at most 50 groups per organization. Membership rows carry `org_id` and composite foreign keys, so the database itself refuses a group holding another organization's machine. Deleting a group or a machine only removes the membership. Group changes are in the audit log (`group.create`, `group.rename`, `group.members`, `group.delete`) and the groups are part of *Download my data*. The 30-day trend (`risk_daily_counts`) is stored per organization, so it is empty when a group is chosen.
 Check: `select g.name, count(m.agent_id) from machine_groups g left join machine_group_members m on m.group_id = g.id group by 1;`
@@ -71,7 +81,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..016). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-016.
+Files in `server/migrations/` run in order (001..017). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-017.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.

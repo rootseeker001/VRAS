@@ -57,6 +57,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Saved reports",
+    body: [
+      "The Saved reports page gives you four spreadsheets (CSV files): open vulnerabilities, machines and their open findings, installed software, and remediation deadlines with time to fix. Choose one, optionally a group, and press Download CSV. They open in Excel or Google Sheets.",
+      "Admins can save a report and have it e-mailed every day, week or month to people in your organization, with the file attached. Mail goes out in the morning UTC. Send now e-mails it straight away; Edit changes it, and unticking Active pauses it. If an e-mail fails, the reason is shown on the report and VRAS tries again at the next daily run. Deleting a group also deletes the saved reports that were limited to it.",
+    ],
+  },
+  {
     title: "People and roles",
     body: [
       "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",
