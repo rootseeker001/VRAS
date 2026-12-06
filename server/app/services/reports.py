@@ -209,7 +209,8 @@ async def _updates(conn: AsyncConnection, org_id: UUID, group_id: UUID | None) -
                           COALESCE(u.installed_version, (SELECT p.version FROM installed_packages p
                                                          WHERE p.agent_id = u.agent_id AND p.name = u.name
                                                          ORDER BY p.id LIMIT 1)) AS installed_version,
-                          u.available_version, u.is_security, u.repo, c.checked_at
+                          u.available_version, u.is_security, u.repo, u.title, u.severity, u.cve_ids, u.reboot_required,
+                          c.checked_at
                    FROM pending_updates u
                    JOIN agents a ON a.id = u.agent_id
                    JOIN machine_update_checks c ON c.agent_id = u.agent_id
@@ -221,19 +222,24 @@ async def _updates(conn: AsyncConnection, org_id: UUID, group_id: UUID | None) -
         )
     ).all()
     linked = await updates_service.findings_by_package(conn, org_id, None, group_id)
+    by_cve = await updates_service.findings_by_cve(conn, org_id, None, group_id)
     out = []
     for r in rows[:ROW_LIMIT]:
-        clears, related = updates_service.link(r.available_version, linked.get((r.agent_id, r.name), []))
+        if r.cve_ids:
+            clears, related = updates_service.link_cves(list(r.cve_ids), r.agent_id, by_cve), 0
+        else:
+            clears, related = updates_service.link(r.available_version, linked.get((r.agent_id, r.name), []))
         worst = max(clears, key=lambda c: updates_service.SEVERITY_RANK.get(c.severity_label, 0), default=None)
         out.append([
-            r.machine, r.os_type, r.name, r.arch or None, r.installed_version, r.available_version, r.is_security,
+            r.machine, r.os_type, r.name, r.title, r.arch or None, r.installed_version, r.available_version, r.is_security,
+            r.severity, "yes" if r.reboot_required else ("no" if r.reboot_required is False else None),
             len(clears), worst.severity_label if worst else None, " ".join(c.cve_id for c in clears[:10]) or None,
             related, r.repo, r.checked_at,
         ])  # fmt: skip
     return Report(
         "updates",
-        ["machine", "os", "package", "arch", "installed_version", "available_version", "security_update",
-         "findings_cleared", "worst_cleared", "cves_cleared", "other_open_findings", "source", "checked"],
+        ["machine", "os", "package", "title", "arch", "installed_version", "available_version", "security_update",
+         "microsoft_severity", "restart_needed", "findings_cleared", "worst_cleared", "cves_cleared", "other_open_findings", "source", "checked"],
         out,
         len(rows) > ROW_LIMIT,
     )  # fmt: skip

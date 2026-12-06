@@ -4111,6 +4111,34 @@ components:
             maxLength: 120
           - type: 'null'
           title: Repo
+        title:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Title
+        severity:
+          anyOf:
+          - type: string
+            enum:
+            - Critical
+            - Important
+            - Moderate
+            - Low
+          - type: 'null'
+          title: Severity
+        cve_ids:
+          items:
+            type: string
+            pattern: ^CVE-\d{4}-\d{4,7}$
+          type: array
+          maxItems: 50
+          title: Cve Ids
+        reboot:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Reboot
       type: object
       required:
       - name
@@ -4142,6 +4170,26 @@ components:
           - type: string
           - type: 'null'
           title: Repo
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+        severity:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Severity
+        cve_ids:
+          items:
+            type: string
+          type: array
+          title: Cve Ids
+        reboot_required:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Reboot Required
         clears:
           items:
             $ref: '#/components/schemas/PendingFinding'
@@ -5293,6 +5341,7 @@ components:
           - apt
           - dnf
           - yum
+          - wua
           title: Manager
         items:
           items:

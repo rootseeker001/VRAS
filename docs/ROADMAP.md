@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 10.
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 11. Item 11 still needs its first test on a real Windows machine (see LAUNCH).
 
 ## Build rules (locked)
 
@@ -44,7 +44,7 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 | 8 | **Pending updates on Linux** **(done, phase 8j)** | Agent runs read-only `apt list --upgradable` and `dnf check-update`, marks security updates. Server shows "missing updates" per machine and links them to CVEs | 2-3 | yes |
 | 9 | **Read-only API keys** **(done, phase 8k)** | Hashed, per-organization, viewer scope, revocable, audit-logged. OpenAPI (`docs/api.yaml`) is already generated | 2-3 | no |
 | 10 | **Google and GitHub sign-in** **(done, phase 8l)** | Supabase social providers (free). SAML, Entra ID and Okta need Supabase Pro, so they are excluded | 1 | no |
-| 11 | **Windows missing updates** | Agent queries the built-in Windows Update Agent (`Microsoft.Update.Session`, read-only) for uninstalled updates: KB, title, severity, CVE ids. Must be proven on a real Windows machine first | 5-7 | yes |
+| 11 | **Windows missing updates** **(done, phase 8m; needs a real-PC test)** | Agent queries the built-in Windows Update Agent (`Microsoft.Update.Session`, read-only) for uninstalled updates: KB, title, severity, CVE ids. Must be proven on a real Windows machine first | 5-7 | yes |
 | 12 | **Red Hat family fix data** | Distro errata for RHEL, Alma, Rocky (public feeds); follow the `distro_fixes` pattern so backported fixes stop showing as vulnerable. Store only CVEs we track. SUSE after | 7-10 | no |
 | 13 | **Job channel and Linux "update now"** | Agent polls the API (outbound only, no open ports). Signed jobs (Ed25519), allow-listed actions reusing the `remediation` name rules, opt-in per machine (set on the machine at install), admin-only, approval step, dry-run, result report, audit log | 7-10 | yes |
 | 14 | **Windows patch install** | Same channel: Windows Update Agent install, and `winget upgrade` for third-party apps (winget is free; behaviour as SYSTEM must be tested) | 7-10 | yes |

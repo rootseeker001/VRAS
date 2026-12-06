@@ -231,6 +231,11 @@ export interface PendingUpdate {
   available_version: string;
   security: boolean;
   repo: string | null;
+  /** Windows only: what the update is called, Microsoft's label, the CVEs Microsoft lists, restart needed. */
+  title?: string | null;
+  severity?: string | null;
+  cve_ids?: string[];
+  reboot_required?: boolean | null;
   clears: PendingFinding[];
   related: number;
 }

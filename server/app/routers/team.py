@@ -395,7 +395,8 @@ async def export_org(
     )
     update_rows = await conn.execute(
         text(
-            """SELECT agent_id, name, arch, installed_version, available_version, is_security, repo
+            """SELECT agent_id, name, arch, installed_version, available_version, is_security, repo, title, severity, cve_ids,
+                      reboot_required
                FROM pending_updates WHERE org_id = :o ORDER BY agent_id, name"""
         ),
         {"o": org.org_id},

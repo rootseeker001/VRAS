@@ -18,19 +18,29 @@ class PendingUpdate:
     arch: str | None = None
     security: bool = False
     repo: str | None = None
+    # Windows Update only: the update's title, Microsoft's severity label, the CVEs Microsoft says it fixes,
+    # and whether installing it needs a restart.
+    title: str | None = None
+    severity: str | None = None
+    cve_ids: list[str] = field(default_factory=list)
+    reboot: bool | None = None
 
     def to_dict(self) -> dict:
         out = {"name": self.name, "available_version": self.available_version, "security": self.security}
-        for key in ("installed_version", "arch", "repo"):
+        for key in ("installed_version", "arch", "repo", "title", "severity"):
             value = getattr(self, key)
             if value:
                 out[key] = value
+        if self.cve_ids:
+            out["cve_ids"] = list(self.cve_ids)
+        if self.reboot is not None:
+            out["reboot"] = self.reboot
         return out
 
 
 @dataclass
 class UpdatesInfo:
-    manager: str  # apt | dnf | yum
+    manager: str  # apt | dnf | yum | wua (Windows Update Agent)
     items: list[PendingUpdate] = field(default_factory=list)
     security_known: bool = True  # False: the package manager could not say which updates are security fixes
 

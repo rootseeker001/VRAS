@@ -50,12 +50,13 @@ Each finding has a status: **open**, **acknowledged**, **resolved** or **false p
 - A **red "Support ended"** or **amber "Support ends …"** label next to a machine's operating system means the vendor has stopped, or will soon stop, giving it security updates. Such a machine keeps collecting vulnerabilities that can never be patched, so plan its upgrade or replacement. Systems VRAS does not know show no label. On Windows, Home and Pro editions reach end of support earlier than Enterprise and Education; if the edition is not reported yet, the earlier (Home/Pro) date is used.
 - "Restart needed: Yes" means updates are installed but not active until the machine is restarted. On Red Hat family Linux systems this cannot be told and shows "cannot tell".
 
-## 4c. Missing updates (Machines page, Linux)
+## 4c. Missing updates (Machines page)
 - The **Updates** column shows how many updates the machine's package manager says are waiting, and how many are security updates. A dash means the machine does not report updates yet (it needs **agent version 0.4.0**, on Debian, Ubuntu or Red Hat family Linux).
 - Press **Details** for the list. Security updates come first. For each update VRAS shows the open findings it is **known to fix** (your vendor's fixed version is reached) and, separately, how many other open findings on the same package it **may also fix**. Install the updates that clear the most serious findings first; the Actions page gives the commands.
 - VRAS only reads the list the machine already has. It does not refresh the package lists and never installs anything, so the answer is as fresh as the machine's own refresh (most systems do this daily).
 - On some Red Hat family systems the vendor publishes no security labels. The page then says it cannot tell which updates are security updates instead of showing zero.
-- Windows machines are not covered yet. The **Missing updates** saved report lists every waiting update on every machine (one row each), for a patch meeting or an auditor.
+- **Windows machines** (needs **agent version 0.5.0**): the agent asks Windows Update what is waiting, about every 6 hours (the check contacts Microsoft or your WSUS server, like pressing "Check for updates"). Each update shows its title and KB number, Microsoft's severity label (Critical, Important, Moderate, Low), whether it needs a **restart**, and the **CVEs Microsoft says it fixes**. VRAS says an update **clears** a finding only when Microsoft lists that CVE and the machine has that finding open; updates that list no CVEs clear nothing in VRAS's view even though they may matter. Drivers and Defender definition updates are left out. VRAS never installs, downloads or hides anything.
+- The **Missing updates** saved report lists every waiting update on every machine (one row each, with title, Microsoft severity and restart needed for Windows), for a patch meeting or an auditor.
 
 ## 5. Manage machines (admins)
 - **Rename** gives a machine a friendly name shown everywhere.

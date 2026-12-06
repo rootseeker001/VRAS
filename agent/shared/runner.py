@@ -9,6 +9,7 @@ Exit codes: 0 ok | 1 error | 2 nothing collected | 3 server rejected credentials
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import logging
 import os
@@ -26,7 +27,7 @@ log = logging.getLogger("vras")
 
 Collector = Callable[[], list[Package]]
 HardwareCollector = Callable[[], SystemInfo]
-UpdatesCollector = Callable[[], UpdatesInfo | None]
+UpdatesCollector = Callable[..., UpdatesInfo | None]
 
 
 def local_ip() -> str | None:
@@ -65,12 +66,18 @@ def run_hardware(collect: HardwareCollector | None) -> dict | None:
     return info or None
 
 
-def run_updates(collect: UpdatesCollector | None) -> dict | None:
-    """Waiting updates. None means 'could not find out' (the server keeps its last answer)."""
+def run_updates(collect: UpdatesCollector | None, *, force: bool = False) -> dict | None:
+    """Waiting updates. None means 'could not find out' (the server keeps its last answer).
+
+    `force` asks a collector that rations itself (Windows checks at most every few hours, because the check
+    contacts the update service) to look now, which is what a dry run wants."""
     if collect is None:
         return None
     try:
-        info = collect()
+        if force and "force" in inspect.signature(collect).parameters:
+            info = collect(force=True)
+        else:
+            info = collect()
     except Exception:  # noqa: BLE001 - never lets updates stop the package upload
         log.exception("update collector crashed; continuing without waiting updates")
         return None
@@ -127,7 +134,7 @@ def _run(
         log.error("No packages collected; nothing to upload.")
         return 2
     system = run_hardware(hardware)
-    pending = run_updates(updates)
+    pending = run_updates(updates, force=args.dry_run)
     if args.dry_run:
         out: dict = {"packages": [p.to_dict() for p in packages]}
         if system:

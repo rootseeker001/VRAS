@@ -740,8 +740,14 @@ class PendingUpdateIn(BaseModel):
     available_version: str = Field(min_length=1, max_length=200)
     security: bool = False
     repo: str | None = Field(default=None, max_length=120)
+    # Windows Update only (manager "wua"): the update's title, Microsoft's severity label, the CVEs Microsoft says
+    # it fixes, and whether it needs a restart.
+    title: str | None = Field(default=None, max_length=300)
+    severity: Literal["Critical", "Important", "Moderate", "Low"] | None = None
+    cve_ids: list[Annotated[str, StringConstraints(pattern=r"^CVE-\d{4}-\d{4,7}$")]] = Field(default_factory=list, max_length=50)
+    reboot: bool | None = None
 
-    @field_validator("name", "arch", "installed_version", "available_version", "repo")
+    @field_validator("name", "arch", "installed_version", "available_version", "repo", "title")
     @classmethod
     def _clean(cls, v: str | None) -> str | None:
         return _printable(v)
@@ -756,7 +762,7 @@ class PendingUpdateIn(BaseModel):
 class UpdatesIn(BaseModel):
     """What the package manager says is waiting. An empty list is a real answer: "checked, nothing pending"."""
 
-    manager: Literal["apt", "dnf", "yum"]
+    manager: Literal["apt", "dnf", "yum", "wua"]
     items: list[PendingUpdateIn] = Field(default_factory=list, max_length=1000)
     total: int | None = Field(default=None, ge=0, le=1_000_000)  # when the agent had to cut the list
     security_total: int | None = Field(default=None, ge=0, le=1_000_000)
@@ -776,6 +782,10 @@ class PendingUpdateOut(BaseModel):
     available_version: str
     security: bool
     repo: str | None
+    title: str | None = None  # Windows: what the update is called
+    severity: str | None = None  # Windows: Microsoft's label (Critical, Important, Moderate, Low)
+    cve_ids: list[str] = Field(default_factory=list)  # Windows: CVEs Microsoft says the update fixes
+    reboot_required: bool | None = None
     clears: list[PendingFinding]  # open findings this update is known to fix (the vendor's fixed version is reached)
     related: int  # other open findings on the same package that the update may or may not fix
 

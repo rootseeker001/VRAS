@@ -207,3 +207,80 @@ describe("missing updates report type", () => {
     expect(REPORT_TYPE_LABELS.updates).toBe("Missing updates");
   });
 });
+
+describe("waiting Windows updates in Details", () => {
+  const WIN: MachineUpdates = {
+    agent_id: "m1",
+    manager: "wua",
+    checked_at: new Date().toISOString(),
+    total: 2,
+    security_total: 1,
+    security_known: true,
+    truncated: false,
+    items: [
+      {
+        name: "KB5037771",
+        arch: null,
+        installed_version: null,
+        available_version: "KB5037771",
+        security: true,
+        repo: null,
+        title: "2024-05 Cumulative Update for Windows 11 (KB5037771)",
+        severity: "Critical",
+        cve_ids: [
+          "CVE-2024-30040",
+          "CVE-2024-30051",
+          "CVE-2024-30056",
+          "CVE-2024-30058",
+        ],
+        reboot_required: true,
+        clears: [{ cve_id: "CVE-2024-30051", severity: "HIGH", score: 75 }],
+        related: 0,
+      },
+      {
+        name: "KB890830",
+        arch: null,
+        installed_version: null,
+        available_version: "KB890830",
+        security: false,
+        repo: null,
+        title: "Windows Malicious Software Removal Tool",
+        severity: null,
+        cve_ids: [],
+        reboot_required: false,
+        clears: [],
+        related: 0,
+      },
+    ],
+  };
+
+  it("shows the title, Microsoft's label, restart and the CVEs Microsoft lists", async () => {
+    updates = WIN;
+    renderPage();
+    fireEvent.click(await screen.findByLabelText("Details for busy-box"));
+    const dlg = await screen.findByRole("dialog");
+    expect(
+      await within(dlg).findByText(/Cumulative Update for Windows 11/),
+    ).toBeTruthy();
+    expect(within(dlg).getByText("Microsoft: Critical")).toBeTruthy();
+    expect(within(dlg).getByText("restart needed")).toBeTruthy();
+    expect(within(dlg).getByText("KB5037771")).toBeTruthy();
+    expect(
+      within(dlg).getByText(/Microsoft lists 4 CVEs: CVE-2024-30040/),
+    ).toBeTruthy();
+    expect(
+      within(dlg).getByText(/Clears 1 open finding: CVE-2024-30051 \(HIGH\)/),
+    ).toBeTruthy();
+    expect(within(dlg).getByText(/with Windows Update/)).toBeTruthy();
+    expect(within(dlg).getByText(/2 waiting, 1 of them security/)).toBeTruthy();
+  });
+
+  it("does not print a package version for a Windows update", async () => {
+    updates = WIN;
+    renderPage();
+    fireEvent.click(await screen.findByLabelText("Details for busy-box"));
+    const dlg = await screen.findByRole("dialog");
+    await within(dlg).findByText(/Cumulative Update for Windows 11/);
+    expect(within(dlg).queryByText(/^to /)).toBeNull();
+  });
+});

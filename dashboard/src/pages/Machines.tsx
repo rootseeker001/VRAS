@@ -506,12 +506,14 @@ function WaitingUpdates({
         <h3 className="text-sm font-semibold">Waiting updates</h3>
         <p className="mt-1 text-sm text-slate-600">
           Not reported. Waiting updates come from agent version 0.4.0 or newer
-          on Debian, Ubuntu and Red Hat family Linux machines.
+          on Debian, Ubuntu and Red Hat family Linux machines, and from 0.5.0 or
+          newer on Windows.
         </p>
       </section>
     );
   }
   const items = all ? u.items : u.items.slice(0, SHOWN_UPDATES);
+  const windows = u.manager === "wua";
   return (
     <section className="mt-4 border-t border-slate-100 pt-3">
       <h3 className="text-sm font-semibold">Waiting updates</h3>
@@ -520,24 +522,55 @@ function WaitingUpdates({
           ? "Nothing is waiting."
           : `${u.total} waiting${u.security_known ? `, ${u.security_total} of them security updates` : " (this system cannot say which are security updates)"}.`}{" "}
         <span className="text-slate-500">
-          Checked {timeAgo(u.checked_at)} with {u.manager}, from the package
-          lists the machine already has.
+          {windows
+            ? `Checked ${timeAgo(u.checked_at)} with Windows Update (about every 6 hours; drivers and Defender definition updates are not listed).`
+            : `Checked ${timeAgo(u.checked_at)} with ${u.manager}, from the package lists the machine already has.`}
         </span>
       </p>
       {items.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-100 text-sm">
           {items.map((i) => (
             <li key={`${i.name}/${i.arch ?? ""}`} className="py-1.5">
-              <span className="font-medium">{i.name}</span>
+              <span className="font-medium">
+                {windows && i.title ? i.title : i.name}
+              </span>
               {i.security && (
                 <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">
                   security
                 </span>
               )}
-              <div className="text-xs text-slate-600">
-                {i.installed_version ? `${i.installed_version} → ` : "to "}
-                <span className="font-mono">{i.available_version}</span>
-              </div>
+              {i.severity && (
+                <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">
+                  Microsoft: {i.severity}
+                </span>
+              )}
+              {i.reboot_required && (
+                <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+                  restart needed
+                </span>
+              )}
+              {windows ? (
+                <div className="text-xs text-slate-600">
+                  {i.title && i.name !== i.title && (
+                    <span className="font-mono">{i.name}</span>
+                  )}
+                  {i.cve_ids && i.cve_ids.length > 0 && (
+                    <>
+                      {i.title && i.name !== i.title ? " · " : ""}
+                      Microsoft lists {i.cve_ids.length}{" "}
+                      {i.cve_ids.length === 1 ? "CVE" : "CVEs"}:{" "}
+                      {i.cve_ids.slice(0, 3).join(", ")}
+                      {i.cve_ids.length > 3 &&
+                        ` and ${i.cve_ids.length - 3} more`}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-600">
+                  {i.installed_version ? `${i.installed_version} → ` : "to "}
+                  <span className="font-mono">{i.available_version}</span>
+                </div>
+              )}
               {i.clears.length > 0 && (
                 <div className="text-xs text-emerald-800">
                   Clears {i.clears.length} open{" "}
