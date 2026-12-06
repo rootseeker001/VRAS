@@ -42,6 +42,12 @@ Groups let you look at part of your fleet at a time: Production, one customer, t
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
 
+## 4b. Hardware and end of support (Machines page)
+- Press **Details** on a machine to see its manufacturer, model, serial number, processor, memory, disks (free space), network card addresses, how long it has been running and whether it is waiting for a restart. Everyone in the organization can open it.
+- These details arrive with the agent's normal hourly report from **agent version 0.3.0**. Until a machine's agent is updated, Details shows only the operating system and says so. VRAS only reads these values; it changes nothing on the machine.
+- A **red "Support ended"** or **amber "Support ends …"** label next to a machine's operating system means the vendor has stopped, or will soon stop, giving it security updates. Such a machine keeps collecting vulnerabilities that can never be patched, so plan its upgrade or replacement. Systems VRAS does not know show no label. On Windows, Home and Pro editions reach end of support earlier than Enterprise and Education; if the edition is not reported yet, the earlier (Home/Pro) date is used.
+- "Restart needed: Yes" means updates are installed but not active until the machine is restarted. On Red Hat family Linux systems this cannot be told and shows "cannot tell".
+
 ## 5. Manage machines (admins)
 - **Rename** gives a machine a friendly name shown everywhere.
 - **Delete** removes the machine and its findings; its agent stops working.
@@ -85,7 +91,7 @@ The Remediation speed section on the Report page shows how fast findings get fix
 
 ## 8b. Saved reports
 The **Saved reports** page turns your data into spreadsheets, and can e-mail them to your team on a schedule.
-- **Download a report now**: choose the report, optionally a group, and press **Download CSV**. The four reports are *Open vulnerabilities* (one row per finding, with the fixed version and whether CISA says it is being exploited), *Machines and their open findings*, *Installed software*, and *Remediation deadlines and time to fix* (one row per finding with its deadline and whether it was fixed on time). Files open in Excel or Google Sheets and hold up to 20,000 rows.
+- **Download a report now**: choose the report, optionally a group, and press **Download CSV**. The five reports are *Open vulnerabilities* (one row per finding, with the fixed version and whether CISA says it is being exploited), *Machines and their open findings*, *Installed software*, and *Remediation deadlines and time to fix* (one row per finding with its deadline and whether it was fixed on time), and *Hardware and end-of-support* (one row per machine: model, serial number, processor, memory, disk space, uptime, restart needed and the vendor support date). Files open in Excel or Google Sheets and hold up to 20,000 rows.
 - **Save a report** (admins): press **New saved report**, name it, choose what goes in it, and choose to e-mail it every day, week or month. Pick the people to send it to from your team (invite others under Settings, Team first). The e-mail goes out in the morning UTC (09:30 in Pakistan) with the file attached. Choose *Never* to keep it saved just for one-click download.
 - **Send now** e-mails a saved report immediately. **Edit** changes it; untick *Active* to pause the e-mails. If an e-mail could not be sent, the reason is shown on the report and VRAS tries again at the next daily run.
 - Someone who is removed from your team stops receiving reports. Deleting a group also deletes the saved reports that were limited to it.

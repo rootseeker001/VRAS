@@ -295,6 +295,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/machines/{agent_id}/hardware:
+    get:
+      tags:
+      - Dashboard
+      summary: Machine Hardware
+      description: What the machine's agent reported about the system and hardware (null before agent
+        0.3.0 reports).
+      operationId: machine_hardware_api_v1_machines__agent_id__hardware_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Agent Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/HardwareOut'
+                - type: 'null'
+                title: Response Machine Hardware Api V1 Machines  Agent Id  Hardware Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/machines/{agent_id}:
     patch:
       tags:
@@ -1041,6 +1083,7 @@ paths:
           - machines
           - software
           - remediation
+          - hardware
           type: string
           title: Report Type
       - name: group_id
@@ -2985,6 +3028,45 @@ components:
       - top_cves
       - risk_trend
       title: DashboardSummary
+    DiskIn:
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          title: Name
+        total_gb:
+          type: number
+          maximum: 100000000.0
+          minimum: 0.0
+          title: Total Gb
+        free_gb:
+          type: number
+          maximum: 100000000.0
+          minimum: 0.0
+          title: Free Gb
+      type: object
+      required:
+      - name
+      - total_gb
+      - free_gb
+      title: DiskIn
+    DiskOut:
+      properties:
+        name:
+          type: string
+          title: Name
+        total_gb:
+          type: number
+          title: Total Gb
+        free_gb:
+          type: number
+          title: Free Gb
+      type: object
+      required:
+      - name
+      - total_gb
+      - free_gb
+      title: DiskOut
     GroupCreate:
       properties:
         name:
@@ -3050,6 +3132,103 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    HardwareOut:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        os_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Os Name
+        os_build:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Os Build
+        os_edition:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Os Edition
+        manufacturer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        serial_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Serial Number
+        cpu_model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cpu Model
+        cpu_cores:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Cpu Cores
+        ram_mb:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Ram Mb
+        disks:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/DiskOut'
+            type: array
+          - type: 'null'
+          title: Disks
+        mac_addresses:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Mac Addresses
+        uptime_seconds:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Uptime Seconds
+        reboot_required:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Reboot Required
+      type: object
+      required:
+      - agent_id
+      - updated_at
+      - os_name
+      - os_build
+      - os_edition
+      - manufacturer
+      - model
+      - serial_number
+      - cpu_model
+      - cpu_cores
+      - ram_mb
+      - disks
+      - mac_addresses
+      - uptime_seconds
+      - reboot_required
+      title: HardwareOut
     InventorySubmitRequest:
       properties:
         packages:
@@ -3065,6 +3244,10 @@ components:
             format: date-time
           - type: 'null'
           title: Collected At
+        system:
+          anyOf:
+          - $ref: '#/components/schemas/SystemInfoIn'
+          - type: 'null'
       type: object
       required:
       - packages
@@ -3141,6 +3324,30 @@ components:
       - created_at
       - expires_at
       title: InviteOut
+    Lifecycle:
+      properties:
+        name:
+          type: string
+          title: Name
+        ends_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Ends On
+        status:
+          type: string
+          enum:
+          - supported
+          - ending_soon
+          - ended
+          title: Status
+      type: object
+      required:
+      - name
+      - ends_on
+      - status
+      title: Lifecycle
     MachineOut:
       properties:
         agent_id:
@@ -3193,6 +3400,10 @@ components:
           type: array
           title: Groups
           default: []
+        lifecycle:
+          anyOf:
+          - $ref: '#/components/schemas/Lifecycle'
+          - type: 'null'
         risk_summary:
           $ref: '#/components/schemas/RiskSummary'
       type: object
@@ -3812,6 +4023,7 @@ components:
           - machines
           - software
           - remediation
+          - hardware
           title: Report Type
         group_id:
           anyOf:
@@ -3880,6 +4092,7 @@ components:
           - machines
           - software
           - remediation
+          - hardware
           title: Report Type
         group_id:
           anyOf:
@@ -4460,6 +4673,95 @@ components:
       required:
       - machines
       title: SoftwareMachinesResponse
+    SystemInfoIn:
+      properties:
+        os_name:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Os Name
+        os_build:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Os Build
+        os_edition:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Os Edition
+        manufacturer:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Manufacturer
+        model:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Model
+        serial_number:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+          title: Serial Number
+        cpu_model:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+          title: Cpu Model
+        cpu_cores:
+          anyOf:
+          - type: integer
+            maximum: 4096.0
+            minimum: 1.0
+          - type: 'null'
+          title: Cpu Cores
+        ram_mb:
+          anyOf:
+          - type: integer
+            maximum: 16000000.0
+            minimum: 1.0
+          - type: 'null'
+          title: Ram Mb
+        disks:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/DiskIn'
+            type: array
+            maxItems: 32
+          - type: 'null'
+          title: Disks
+        mac_addresses:
+          anyOf:
+          - items:
+              type: string
+              pattern: ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$
+            type: array
+            maxItems: 16
+          - type: 'null'
+          title: Mac Addresses
+        uptime_seconds:
+          anyOf:
+          - type: integer
+            maximum: 315360000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Uptime Seconds
+        reboot_required:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Reboot Required
+      type: object
+      title: SystemInfoIn
     TopCve:
       properties:
         cve_id:

@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, IPvAnyAddress, StringConstraints, model_validator
+from pydantic import BaseModel, EmailStr, Field, IPvAnyAddress, StringConstraints, field_validator, model_validator
 
 Text255 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 Severity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
@@ -41,6 +41,7 @@ class PackageIn(BaseModel):
 class InventorySubmitRequest(BaseModel):
     packages: list[PackageIn] = Field(min_length=1, max_length=10000)
     collected_at: datetime | None = None
+    system: "SystemInfoIn | None" = None  # hardware and OS details; agents before 0.3.0 do not send it
 
 
 class InventorySubmitResponse(BaseModel):
@@ -207,6 +208,7 @@ class MachineOut(BaseModel):
     is_active: bool
     stale: bool = False  # not heard from for STALE_AFTER_HOURS: findings may be out of date
     groups: list[GroupRef] = []
+    lifecycle: "Lifecycle | None" = None  # is the operating system still supported (None = cannot tell)
     risk_summary: RiskSummary
 
 
@@ -606,7 +608,7 @@ class RemediationExport(BaseModel):
 
 # ---- Saved and scheduled reports ----
 
-ReportType = Literal["vulnerabilities", "machines", "software", "remediation"]
+ReportType = Literal["vulnerabilities", "machines", "software", "remediation", "hardware"]
 ReportFrequency = Literal["none", "daily", "weekly", "monthly"]
 
 
@@ -653,3 +655,83 @@ class SavedReportOut(BaseModel):
 class SavedReportSendResult(BaseModel):
     ok: bool
     detail: str
+
+
+# ---- System and hardware details (agent 0.3.0 and later) ----
+
+_MAC = r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"
+
+
+def _printable(v: str | None) -> str | None:
+    """Text from a machine is untrusted: drop control characters, trim, and treat empty as missing."""
+    if v is None:
+        return None
+    cleaned = "".join(ch for ch in v if ch.isprintable()).strip()
+    return cleaned or None
+
+
+class DiskIn(BaseModel):
+    name: Annotated[str, StringConstraints(max_length=80)]
+    total_gb: Annotated[float, Field(ge=0, le=100_000_000)]
+    free_gb: Annotated[float, Field(ge=0, le=100_000_000)]
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return _printable(v) or "?"
+
+
+class SystemInfoIn(BaseModel):
+    os_name: str | None = Field(default=None, max_length=120)
+    os_build: str | None = Field(default=None, max_length=60)
+    os_edition: str | None = Field(default=None, max_length=60)
+    manufacturer: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    serial_number: str | None = Field(default=None, max_length=80)
+    cpu_model: str | None = Field(default=None, max_length=160)
+    cpu_cores: int | None = Field(default=None, ge=1, le=4096)
+    ram_mb: int | None = Field(default=None, ge=1, le=16_000_000)
+    disks: list[DiskIn] | None = Field(default=None, max_length=32)
+    mac_addresses: list[Annotated[str, StringConstraints(pattern=_MAC)]] | None = Field(default=None, max_length=16)
+    uptime_seconds: int | None = Field(default=None, ge=0, le=315_360_000)
+    reboot_required: bool | None = None
+
+    @field_validator("os_name", "os_build", "os_edition", "manufacturer", "model", "serial_number", "cpu_model")
+    @classmethod
+    def _clean(cls, v: str | None) -> str | None:
+        return _printable(v)
+
+
+class DiskOut(BaseModel):
+    name: str
+    total_gb: float
+    free_gb: float
+
+
+class HardwareOut(BaseModel):
+    agent_id: UUID
+    updated_at: datetime
+    os_name: str | None
+    os_build: str | None
+    os_edition: str | None
+    manufacturer: str | None
+    model: str | None
+    serial_number: str | None
+    cpu_model: str | None
+    cpu_cores: int | None
+    ram_mb: int | None
+    disks: list[DiskOut] | None
+    mac_addresses: list[str] | None
+    uptime_seconds: int | None
+    reboot_required: bool | None
+
+
+class Lifecycle(BaseModel):
+    name: str  # "Ubuntu 22.04 LTS"
+    ends_on: date | None  # None = ended long ago, date unknown
+    status: Literal["supported", "ending_soon", "ended"]
+
+
+# Models that refer to ones defined further down.
+InventorySubmitRequest.model_rebuild()
+MachineOut.model_rebuild()

@@ -21,7 +21,7 @@
 
 .EXAMPLE
   .\install.ps1 -UpdateOnly            # newest release
-  .\install.ps1 -UpdateOnly -Version 0.2.0
+  .\install.ps1 -UpdateOnly -Version 0.3.0
   .\install.ps1 -Uninstall
 #>
 param(

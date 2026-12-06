@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { CopyBlock } from "../components/CopyBlock";
@@ -15,7 +15,11 @@ import { api } from "../lib/api";
 import { AGENT_RELEASE_URL, API_URL } from "../lib/config";
 import {
   atLeast,
+  formatGb,
+  formatRam,
+  formatUptime,
   isStale,
+  lifecycleBadge,
   machineDetail,
   machineLabels,
   presentFamilies,
@@ -35,6 +39,7 @@ export function Machines() {
   const showAdd = params.get("add") === "1";
   const [toDelete, setToDelete] = useState<Machine | null>(null);
   const [toRename, setToRename] = useState<Machine | null>(null);
+  const [details, setDetails] = useState<Machine | null>(null);
   const [osFilter, setOsFilter] = useState<OsFamily | "">("");
   const [group, setGroup] = useGroupParam();
   const isAdmin = atLeast(org?.role, "admin");
@@ -134,7 +139,7 @@ export function Machines() {
                     <th className="px-3 py-2 text-right">High</th>
                     <th className="px-3 py-2 text-right">Medium</th>
                     <th className="px-3 py-2 text-right">Low</th>
-                    {isAdmin && <th className="px-3 py-2" />}
+                    <th className="px-3 py-2" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -178,6 +183,14 @@ export function Machines() {
                               {m.os_version}
                             </span>
                           )}
+                          {lifecycleBadge(m.lifecycle) && (
+                            <div
+                              className={`mt-1 inline-block rounded px-1.5 py-0.5 text-xs font-medium ${m.lifecycle?.status === "ended" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-900"}`}
+                              title={`${m.lifecycle?.name} is past, or close to, the vendor's end of security updates`}
+                            >
+                              {lifecycleBadge(m.lifecycle)}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-2 font-mono text-xs">
                           {m.ip_address ?? "–"}
@@ -215,22 +228,31 @@ export function Machines() {
                         <td className="px-3 py-2 text-right tabular-nums text-slate-600">
                           {m.risk_summary.low}
                         </td>
-                        {isAdmin && (
-                          <td className="space-x-3 whitespace-nowrap px-3 py-2 text-right">
-                            <button
-                              className="text-xs text-sky-700 hover:underline"
-                              onClick={() => setToRename(m)}
-                            >
-                              Rename
-                            </button>
-                            <button
-                              className="text-xs text-red-700 hover:underline"
-                              onClick={() => setToDelete(m)}
-                            >
-                              Remove
-                            </button>
-                          </td>
-                        )}
+                        <td className="space-x-3 whitespace-nowrap px-3 py-2 text-right">
+                          <button
+                            className="text-xs text-sky-700 hover:underline"
+                            aria-label={`Details for ${labels.get(m.agent_id) ?? m.hostname}`}
+                            onClick={() => setDetails(m)}
+                          >
+                            Details
+                          </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                className="text-xs text-sky-700 hover:underline"
+                                onClick={() => setToRename(m)}
+                              >
+                                Rename
+                              </button>
+                              <button
+                                className="text-xs text-red-700 hover:underline"
+                                onClick={() => setToDelete(m)}
+                              >
+                                Remove
+                              </button>
+                            </>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}
@@ -243,6 +265,13 @@ export function Machines() {
 
       {showAdd && <AddMachine onClose={closeAdd} />}
 
+      {details && (
+        <MachineDetails
+          machine={details}
+          name={labels.get(details.agent_id) ?? details.hostname}
+          onClose={() => setDetails(null)}
+        />
+      )}
       {toRename && (
         <RenameMachine machine={toRename} onClose={() => setToRename(null)} />
       )}
@@ -420,6 +449,139 @@ function RenameMachine({
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3 py-1.5 text-sm">
+      <dt className="w-36 shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 break-words text-slate-900">{children}</dd>
+    </div>
+  );
+}
+
+function MachineDetails({
+  machine,
+  name,
+  onClose,
+}: {
+  machine: Machine;
+  name: string;
+  onClose: () => void;
+}) {
+  const q = useQuery({
+    queryKey: ["machine-hardware", machine.agent_id],
+    queryFn: () => api.machineHardware(machine.agent_id),
+  });
+  const hw = q.data;
+  const life = machine.lifecycle;
+  const none = <span className="text-slate-400">not reported</span>;
+  return (
+    <Modal title={name} onClose={onClose}>
+      {q.isLoading ? (
+        <Spinner />
+      ) : q.error ? (
+        <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
+      ) : (
+        <dl className="divide-y divide-slate-100">
+          <Row label="Operating system">
+            {hw?.os_name ?? machine.os_version ?? none}
+            {hw?.os_edition && (
+              <span className="text-slate-500"> ({hw.os_edition})</span>
+            )}
+          </Row>
+          {hw?.os_build && <Row label="Build">{hw.os_build}</Row>}
+          <Row label="Vendor support">
+            {life ? (
+              <>
+                {life.name}:{" "}
+                {life.status === "supported" &&
+                  (life.ends_on
+                    ? `security updates until ${life.ends_on}`
+                    : "supported")}
+                {life.status === "ending_soon" &&
+                  `support ends ${life.ends_on ?? "soon"}`}
+                {life.status === "ended" &&
+                  (life.ends_on
+                    ? `ended ${life.ends_on}: no more security updates`
+                    : "ended: no more security updates")}
+              </>
+            ) : (
+              <span className="text-slate-500">
+                not known for this operating system
+              </span>
+            )}
+          </Row>
+          {hw ? (
+            <>
+              <Row label="Manufacturer">{hw.manufacturer ?? none}</Row>
+              <Row label="Model">{hw.model ?? none}</Row>
+              <Row label="Serial number">{hw.serial_number ?? none}</Row>
+              <Row label="Processor">
+                {hw.cpu_model ?? none}
+                {hw.cpu_cores !== null && (
+                  <span className="text-slate-500">
+                    {" "}
+                    · {hw.cpu_cores} {hw.cpu_cores === 1 ? "core" : "cores"}
+                  </span>
+                )}
+              </Row>
+              <Row label="Memory">
+                {hw.ram_mb !== null ? formatRam(hw.ram_mb) : none}
+              </Row>
+              <Row label="Disks">
+                {hw.disks && hw.disks.length > 0 ? (
+                  <ul>
+                    {hw.disks.map((d) => (
+                      <li key={d.name}>
+                        <span className="font-mono text-xs">{d.name}</span>:{" "}
+                        {formatGb(d.free_gb)} free of {formatGb(d.total_gb)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  none
+                )}
+              </Row>
+              <Row label="MAC addresses">
+                {hw.mac_addresses && hw.mac_addresses.length > 0 ? (
+                  <span className="font-mono text-xs">
+                    {hw.mac_addresses.join(", ")}
+                  </span>
+                ) : (
+                  none
+                )}
+              </Row>
+              <Row label="Running for">{formatUptime(hw.uptime_seconds)}</Row>
+              <Row label="Restart needed">
+                {hw.reboot_required === null ? (
+                  <span className="text-slate-500">cannot tell</span>
+                ) : hw.reboot_required ? (
+                  <span className="font-medium text-amber-800">
+                    Yes: updates are waiting for a restart
+                  </span>
+                ) : (
+                  "No"
+                )}
+              </Row>
+              <Row label="Details from">{timeAgo(hw.updated_at)}</Row>
+            </>
+          ) : (
+            <p className="py-3 text-sm text-slate-600">
+              No hardware details yet. They arrive with the next report from
+              agent version 0.3.0 or newer; machines running an older agent show
+              only their operating system.
+            </p>
+          )}
+        </dl>
+      )}
+      <div className="mt-5 flex justify-end">
+        <button className="btn-primary" onClick={onClose}>
+          Close
+        </button>
+      </div>
     </Modal>
   );
 }

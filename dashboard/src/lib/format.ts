@@ -1,4 +1,4 @@
-import type { AuditEntry, Role, Severity } from "./types";
+import type { AuditEntry, Lifecycle, Role, Severity } from "./types";
 
 export function timeAgo(iso: string | null, now: Date = new Date()): string {
   if (!iso) return "never";
@@ -248,4 +248,35 @@ export function scheduleText(r: {
   if (r.frequency === "monthly" && r.day_of_month !== null)
     return `On day ${r.day_of_month} of each month`;
   return "Not scheduled";
+}
+
+/** "3 days 4 h", "5 h", "12 min". Uptime is a rough indicator, so two units at most. */
+export function formatUptime(seconds: number | null): string {
+  if (seconds === null || seconds === undefined) return "–";
+  const m = Math.floor(seconds / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h`;
+  const d = Math.floor(h / 24);
+  return `${d} day${d === 1 ? "" : "s"} ${h % 24} h`;
+}
+
+export function formatRam(mb: number | null): string {
+  if (mb === null || mb === undefined) return "–";
+  return mb >= 1024
+    ? `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB`
+    : `${mb} MB`;
+}
+
+export function formatGb(gb: number): string {
+  return gb >= 1000 ? `${(gb / 1024).toFixed(1)} TB` : `${Math.round(gb)} GB`;
+}
+
+/** The end-of-support badge text, or null when there is nothing worth flagging. */
+export function lifecycleBadge(l: Lifecycle | null): string | null {
+  if (!l || l.status === "supported") return null;
+  if (l.status === "ending_soon") {
+    return l.ends_on ? `Support ends ${l.ends_on}` : "Support ending soon";
+  }
+  return l.ends_on ? `Support ended ${l.ends_on}` : "Support ended";
 }

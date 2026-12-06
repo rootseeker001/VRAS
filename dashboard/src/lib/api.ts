@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import type {
   ActionsResponse,
   Group,
+  Hardware,
   Webhook,
   WebhookInput,
   RemediationExport,
@@ -211,6 +212,8 @@ export const api = {
       `/software/export${buildQuery({ search: f.search, os: f.os, install_source: f.install_source, agent_id: f.agent_id, group_id: f.group_id })}`,
     ),
   machines: () => request<MachinesResponse>("GET", "/machines"),
+  machineHardware: (id: string) =>
+    request<Hardware | null>("GET", `/machines/${id}/hardware`),
   renameMachine: (id: string, display_name: string | null) =>
     request<Machine>("PATCH", `/machines/${id}`, { display_name }),
   deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),

@@ -7,7 +7,8 @@ module called 'agent' that shadows the 'agent' package and breaks every import.
 import sys
 
 from agent.linux.agent import COLLECTORS, os_version
+from agent.linux.collectors import hardware
 from agent.shared.runner import main
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "linux", os_version))
+    sys.exit(main(COLLECTORS, "linux", os_version, hardware=hardware.collect))

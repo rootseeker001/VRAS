@@ -9,7 +9,7 @@ import platform
 import sys
 
 from agent.shared.runner import main
-from agent.windows.collectors import registry, system
+from agent.windows.collectors import hardware, registry, system
 
 COLLECTORS = [registry.collect, system.collect]
 
@@ -19,4 +19,4 @@ def os_version() -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "windows", os_version))
+    sys.exit(main(COLLECTORS, "windows", os_version, hardware=hardware.collect))

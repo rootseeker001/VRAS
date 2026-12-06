@@ -7,7 +7,7 @@ from agent.windows import make_version_file as mvf
 
 
 def test_numeric_version_is_always_four_integers():
-    assert mvf.numeric_version("0.2.0") == (0, 2, 0, 0)
+    assert mvf.numeric_version("0.3.0") == (0, 3, 0, 0)
     assert mvf.numeric_version("1.10") == (1, 10, 0, 0)
     assert mvf.numeric_version("1.2.3.4") == (1, 2, 3, 4)
 

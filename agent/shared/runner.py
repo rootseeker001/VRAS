@@ -18,11 +18,13 @@ from collections.abc import Callable, Sequence
 
 from agent.shared import client, config
 from agent.shared.models import Package, clean
+from agent.shared.sysinfo import SystemInfo
 from agent.shared.version import __version__
 
 log = logging.getLogger("vras")
 
 Collector = Callable[[], list[Package]]
+HardwareCollector = Callable[[], SystemInfo]
 
 
 def local_ip() -> str | None:
@@ -47,6 +49,18 @@ def run_collectors(collectors: Sequence[Collector]) -> list[Package]:
         log.info("collector '%s' found %d packages", name, len(pkgs))
         found.extend(pkgs)
     return clean(found)
+
+
+def run_hardware(collect: HardwareCollector | None) -> dict | None:
+    """System and hardware details. Never allowed to stop the package upload: any failure means 'no details'."""
+    if collect is None:
+        return None
+    try:
+        info = collect().to_dict()
+    except Exception:  # noqa: BLE001 - hardware is a bonus, the package list is the job
+        log.exception("hardware collector crashed; continuing without system details")
+        return None
+    return info or None
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -88,16 +102,20 @@ def _register(args, os_type: str, os_version_fn: Callable[[], str]) -> int:
     return 0
 
 
-def _run(args, collectors: Sequence[Collector]) -> int:
+def _run(args, collectors: Sequence[Collector], hardware: HardwareCollector | None = None) -> int:
     packages = run_collectors(collectors)
     if not packages:
         log.error("No packages collected; nothing to upload.")
         return 2
+    system = run_hardware(hardware)
     if args.dry_run:
-        print(json.dumps({"packages": [p.to_dict() for p in packages]}, indent=2))
+        out: dict = {"packages": [p.to_dict() for p in packages]}
+        if system:
+            out["system"] = system
+        print(json.dumps(out, indent=2))
         return 0
     cfg = config.load()
-    resp = client.submit_inventory(cfg, packages)
+    resp = client.submit_inventory(cfg, packages, system=system)
     log.info("Uploaded %d packages (snapshot %s)", len(packages), resp.get("snapshot_id", "?"))
     return 0
 
@@ -107,6 +125,7 @@ def main(
     os_type: str,
     os_version_fn: Callable[[], str],
     argv: Sequence[str] | None = None,
+    hardware: HardwareCollector | None = None,
 ) -> int:
     args = _parser().parse_args(argv)
     logging.basicConfig(
@@ -117,7 +136,7 @@ def main(
     try:
         if args.command == "register":
             return _register(args, os_type, os_version_fn)
-        return _run(args, collectors)
+        return _run(args, collectors, hardware)
     except client.AuthError as exc:
         log.error("Server rejected our credentials: %s", exc)
         return 3

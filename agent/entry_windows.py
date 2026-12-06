@@ -6,6 +6,7 @@ import sys
 
 from agent.shared.runner import main
 from agent.windows.agent import COLLECTORS, os_version
+from agent.windows.collectors import hardware
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "windows", os_version))
+    sys.exit(main(COLLECTORS, "windows", os_version, hardware=hardware.collect))

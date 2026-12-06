@@ -22,7 +22,7 @@ COPYRIGHT = "Copyright (c) VRAS"
 
 
 def numeric_version(version: str) -> tuple[int, int, int, int]:
-    """'0.2.0' -> (0, 2, 0, 0). Windows wants exactly four integers."""
+    """'0.3.0' -> (0, 3, 0, 0). Windows wants exactly four integers."""
     nums = [int(p) for p in version.split(".")[:4]]
     return tuple(nums + [0] * (4 - len(nums)))  # type: ignore[return-value]
 

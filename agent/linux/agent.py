@@ -8,7 +8,7 @@ from __future__ import annotations
 import platform
 import sys
 
-from agent.linux.collectors import dpkg, pip, rpm, system
+from agent.linux.collectors import dpkg, hardware, pip, rpm, system
 from agent.shared.runner import main
 
 COLLECTORS = [dpkg.collect, rpm.collect, pip.collect, system.collect]
@@ -26,4 +26,4 @@ def os_version() -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "linux", os_version))
+    sys.exit(main(COLLECTORS, "linux", os_version, hardware=hardware.collect))

@@ -141,20 +141,23 @@ def register(
 def submit_inventory(
     cfg: AgentConfig,
     packages: Sequence[Package],
+    system: dict | None = None,
     *,
     collected_at: datetime | None = None,
     http: httpx.Client | None = None,
     max_attempts: int = 4,
     sleep: Callable[[float], None] = time.sleep,
 ) -> dict:
-    """POST the package list. The server answers 202 and scores asynchronously."""
+    """POST the package list (and, when we have it, system details). The server answers 202 and scores asynchronously."""
     check_url(cfg.server_url, cfg.allow_insecure)
     if len(packages) > MAX_PACKAGES:
         log.warning("%d packages found; sending only the first %d (API limit)",
                     len(packages), MAX_PACKAGES)
         packages = packages[:MAX_PACKAGES]
     when = (collected_at or datetime.now(UTC)).isoformat()
-    body = {"packages": [p.to_dict() for p in packages], "collected_at": when}
+    body: dict = {"packages": [p.to_dict() for p in packages], "collected_at": when}
+    if system:
+        body["system"] = system
     owns_client = http is None
     http = http or _client()
     try:

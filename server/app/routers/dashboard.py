@@ -12,6 +12,7 @@ from app.errors import ApiError
 from app.schemas.api import (
     DashboardSummary,
     GroupRef,
+    HardwareOut,
     MachineOut,
     MachineRename,
     MachinesResponse,
@@ -22,7 +23,7 @@ from app.schemas.api import (
     TopCve,
     TrendPoint,
 )
-from app.services import audit
+from app.services import audit, lifecycle
 from app.services.groups import add_group_filter, require_group
 from app.services.osfamily import FAMILIES, families
 from app.services.remediation import fix_command, safe_url
@@ -275,17 +276,18 @@ async def list_machines(
     rows = await conn.execute(
         text(
             """SELECT a.id, a.hostname, a.display_name, a.os_type, a.os_version, host(a.ip_address) AS ip_address,
-                      a.last_seen_at, a.is_active,
+                      a.last_seen_at, a.is_active, h.os_name, h.os_build, h.os_edition,
                       (a.last_seen_at IS NULL OR a.last_seen_at < NOW() - INTERVAL '48 hours') AS stale,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'CRITICAL') AS critical,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'HIGH') AS high,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'MEDIUM') AS medium,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'LOW') AS low
                FROM agents a LEFT JOIN risk_scores r ON r.agent_id = a.id
+                    LEFT JOIN machine_hardware h ON h.agent_id = a.id
                WHERE """
             + " AND ".join(where)
             + """
-               GROUP BY a.id ORDER BY lower(COALESCE(a.display_name, a.hostname)), a.created_at"""
+               GROUP BY a.id, h.agent_id ORDER BY lower(COALESCE(a.display_name, a.hostname)), a.created_at"""
         ),
         params,
     )
@@ -314,11 +316,35 @@ async def list_machines(
             is_active=r.is_active,
             stale=r.stale,
             groups=memberships.get(r.id, []),
+            lifecycle=lifecycle.check(
+                r.os_type, r.os_version, os_name=r.os_name, os_build=r.os_build, os_edition=r.os_edition
+            ),
             risk_summary=RiskSummary(critical=r.critical, high=r.high, medium=r.medium, low=r.low),
         )
         for r in rows
     ]
     return MachinesResponse(items=items, total=len(items))
+
+
+@router.get("/machines/{agent_id}/hardware", response_model=HardwareOut | None)
+async def machine_hardware(
+    agent_id: UUID,
+    org: OrgCtx = Depends(current_org),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
+) -> HardwareOut | None:
+    """What the machine's agent reported about the system and hardware (null before agent 0.3.0 reports)."""
+    exists = (
+        await conn.execute(text("SELECT 1 FROM agents WHERE id = :a AND org_id = :o"), {"a": agent_id, "o": org.org_id})
+    ).first()
+    if exists is None:
+        raise ApiError(404, "MACHINE_NOT_FOUND", "Machine not found")
+    row = (
+        await conn.execute(text("SELECT * FROM machine_hardware WHERE agent_id = :a AND org_id = :o"), {"a": agent_id, "o": org.org_id})
+    ).first()
+    if row is None:
+        return None
+    data = dict(row._mapping)
+    return HardwareOut(**{k: data[k] for k in HardwareOut.model_fields})
 
 
 @router.patch("/machines/{agent_id}", response_model=MachineOut)

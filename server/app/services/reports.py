@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.services import sla
+from app.services import lifecycle, sla
 from app.services.groups import add_group_filter
 
 TYPES = {
@@ -21,6 +21,7 @@ TYPES = {
     "machines": "Machines and their open findings",
     "software": "Installed software",
     "remediation": "Remediation deadlines and time to fix",
+    "hardware": "Hardware and operating system inventory",
 }
 ROW_LIMIT = 20_000  # keeps an e-mail attachment to a few megabytes
 
@@ -153,6 +154,48 @@ async def _remediation(conn: AsyncConnection, org_id: UUID, group_id: UUID | Non
     )  # fmt: skip
 
 
+async def _hardware(conn: AsyncConnection, org_id: UUID, group_id: UUID | None) -> Report:
+    where, params = ["a.org_id = :org", "a.is_active"], {"org": org_id, "lim": ROW_LIMIT + 1}
+    add_group_filter(where, params, "a.id", group_id)
+    rows = (
+        await conn.execute(
+            text(
+                """SELECT COALESCE(a.display_name, a.hostname) AS machine, a.os_type, a.os_version, a.last_seen_at,
+                          h.os_name, h.os_build, h.os_edition, h.manufacturer, h.model, h.serial_number, h.cpu_model,
+                          h.cpu_cores, h.ram_mb, h.disks, h.mac_addresses, h.uptime_seconds, h.reboot_required
+                   FROM agents a LEFT JOIN machine_hardware h ON h.agent_id = a.id
+                   WHERE """
+                + " AND ".join(where)
+                + " ORDER BY lower(COALESCE(a.display_name, a.hostname)), a.id LIMIT :lim"
+            ),
+            params,
+        )
+    ).all()
+    out = []
+    for r in rows[:ROW_LIMIT]:
+        life = lifecycle.check(r.os_type, r.os_version, os_name=r.os_name, os_build=r.os_build, os_edition=r.os_edition)
+        disks = r.disks or []
+        out.append([
+            r.machine, r.os_type, r.os_name or r.os_version, r.os_build,
+            life["name"] if life else None, life["ends_on"] if life else None, life["status"].replace("_", " ") if life else None,
+            r.manufacturer, r.model, r.serial_number, r.cpu_model, r.cpu_cores,
+            round(r.ram_mb / 1024, 1) if r.ram_mb else None,
+            round(sum(d["total_gb"] for d in disks), 1) if disks else None,
+            round(sum(d["free_gb"] for d in disks), 1) if disks else None,
+            " ".join(r.mac_addresses) if r.mac_addresses else None,
+            round(r.uptime_seconds / 86400, 1) if r.uptime_seconds is not None else None,
+            r.reboot_required, r.last_seen_at,
+        ])  # fmt: skip
+    return Report(
+        "hardware",
+        ["machine", "os", "operating_system", "build", "support_release", "support_ends", "support_status", "manufacturer",
+         "model", "serial_number", "cpu", "cpu_cores", "ram_gb", "disk_total_gb", "disk_free_gb", "mac_addresses",
+         "uptime_days", "reboot_required", "last_report"],
+        out,
+        len(rows) > ROW_LIMIT,
+    )  # fmt: skip
+
+
 async def build(
     conn: AsyncConnection, org_id: UUID, report_type: str, group_id: UUID | None = None, period_days: int = 90
 ) -> Report:
@@ -162,6 +205,8 @@ async def build(
         return await _machines(conn, org_id, group_id)
     if report_type == "software":
         return await _software(conn, org_id, group_id)
+    if report_type == "hardware":
+        return await _hardware(conn, org_id, group_id)
     if report_type == "remediation":
         return await _remediation(conn, org_id, group_id, period_days)
     raise ValueError(f"unknown report type {report_type!r}")

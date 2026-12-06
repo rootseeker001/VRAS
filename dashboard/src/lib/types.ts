@@ -183,6 +183,35 @@ export interface Group extends GroupRef {
   machine_count: number;
 }
 
+export type LifecycleStatus = "supported" | "ending_soon" | "ended";
+export interface Lifecycle {
+  name: string;
+  ends_on: string | null;
+  status: LifecycleStatus;
+}
+export interface Disk {
+  name: string;
+  total_gb: number;
+  free_gb: number;
+}
+export interface Hardware {
+  agent_id: string;
+  updated_at: string;
+  os_name: string | null;
+  os_build: string | null;
+  os_edition: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  serial_number: string | null;
+  cpu_model: string | null;
+  cpu_cores: number | null;
+  ram_mb: number | null;
+  disks: Disk[] | null;
+  mac_addresses: string[] | null;
+  uptime_seconds: number | null;
+  reboot_required: boolean | null;
+}
+
 export interface Machine {
   agent_id: string;
   hostname: string;
@@ -196,6 +225,7 @@ export interface Machine {
   stale: boolean;
   groups: GroupRef[];
   risk_summary: RiskSummary;
+  lifecycle: Lifecycle | null;
 }
 export interface MachinesResponse {
   items: Machine[];
@@ -472,19 +502,21 @@ export interface RemediationExport {
 
 // ---- Saved and scheduled reports ----
 export type ReportType =
-  "vulnerabilities" | "machines" | "software" | "remediation";
+  "vulnerabilities" | "machines" | "software" | "remediation" | "hardware";
 export type ReportFrequency = "none" | "daily" | "weekly" | "monthly";
 export const REPORT_TYPES: ReportType[] = [
   "vulnerabilities",
   "machines",
   "software",
   "remediation",
+  "hardware",
 ];
 export const REPORT_TYPE_LABELS: Record<ReportType, string> = {
   vulnerabilities: "Open vulnerabilities",
   machines: "Machines and their open findings",
   software: "Installed software",
   remediation: "Remediation deadlines and time to fix",
+  hardware: "Hardware and end-of-support",
 };
 export interface SavedReportInput {
   name: string;

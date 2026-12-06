@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import get_conn
 from app.deps import AgentCtx, current_agent
 from app.errors import ApiError
-from app.services import audit
+from app.services import audit, hardware
 from app.schemas.api import (
     AgentRegisterRequest,
     AgentRegisterResponse,
@@ -112,6 +112,8 @@ async def submit_inventory(
     result = await ingest_inventory(
         conn, agent.agent_id, [p.model_dump() for p in body.packages], collected
     )
+    if body.system is not None:
+        await hardware.save(conn, agent.agent_id, agent.org_id, body.system)
     dispatch_processing(background, agent.agent_id)
     return InventorySubmitResponse(
         snapshot_id=result.snapshot_id,
