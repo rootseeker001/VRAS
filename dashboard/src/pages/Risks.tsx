@@ -7,6 +7,7 @@ import {
 import { Fragment, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
+import { CopyBlock } from "../components/CopyBlock";
 import {
   EmptyState,
   ErrorBox,
@@ -34,6 +35,7 @@ import {
   SEVERITIES,
   STATUSES,
   type OsFamily,
+  type Risk,
   type RiskFilters,
   type RiskStatus,
   type Severity,
@@ -140,6 +142,8 @@ export function Risks() {
           "public_exploit",
           "package",
           "version",
+          "fixed_version",
+          "fix_command",
           "machine",
           "status",
           "description",
@@ -158,6 +162,8 @@ export function Risks() {
             r.has_exploit,
             r.package_name,
             r.package_version,
+            r.fixed_version ?? "",
+            r.fix_command ?? "",
             r.hostname,
             r.status,
             r.cve_description,
@@ -321,6 +327,7 @@ export function Risks() {
                     <th className="px-3 py-2">CVSS</th>
                     <th className="px-3 py-2">EPSS</th>
                     <th className="px-3 py-2">Package</th>
+                    <th className="px-3 py-2">Fix</th>
                     <th className="px-3 py-2">Machine</th>
                     <th className="px-3 py-2">Status</th>
                   </tr>
@@ -375,6 +382,15 @@ export function Risks() {
                             {r.package_version}
                           </span>
                         </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-xs">
+                          {r.fixed_version ? (
+                            <span title="First version that is not affected">
+                              ≥ {r.fixed_version}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
                         <td className="px-3 py-2">
                           {labels.get(r.agent_id) ?? r.hostname}
                           {byId.get(r.agent_id) && (
@@ -414,10 +430,11 @@ export function Risks() {
                       {expanded === r.id && (
                         <tr className="bg-slate-50">
                           <td
-                            colSpan={9}
+                            colSpan={10}
                             className="px-4 py-3 text-sm text-slate-700"
                           >
                             <p>{r.cve_description}</p>
+                            <FixPanel risk={r} />
                             <p className="mt-2 text-xs text-slate-500">
                               <a
                                 className="text-sky-700 hover:underline"
@@ -474,5 +491,52 @@ export function Risks() {
         </div>
       )}
     </>
+  );
+}
+
+function FixPanel({ risk: r }: { risk: Risk }) {
+  return (
+    <section
+      aria-label={`How to fix ${r.cve_id}`}
+      className="mt-3 rounded-md border border-slate-200 bg-white p-3"
+    >
+      <h3 className="text-sm font-semibold text-slate-900">How to fix</h3>
+      {r.fixed_version ? (
+        <p className="mt-1">
+          Update <strong>{r.package_name}</strong> to{" "}
+          <strong>{r.fixed_version}</strong> or later.{" "}
+          <span className="text-xs text-slate-500">
+            {r.fix_source === "distro"
+              ? "This is the exact package version your Linux release ships the fix in."
+              : "This is the project's own release number. Your vendor may deliver the fix under a different version, so check after updating."}
+          </span>
+        </p>
+      ) : (
+        <p className="mt-1 text-slate-600">
+          No fixed version is known yet. Install the newest update your vendor
+          offers and check the advisory.
+        </p>
+      )}
+      {r.fix_command && (
+        <div className="mt-2">
+          <CopyBlock
+            label="Command (review it before you run it)"
+            text={r.fix_command}
+          />
+        </div>
+      )}
+      {r.advisory_url && (
+        <p className="mt-2 text-xs">
+          <a
+            className="text-sky-700 hover:underline"
+            href={r.advisory_url}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            Advisory / reference ↗
+          </a>
+        </p>
+      )}
+    </section>
   );
 }

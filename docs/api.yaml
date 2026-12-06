@@ -2230,6 +2230,29 @@ components:
           type: string
           format: date-time
           title: Computed At
+        fixed_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fixed Version
+        fix_source:
+          anyOf:
+          - type: string
+            enum:
+            - distro
+            - upstream
+          - type: 'null'
+          title: Fix Source
+        fix_command:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fix Command
+        advisory_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Advisory Url
       type: object
       required:
       - id

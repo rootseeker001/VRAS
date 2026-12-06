@@ -85,6 +85,17 @@ def is_fixed(installed: str, fixes: str, releases: tuple[str, ...]) -> bool:
     return False
 
 
+def fixed_version(fixes: str, releases: tuple[str, ...]) -> str | None:
+    """The package version this release fixed the CVE in, or None (not fixed yet, or never affected)."""
+    by_release = parse_fixes(fixes)
+    for release in releases:
+        version = by_release.get(release)
+        if version is None:
+            continue
+        return None if version == "0" else version
+    return None
+
+
 def drop_fixed(
     packages: dict,  # package id -> PackageRef (the group representatives that matched)
     matches: dict,  # package id -> set of CVE ids

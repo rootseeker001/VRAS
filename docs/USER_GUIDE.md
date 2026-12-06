@@ -16,6 +16,7 @@ Open the dashboard, choose **Sign up**, confirm your email, then sign in. The fi
 - Filter by severity, status, machine, or **OS family** (Windows, Linux, Debian-based, Ubuntu, Kali, Red Hat, macOS). Export the filtered list as CSV.
 - Software from the same source package (for example the several `libssl` packages from OpenSSL) is shown once.
 - Fixes your Linux vendor already backported are not reported as vulnerable.
+- Click a row to see **How to fix**: the version to update to (when known), a command you can copy for that package type (apt, dnf, pip, npm or winget) and a link to the advisory. Read a command before you run it. A version marked as the project's own release may be numbered differently by your vendor; if no version is shown, install the newest update your vendor offers.
 
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.

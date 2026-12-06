@@ -45,19 +45,25 @@ Status as of 2026-12-05. Tick items as you finish them.
 - [x] Windows agent release pipeline: versioned `.exe`, release workflow with checksums and build attestation, installer that downloads and verifies, `-UpdateOnly` and `-Uninstall`; CI now runs the built program on Windows and Linux runners
 - Not done: payment keys (yours), code-signing certificate (costs money), a per-machine or per-seat price, free trial
 
+## Phase 8 (in progress): competitive gap closing
+- [x] 8a: fixed version, install command and advisory link on every finding (Risks, click a row); migration 011 applied to the live database. See `docs/SPRINT.md`.
+- [ ] 8b to 8d: see the sprint plan.
+
 ## Done on 2026-12-05 (by you, checked)
 - [x] E-mail: Supabase custom SMTP on the Gmail account; GitHub secrets `SMTP_*`; Render `SMTP_*` (the weekly summary arrived in an inbox; password reset works)
 - [x] Two-factor on the owner account; old `admin@admin.com` user removed; `VITE_CONTACT_EMAIL` set
 - [x] Terms and Privacy accepted as a starting point
 
+## Done by you on 2026-12-06
+- [x] `vras-phase7` and `vras-phase7b` pushed and live; first agent release `agent-v0.2.0` published (installer, `.exe`, Linux binary, checksums)
+
 ## Only you can do (in this order)
-1. **Push `vras-phase7.zip`** (unzip in the repo root, `git add -A`, commit, push). It contains everything since `vras-phase6b`. Migration 010 is already applied, so the new code starts cleanly. Wait for both Render deploys to show Live and for CI and Agent CI to go green (Agent CI now builds and runs the Windows `.exe` on a Windows runner).
-2. **Publish the first agent release**: `git tag agent-v0.2.0` then `git push origin agent-v0.2.0`; wait for the *Agent release* workflow and check the release has `vras-agent.exe`, `install.ps1`, `SHA256SUMS`. The dashboard's Windows command downloads from this release, so it does not work until the first release exists.
-3. **Run the Windows installer once on a real Windows machine** (a spare PC or VM): Machines, Add machine, Windows, run the command in an elevated PowerShell. Confirm the machine and its packages arrive, then try `install.ps1 -UpdateOnly` and `-Uninstall`.
-4. **Billing (Paddle)**: follow *Billing, one-time setup* in the runbook. Start in the Paddle **sandbox** (fake cards, no verification needed): product and two prices, API key, client token, webhook destination, then set the six `PADDLE_*` variables on Render. Test a full upgrade, cancel and downgrade. Later open a live Paddle account (identity/business verification and Paddle's approval), repeat with live values and make one small real purchase. Paddle takes a fee per sale, so price Pro above your costs.
-5. **Upgrade the Render API to Starter** when the product is ready (payment only you can make). It removes the ~30 s cold start **and** unblocks outgoing SMTP: on the free plan Render blocks ports 25/465/587, so invitation and alert e-mails sent by the API fail until you upgrade. After upgrading, send a test invite.
-6. **Database size**: the free 500 MB is nearly used (~440 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
-7. **Before charging anyone**: have a lawyer review `/terms` and `/privacy` and adjust them to your company details. Consider a code-signing certificate for the Windows agent (see `agent/README.md`).
+1. **Push `vras-phase8a.zip`** (unzip in the repo root, `git add -A`, commit, push). Migration 011 is already applied. Findings show fixed versions as machines next report (within the hour) or after the next daily sync's rescore.
+2. **Run the Windows installer once on a real Windows machine** (a spare PC or VM): Machines, Add machine, Windows, run the command in an elevated PowerShell. Confirm the machine and its packages arrive, then try `install.ps1 -UpdateOnly` and `-Uninstall`.
+3. **Billing (Paddle)**: follow *Billing (Paddle)* in the runbook. Start in the Paddle **sandbox** (fake cards, no verification needed): product and two prices, API key, client token, webhook destination, then set the six `PADDLE_*` variables on Render. Test a full upgrade, cancel and downgrade. Later open a live Paddle account (identity/business verification and Paddle's approval), repeat with live values and make one small real purchase. Paddle takes a fee per sale, so price Pro above your costs.
+4. **Upgrade the Render API to Starter** when the product is ready (payment only you can make). It removes the ~30 s cold start **and** unblocks outgoing SMTP: on the free plan Render blocks ports 25/465/587, so invitation and alert e-mails sent by the API fail until you upgrade. After upgrading, send a test invite.
+5. **Database size**: the free 500 MB is nearly used (~440 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
+6. **Before charging anyone**: have a lawyer review `/terms` and `/privacy` and adjust them to your company details. Consider a code-signing certificate for the Windows agent (see `agent/README.md`).
 
 ## Known limits (be upfront with users)
 - Only CVEs published 2023 or later are matched (`NVD_MIN_YEAR=2023`).

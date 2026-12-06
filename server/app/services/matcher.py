@@ -258,18 +258,49 @@ def row_matches(row: CpeRow, installed: str) -> bool:
     )
 
 
-def match_package(pkg: PackageRef, rows_by_product: dict[str, list[CpeRow]]) -> set[str]:
-    installed = upstream_version(pkg.effective_version, pkg.install_source)
-    if not installed:
-        return set()
-    cves: set[str] = set()
+def _matching_rows(pkg: PackageRef, rows_by_product: dict[str, list[CpeRow]], installed: str):
+    """Every CPE row whose product the package could be and whose range contains the installed version."""
     for cand in candidates_for(pkg):
         for row in rows_by_product.get(cand.product, ()):
             if cand.vendor is not None and row.vendor != cand.vendor:
                 continue
             if row_matches(row, installed):
-                cves.add(row.cve_id)
-    return cves
+                yield row
+
+
+def match_package(pkg: PackageRef, rows_by_product: dict[str, list[CpeRow]]) -> set[str]:
+    installed = upstream_version(pkg.effective_version, pkg.install_source)
+    if not installed:
+        return set()
+    return {row.cve_id for row in _matching_rows(pkg, rows_by_product, installed)}
+
+
+def upstream_fixes(
+    pkg: PackageRef, rows_by_product: dict[str, list[CpeRow]], cve_ids: Iterable[str]
+) -> dict[str, str]:
+    """CVE id -> the first upstream version outside every affected range that matched this package.
+
+    NVD writes "affects X before 3.0.14" as version_end_excluding = 3.0.14, so that is the fix.
+    A CVE can match several ranges (one per release branch, or per vendor name); the installed
+    version sits in each of them, and only a version past the LAST end clears them all, so the
+    highest end wins. If any matching range has no "before X" end (an exact version, or "up to and
+    including"), we cannot name a fixed version and return nothing for that CVE.
+    """
+    installed = upstream_version(pkg.effective_version, pkg.install_source)
+    wanted = set(cve_ids)
+    if not installed or not wanted:
+        return {}
+    best: dict[str, str] = {}
+    unknown: set[str] = set()
+    for row in _matching_rows(pkg, rows_by_product, installed):
+        if row.cve_id not in wanted:
+            continue
+        end = row.end_excluding
+        if not end:
+            unknown.add(row.cve_id)
+        elif row.cve_id not in best or compare_versions(end, best[row.cve_id]) > 0:
+            best[row.cve_id] = end
+    return {cve: v for cve, v in best.items() if cve not in unknown}
 
 
 def match_all(

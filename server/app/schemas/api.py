@@ -68,6 +68,11 @@ class RiskScoreOut(BaseModel):
     status: RiskStatus
     resolved_at: datetime | None
     computed_at: datetime
+    # How to fix it. All optional: older findings fill in on the next processing run.
+    fixed_version: str | None = None  # first version that is not affected, when we know it
+    fix_source: Literal["distro", "upstream"] | None = None  # distro = your release's exact package version
+    fix_command: str | None = None  # a copy-paste hint for this OS and package type
+    advisory_url: str | None = None  # the most useful NVD reference (vendor advisory or patch first)
 
 
 class RisksListResponse(BaseModel):

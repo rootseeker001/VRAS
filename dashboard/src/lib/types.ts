@@ -164,6 +164,10 @@ export interface Risk {
   status: RiskStatus;
   resolved_at: string | null;
   computed_at: string;
+  fixed_version?: string | null;
+  fix_source?: "distro" | "upstream" | null;
+  fix_command?: string | null;
+  advisory_url?: string | null;
 }
 export interface RisksPage {
   items: Risk[];

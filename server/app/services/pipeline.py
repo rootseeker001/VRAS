@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.config import Settings, get_settings
 from app.services import notifier
 from app.services.cpe import parse_cpe23
-from app.services.distro import drop_fixed, parse_distro
+from app.services.distro import drop_fixed, fixed_version, parse_distro
 from app.services.matcher import (
     CpeRow,
     PackageRef,
@@ -25,6 +25,7 @@ from app.services.matcher import (
     group_by_source,
     match_all,
     source_name,
+    upstream_fixes,
 )
 from app.services.scoring import compute_score, meets_threshold, severity_for
 
@@ -170,22 +171,43 @@ async def _load_cve_signals(conn: AsyncConnection, cve_ids: list[str]) -> dict[s
 _UPSERT_RISKS = text(
     """
     INSERT INTO risk_scores (org_id, agent_id, package_id, cve_id, cvss_score, epss_score,
-                             has_exploit, final_score, severity_label, computed_at)
+                             has_exploit, final_score, severity_label, fixed_version, fix_source,
+                             computed_at)
     SELECT CAST(:org AS uuid), CAST(:agent AS uuid), x.package_id, x.cve_id, x.cvss, x.epss,
-           x.has_exploit, x.final, x.sev, NOW()
+           x.has_exploit, x.final, x.sev, x.fixed_version, x.fix_source, NOW()
     FROM jsonb_to_recordset(CAST(:payload AS jsonb)) AS x(
         package_id uuid, cve_id text, cvss numeric, epss numeric,
-        has_exploit boolean, final numeric, sev text)
+        has_exploit boolean, final numeric, sev text, fixed_version text, fix_source text)
     ON CONFLICT (agent_id, package_id, cve_id) DO UPDATE SET
         cvss_score = EXCLUDED.cvss_score,
         epss_score = EXCLUDED.epss_score,
         has_exploit = EXCLUDED.has_exploit,
         final_score = EXCLUDED.final_score,
         severity_label = EXCLUDED.severity_label,
+        fixed_version = EXCLUDED.fixed_version,
+        fix_source = EXCLUDED.fix_source,
         computed_at = NOW()
     RETURNING id, package_id, cve_id, final_score, severity_label, (xmax = 0) AS inserted
     """
 )
+
+
+def _pick_fix(
+    pkg: PackageRef,
+    cve_id: str,
+    distro,
+    distro_fixes: dict[tuple[str, str], str],
+    upstream: dict[str, str],
+) -> tuple[str | None, str | None]:
+    """(fixed version, where it came from). The distro's exact package version beats NVD's upstream one."""
+    if distro and pkg.install_source == "dpkg":
+        entry = distro_fixes.get((source_name(pkg), cve_id))
+        version = fixed_version(entry, distro.releases) if entry else None
+        if version:
+            return version, "distro"
+    if cve_id in upstream:
+        return upstream[cve_id], "upstream"
+    return None, None
 
 
 async def refresh_daily_counts(conn: AsyncConnection, org_id: UUID) -> None:
@@ -252,13 +274,14 @@ async def process_agent(
 
         # Drop what the machine's own distro has already patched (NVD cannot see backports).
         suppressed = 0
+        distro_fixes: dict[tuple[str, str], str] = {}
         distro = parse_distro(agent.os_version)
         if distro and matches:
             matched = {by_id[i] for i in matches}
             sources = {source_name(p) for p in matched if p.install_source == "dpkg"}
             if sources:
-                fixes = await _load_distro_fixes(conn, distro.id, sources)
-                matches, suppressed = drop_fixed(by_id, matches, fixes, distro)
+                distro_fixes = await _load_distro_fixes(conn, distro.id, sources)
+                matches, suppressed = drop_fixed(by_id, matches, distro_fixes, distro)
                 if suppressed:
                     log.info("%s: %d findings already fixed by %s", agent.hostname, suppressed, distro.id)
 
@@ -267,10 +290,13 @@ async def process_agent(
 
         payload = []
         for pkg_id, cves in matches.items():
+            pkg = by_id[pkg_id]
+            upstream = upstream_fixes(pkg, by_product, cves)
             for cve_id in cves:
                 sig = signals.get(cve_id)
                 if sig is None:
                     continue
+                fix_version, fix_source = _pick_fix(pkg, cve_id, distro, distro_fixes, upstream)
                 score = compute_score(sig["cvss"], sig["epss"], sig["has_exploit"], settings)
                 payload.append(
                     {
@@ -281,6 +307,8 @@ async def process_agent(
                         "has_exploit": sig["has_exploit"],
                         "final": score,
                         "sev": severity_for(score, settings),
+                        "fixed_version": fix_version,
+                        "fix_source": fix_source,
                     }
                 )
 

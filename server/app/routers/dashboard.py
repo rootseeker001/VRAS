@@ -23,6 +23,7 @@ from app.schemas.api import (
 )
 from app.services import audit
 from app.services.osfamily import FAMILIES, families
+from app.services.remediation import fix_command, safe_url
 from app.services.pipeline import refresh_daily_counts
 
 router = APIRouter(tags=["Dashboard"])
@@ -33,7 +34,9 @@ _RISK_SELECT = """
     SELECT r.id, r.cve_id, c.description AS cve_description,
            COALESCE(p.source_package, p.name) AS package_name, COALESCE(p.source_version, p.version) AS package_version,
            r.agent_id, COALESCE(a.display_name, a.hostname) AS hostname, r.cvss_score, r.epss_score, r.has_exploit,
-           r.final_score, r.severity_label, r.status, r.resolved_at, r.computed_at
+           r.final_score, r.severity_label, r.status, r.resolved_at, r.computed_at,
+           r.fixed_version, r.fix_source, p.name AS binary_name, p.install_source, a.os_type,
+           c.reference_links -> 0 ->> 'url' AS advisory_url
     FROM risk_scores r
     JOIN cves c ON c.cve_id = r.cve_id
     JOIN installed_packages p ON p.id = r.package_id
@@ -58,6 +61,15 @@ def _risk_out(r) -> RiskScoreOut:
         status=r.status,
         resolved_at=r.resolved_at,
         computed_at=r.computed_at,
+        fixed_version=r.fixed_version,
+        fix_source=r.fix_source,
+        fix_command=fix_command(
+            r.install_source,
+            r.binary_name,
+            r.fixed_version if r.fix_source == "upstream" else None,
+            r.os_type,
+        ),
+        advisory_url=safe_url(r.advisory_url),
     )
 
 
