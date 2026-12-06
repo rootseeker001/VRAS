@@ -39,6 +39,7 @@ const machine = (
   risk_summary: { critical: 0, high: 0, medium: 0, low: 0 },
   lifecycle,
   updates: null,
+  jobs_enabled: false,
 });
 
 const updates: MachineUpdates | null = null;

@@ -152,6 +152,11 @@ const AUDIT_TEXT: Record<string, string> = {
   "report.update": "changed a saved report",
   "report.delete": "deleted a saved report",
   "report.send": "e-mailed a saved report",
+  "job.request": "asked a machine to install updates",
+  "job.approve": "approved an update request",
+  "job.reject": "rejected an update request",
+  "job.cancel": "cancelled an update request",
+  "job.result": "the machine reported an update result",
   "api_key.create": "created an API key",
   "api_key.revoke": "revoked an API key",
   "sla.update": "changed the remediation deadlines",
@@ -186,6 +191,13 @@ export function auditLabel(
   if (typeof d.suspended === "boolean")
     bits.push(d.suspended ? "suspended" : "reactivated");
   if (typeof d.email === "string") bits.push(d.email);
+  if (Array.isArray(d.packages) && d.packages.length)
+    bits.push(
+      d.packages.slice(0, 5).join(" ") + (d.packages.length > 5 ? " …" : ""),
+    );
+  if (d.dry_run === true) bits.push("preview only");
+  if (e.action === "job.result" && typeof d.summary === "string")
+    bits.push(d.summary);
   return bits.length ? `${base}: ${bits.join(", ")}` : base;
 }
 

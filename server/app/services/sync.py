@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
-from app.services.feeds import debian_tracker, epss, exploitdb, kev, nvd, ubuntu_osv
+from app.services.feeds import debian_tracker, epss, exploitdb, kev, nvd, rhel_osv, ubuntu_osv
 from app.services.feeds.distrofixes import replace_distro_fixes
 
 log = logging.getLogger(__name__)
@@ -255,3 +255,17 @@ async def sync_ubuntu(engine: AsyncEngine, settings: Settings) -> int:
         return stored, {"parsed": len(rows)}
 
     return await run_job(engine, "ubuntu", work)
+
+
+async def sync_rhel(engine: AsyncEngine, settings: Settings) -> int:
+    async def work() -> tuple[int, dict]:
+        root = Path(settings.rhel_osv_dir)
+        rows = rhel_osv.iter_rows(root, settings.nvd_min_year)
+        if not rows:
+            raise RuntimeError(f"No AlmaLinux or Rocky Linux errata with CVEs found under {root}")
+        async with engine.begin() as conn:
+            stored = await replace_distro_fixes(conn, rhel_osv.DISTRO, rows)
+        await check_db_size(engine, settings.db_size_limit_mb)
+        return stored, {"parsed": len(rows)}
+
+    return await run_job(engine, "rhel", work)

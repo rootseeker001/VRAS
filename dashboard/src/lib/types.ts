@@ -265,6 +265,7 @@ export interface Machine {
   risk_summary: RiskSummary;
   lifecycle: Lifecycle | null;
   updates: UpdateSummary | null;
+  jobs_enabled: boolean;
 }
 export interface MachinesResponse {
   items: Machine[];
@@ -607,4 +608,57 @@ export interface ApiKey {
 }
 export interface ApiKeyCreated extends ApiKey {
   key: string;
+}
+
+export type JobStatus =
+  | "pending_approval"
+  | "approved"
+  | "running"
+  | "succeeded"
+  | "failed"
+  | "rejected"
+  | "cancelled"
+  | "expired";
+export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
+  pending_approval: "Waiting for approval",
+  approved: "Approved, waiting for the machine",
+  running: "Running",
+  succeeded: "Done",
+  failed: "Failed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+  expired: "Expired",
+};
+export const JOB_ACTIVE: JobStatus[] = [
+  "pending_approval",
+  "approved",
+  "running",
+];
+export interface JobResult {
+  summary: string;
+  packages: { name: string; before: string | null; after: string | null }[];
+  output: string;
+  reboot_required: boolean | null;
+}
+export interface Job {
+  id: string;
+  agent_id: string;
+  hostname: string;
+  kind: "upgrade_packages";
+  packages: string[];
+  dry_run: boolean;
+  status: JobStatus;
+  requested_by_email: string | null;
+  approved_by_email: string | null;
+  created_at: string;
+  approved_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  expires_at: string | null;
+  can_approve: boolean;
+  result: JobResult | null;
+}
+export interface JobsResponse {
+  items: Job[];
+  jobs_configured: boolean;
 }

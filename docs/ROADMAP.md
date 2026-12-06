@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 11. Item 11 still needs its first test on a real Windows machine (see LAUNCH).
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 13. Item 11 still needs its first test on a real Windows machine, item 12 its first daily sync, and item 13 its first run on a real Linux machine (see LAUNCH).
 
 ## Build rules (locked)
 
@@ -19,7 +19,7 @@ Free-tier limits that shape the order:
 |---|---|---|
 | Software inventory | Hardware and software inventory per endpoint | Packages per machine and an org-wide Software page with search and CSV (done); no hardware data |
 | OS coverage | Windows, macOS, Linux (Debian, Ubuntu, Red Hat, SUSE) | Linux (dpkg, rpm, pip, npm) and Windows (registry, WMI); no macOS |
-| Vulnerability assessment | CVEs per endpoint, missing OS and third-party updates | CVE matching from package versions (NVD); "missing update" list for Linux (done), none for Windows; Debian and Ubuntu backports understood, Red Hat family not |
+| Vulnerability assessment | CVEs per endpoint, missing OS and third-party updates | CVE matching from package versions (NVD); "missing update" list for Linux (done), none for Windows; Debian, Ubuntu and Red Hat family backports understood (SUSE not) |
 | Prioritization | Severity, CVSS, CISA KEV, ransomware, remediation SLAs | CVSS, EPSS, public exploit, KEV (due date, ransomware) done; no SLAs |
 | Remediation guidance | Deploys the fix | Fixed version, copy-ready command, Actions page (done); we do not run anything on machines |
 | Patch deployment | Update rings, approvals, schedules, maintenance windows, reboot control, retries | None. The agent only reads |
@@ -45,8 +45,8 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 | 9 | **Read-only API keys** **(done, phase 8k)** | Hashed, per-organization, viewer scope, revocable, audit-logged. OpenAPI (`docs/api.yaml`) is already generated | 2-3 | no |
 | 10 | **Google and GitHub sign-in** **(done, phase 8l)** | Supabase social providers (free). SAML, Entra ID and Okta need Supabase Pro, so they are excluded | 1 | no |
 | 11 | **Windows missing updates** **(done, phase 8m; needs a real-PC test)** | Agent queries the built-in Windows Update Agent (`Microsoft.Update.Session`, read-only) for uninstalled updates: KB, title, severity, CVE ids. Must be proven on a real Windows machine first | 5-7 | yes |
-| 12 | **Red Hat family fix data** | Distro errata for RHEL, Alma, Rocky (public feeds); follow the `distro_fixes` pattern so backported fixes stop showing as vulnerable. Store only CVEs we track. SUSE after | 7-10 | no |
-| 13 | **Job channel and Linux "update now"** | Agent polls the API (outbound only, no open ports). Signed jobs (Ed25519), allow-listed actions reusing the `remediation` name rules, opt-in per machine (set on the machine at install), admin-only, approval step, dry-run, result report, audit log | 7-10 | yes |
+| 12 | **Red Hat family fix data** **(done, phase 8n; needs a first sync)** | Distro errata for RHEL, Alma, Rocky (public feeds); follow the `distro_fixes` pattern so backported fixes stop showing as vulnerable. Store only CVEs we track. SUSE after | 7-10 | no |
+| 13 | **Job channel and Linux "update now"** **(done, phase 8o; needs a real-machine test)** | Agent polls the API (outbound only, no open ports). Signed jobs (Ed25519), allow-listed actions reusing the `remediation` name rules, opt-in per machine (set on the machine at install), admin-only, approval step, dry-run, result report, audit log | 7-10 | yes |
 | 14 | **Windows patch install** | Same channel: Windows Update Agent install, and `winget upgrade` for third-party apps (winget is free; behaviour as SYSTEM must be tested) | 7-10 | yes |
 | 15 | **Maintenance windows, schedules, reboot control, retries** | Per group schedule evaluated by the API; the agent only receives jobs inside the window | 5 | yes |
 | 16 | **Policies, auto-approval and update rings** | Rings = groups (item 3). Roll out ring by ring; advance when the success rate is above a threshold | 7-10 | no |
@@ -55,7 +55,8 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 | 19 | **macOS agent** | `system_profiler`, `pkgutil`, Homebrew, `softwareupdate -l` (all built in or free). Needs a real Mac to test. Patching later through the job channel | 10 | yes |
 
 Notes:
-- Items 1-12 only read. From item 13 VRAS can change machines, which is a bigger trust and security step. It stays off unless the person installing the agent opts in.
+- Items 1-12 only read. From item 13 VRAS can change machines, which is a bigger trust and security step. It stays off unless the person who controls the machine opts in on that machine (`sudo vras-agent allow-jobs`). Item 13 can only upgrade named packages on Linux; it never reboots, installs new packages (so no new kernels) or removes anything.
+- How item 13 is protected: the VRAS server signs each approved job with an Ed25519 key (`JOB_SIGNING_KEY`, held only in Render); the agent pins the matching public key when its owner opts in and checks signature, machine id, expiry and replay before acting. A second admin must approve when the organization has two or more admins. Later items (14, 15, 17, 18) reuse this channel and these rules.
 - Each item ends with: tests, live check, docs (`RUNBOOK`, `USER_GUIDE`, `LAUNCH`), a zip.
 
 ### Not building in Phase 1 (and why)

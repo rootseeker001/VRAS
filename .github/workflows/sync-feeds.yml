@@ -52,6 +52,18 @@ jobs:
           for y in $(seq "$MIN_YEAR" "$(date +%Y)"); do dirs="$dirs osv/cve/$y"; done
           git sparse-checkout set --no-cone $dirs
           echo "UBUNTU_OSV_DIR=$RUNNER_TEMP/usn" >> "$GITHUB_ENV"
+      - name: Fetch Red Hat family errata (AlmaLinux and Rocky Linux, from OSV.dev)
+        continue-on-error: true
+        run: |
+          dir="$RUNNER_TEMP/rhel"
+          mkdir -p "$dir"
+          base=https://osv-vulnerabilities.storage.googleapis.com
+          if curl -fsSL --retry 3 --retry-delay 5 -o "$dir/AlmaLinux.zip" "$base/AlmaLinux/all.zip" \
+             && curl -fsSL --retry 3 --retry-delay 5 -o "$dir/Rocky_Linux.zip" "$base/Rocky%20Linux/all.zip"; then
+            echo "RHEL_OSV_DIR=$dir" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Could not download the AlmaLinux/Rocky errata; Red Hat family fix data was not refreshed"
+          fi
       - name: Sync feeds and re-score
         working-directory: server
         env:

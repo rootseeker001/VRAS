@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.services.remediation import fix_command
-from app.services.versions import compare_versions, dpkg_compare
+from app.services.versions import compare_versions, distro_compare
 
 SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 TOP_N = 5  # "doing the first 5 actions removes X% of open risk"
@@ -48,9 +48,9 @@ class FindingRow:
     ransomware: bool
 
 
-def _newer(source: str, a: str, b: str) -> bool:
-    """Is version a newer than b? (distro versions are dpkg versions; upstream ones are not)."""
-    return (dpkg_compare(a, b) if source == "distro" else compare_versions(a, b)) > 0
+def _newer(source: str, a: str, b: str, install_source: str = "dpkg") -> bool:
+    """Is version a newer than b? (distro versions follow the package format: dpkg or rpm; upstream ones neither)."""
+    return (distro_compare(install_source)(a, b) if source == "distro" else compare_versions(a, b)) > 0
 
 
 def _group_key(r: FindingRow) -> tuple:
@@ -79,7 +79,7 @@ def _action(key: tuple, rows: list[FindingRow], total_score: float) -> dict:
     pool = distro_fixes or upstream_fixes
     target = None
     for r in pool:
-        if target is None or _newer(fix_source, r.fixed_version, target):
+        if target is None or _newer(fix_source, r.fixed_version, target, install_source):
             target = r.fixed_version
     cleared = pool  # every finding whose fix is at or below the target
     cleared_ids = {id(r) for r in cleared}

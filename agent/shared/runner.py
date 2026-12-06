@@ -3,6 +3,8 @@
     vras-agent register --server https://api.example.com/api/v1   (token via VRAS_ORG_TOKEN)
     vras-agent run                  collect + upload (what the timer/task calls)
     vras-agent run --dry-run        collect and print JSON, upload nothing
+    vras-agent allow-jobs [--revoke]  let the VRAS server order approved package upgrades on this machine (Linux)
+    vras-agent jobs                 ask the server for an approved job and run it (what the 5-minute timer calls)
 
 Exit codes: 0 ok | 1 error | 2 nothing collected | 3 server rejected credentials
 """
@@ -17,7 +19,7 @@ import socket
 import sys
 from collections.abc import Callable, Sequence
 
-from agent.shared import client, config
+from agent.shared import client, config, jobs as jobs_mod
 from agent.shared.models import Package, clean
 from agent.shared.pending import UpdatesInfo
 from agent.shared.sysinfo import SystemInfo
@@ -100,6 +102,11 @@ def _parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="collect inventory and upload it")
     run.add_argument("--dry-run", action="store_true", help="print JSON instead of uploading")
+
+    allow = sub.add_parser("allow-jobs", help="opt this machine in to (or out of) update-now jobs from the dashboard")
+    allow.add_argument("--revoke", action="store_true", help="opt out again: forget the key and stop polling")
+
+    sub.add_parser("jobs", help="check for an approved job and run it")
     return p
 
 
@@ -128,6 +135,7 @@ def _run(
     collectors: Sequence[Collector],
     hardware: HardwareCollector | None = None,
     updates: UpdatesCollector | None = None,
+    jobs: jobs_mod.JobsSupport | None = None,
 ) -> int:
     packages = run_collectors(collectors)
     if not packages:
@@ -144,8 +152,61 @@ def _run(
         print(json.dumps(out, indent=2))
         return 0
     cfg = config.load()
-    resp = client.submit_inventory(cfg, packages, system=system, updates=pending)
+    resp = client.submit_inventory(
+        cfg, packages, system=system, updates=pending,
+        jobs_enabled=cfg.jobs_enabled if jobs is not None else None,
+    )  # fmt: skip
     log.info("Uploaded %d packages (snapshot %s)", len(packages), resp.get("snapshot_id", "?"))
+    return 0
+
+
+def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
+    if jobs is None:
+        log.error("Update-now jobs are not available for this platform yet.")
+        return 1
+    if not jobs.is_privileged():
+        log.error("Run this as root (sudo): it changes the agent's configuration and installs the polling timer.")
+        return 1
+    cfg = config.load()
+    if args.revoke:
+        cfg.jobs_enabled = False
+        cfg.job_public_key = ""
+        config.save(cfg)
+        jobs.remove_timer()
+        log.info("Update-now jobs are switched off on this machine. The dashboard will notice at the next report.")
+        return 0
+    key = client.fetch_job_key(cfg)
+    cfg.job_public_key = key
+    cfg.jobs_enabled = True
+    config.save(cfg)
+    started = jobs.install_timer()
+    log.info("Update-now jobs are switched on. Pinned server key fingerprint: %s", jobs_mod.fingerprint(key))
+    log.info("This machine will only run jobs signed by that key, for this machine, for named package upgrades.")
+    if started:
+        log.info("It checks for approved jobs every 5 minutes; the dashboard will show it as ready shortly.")
+    else:
+        log.warning("Could not start the systemd timer. Run 'vras-agent jobs' every 5 minutes (cron) to receive jobs.")
+    return 0
+
+
+def _jobs(
+    args, collectors, hardware, updates, jobs: jobs_mod.JobsSupport | None
+) -> int:
+    if jobs is None:
+        log.error("Update-now jobs are not available for this platform yet.")
+        return 1
+    cfg = config.load()
+    if not cfg.jobs_enabled:
+        log.info("Update-now jobs are not switched on here (see 'vras-agent allow-jobs').")
+        return 0
+    outcome = jobs_mod.poll(cfg, jobs.executor)
+    if outcome is None:
+        log.info("No approved job waiting.")
+        return 0
+    log.info("Job %s: %s. %s", outcome.job_id, outcome.status, outcome.summary)
+    if outcome.status != "refused" and not outcome.dry_run:
+        # The machine just changed: tell the server now instead of waiting for the hourly report.
+        return _run(argparse.Namespace(dry_run=False), collectors, hardware, updates, jobs)
     return 0
 
 
@@ -156,6 +217,7 @@ def main(
     argv: Sequence[str] | None = None,
     hardware: HardwareCollector | None = None,
     updates: UpdatesCollector | None = None,
+    jobs: jobs_mod.JobsSupport | None = None,
 ) -> int:
     args = _parser().parse_args(argv)
     logging.basicConfig(
@@ -166,7 +228,11 @@ def main(
     try:
         if args.command == "register":
             return _register(args, os_type, os_version_fn)
-        return _run(args, collectors, hardware, updates)
+        if args.command == "allow-jobs":
+            return _allow_jobs(args, jobs)
+        if args.command == "jobs":
+            return _jobs(args, collectors, hardware, updates, jobs)
+        return _run(args, collectors, hardware, updates, jobs)
     except client.AuthError as exc:
         log.error("Server rejected our credentials: %s", exc)
         return 3

@@ -9,6 +9,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { CopyBlock } from "../components/CopyBlock";
 import { GroupSelect, useGroupParam } from "../components/GroupSelect";
+import { JobBadge } from "../components/JobBadge";
 import {
   EmptyState,
   ErrorBox,
@@ -34,6 +35,8 @@ import {
 import {
   OS_FAMILIES,
   OS_FAMILY_LABELS,
+  JOB_ACTIVE,
+  type Job,
   type Machine,
   type MachineUpdates,
   type OsFamily,
@@ -485,12 +488,41 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 const SHOWN_UPDATES = 25;
 
+const MAX_PICKED = 20;
+
 function WaitingUpdates({
   query,
+  machine,
+  isAdmin,
 }: {
   query: UseQueryResult<MachineUpdates | null>;
+  machine: Machine;
+  isAdmin: boolean;
 }) {
+  const { org } = useAuth();
+  const qc = useQueryClient();
   const [all, setAll] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState(false);
+  const [sent, setSent] = useState<Job | null>(null);
+  const isLinux = machine.os_type === "linux";
+  const jobs = useQuery({
+    queryKey: ["jobs", org?.id, machine.agent_id],
+    queryFn: () => api.jobs(machine.agent_id),
+    enabled: isAdmin && isLinux,
+    refetchInterval: 30_000,
+  });
+  const latest = jobs.data?.items[0];
+  const active = latest && JOB_ACTIVE.includes(latest.status) ? latest : null;
+  const ask = useMutation({
+    mutationFn: (dry: boolean) => api.createJob(machine.agent_id, picked, dry),
+    onSuccess: (job) => {
+      setConfirm(false);
+      setSent(job);
+      setPicked([]);
+      void qc.invalidateQueries({ queryKey: ["jobs"] });
+    },
+  });
   if (query.isLoading) return null;
   if (query.error) {
     return (
@@ -514,6 +546,11 @@ function WaitingUpdates({
   }
   const items = all ? u.items : u.items.slice(0, SHOWN_UPDATES);
   const windows = u.manager === "wua";
+  const canAsk = isAdmin && isLinux && machine.jobs_enabled && !windows;
+  const toggle = (name: string) =>
+    setPicked((p) =>
+      p.includes(name) ? p.filter((x) => x !== name) : [...p, name],
+    );
   return (
     <section className="mt-4 border-t border-slate-100 pt-3">
       <h3 className="text-sm font-semibold">Waiting updates</h3>
@@ -531,6 +568,18 @@ function WaitingUpdates({
         <ul className="mt-2 divide-y divide-slate-100 text-sm">
           {items.map((i) => (
             <li key={`${i.name}/${i.arch ?? ""}`} className="py-1.5">
+              {canAsk && !active && (
+                <input
+                  type="checkbox"
+                  className="mr-2 align-middle"
+                  aria-label={`Select ${i.name}`}
+                  checked={picked.includes(i.name)}
+                  disabled={
+                    !picked.includes(i.name) && picked.length >= MAX_PICKED
+                  }
+                  onChange={() => toggle(i.name)}
+                />
+              )}
               <span className="font-medium">
                 {windows && i.title ? i.title : i.name}
               </span>
@@ -606,6 +655,121 @@ function WaitingUpdates({
           Only the first {u.items.length} of {u.total} are listed.
         </p>
       )}
+      {isAdmin && isLinux && !windows && (
+        <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm">
+          <h4 className="font-semibold">Update now</h4>
+          {!machine.jobs_enabled ? (
+            <p className="mt-1 text-slate-600">
+              This machine has not been set up to take updates from VRAS. To
+              allow it, run{" "}
+              <code className="rounded bg-white px-1 font-mono text-xs">
+                sudo vras-agent allow-jobs
+              </code>{" "}
+              on it (agent 0.6.0 or newer). It is off unless you do.
+            </p>
+          ) : active ? (
+            <p className="mt-1 text-slate-700">
+              An update request is in progress:{" "}
+              <JobBadge status={active.status} />{" "}
+              <Link to="/jobs" className="text-sky-700 hover:underline">
+                See it on the Jobs page
+              </Link>
+              .
+            </p>
+          ) : (
+            <>
+              <p className="mt-1 text-slate-600">
+                Tick the updates to install, then ask. It only upgrades what you
+                tick (plus what those need), never restarts the machine, and
+                stops without changing anything if the update would install or
+                remove other packages, such as a new kernel.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  className="btn-primary"
+                  disabled={picked.length === 0 || ask.isPending}
+                  onClick={() => {
+                    setSent(null);
+                    setConfirm(true);
+                  }}
+                >
+                  Update selected now
+                  {picked.length > 0 && ` (${picked.length})`}
+                </button>
+                <button
+                  className="btn-secondary"
+                  disabled={picked.length === 0 || ask.isPending}
+                  onClick={() => {
+                    setSent(null);
+                    ask.mutate(true);
+                  }}
+                >
+                  Preview only
+                </button>
+                {picked.length >= MAX_PICKED && (
+                  <span className="text-xs text-slate-500">
+                    At most {MAX_PICKED} at a time.
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          {sent && (
+            <p role="status" className="mt-2 text-emerald-800">
+              {sent.dry_run
+                ? "Preview requested. The machine will simulate the update within about 5 minutes; the result appears on the Jobs page."
+                : sent.can_approve
+                  ? "Request saved. Approve it on the Jobs page to send it."
+                  : "Request saved. Another admin has to approve it on the Jobs page."}{" "}
+              <Link to="/jobs" className="text-sky-700 hover:underline">
+                Open Jobs
+              </Link>
+            </p>
+          )}
+          {ask.error && !confirm && (
+            <div className="mt-2">
+              <ErrorBox error={ask.error} />
+            </div>
+          )}
+        </div>
+      )}
+      {confirm && (
+        <Modal
+          title="Update these packages now?"
+          onClose={() => {
+            setConfirm(false);
+            ask.reset();
+          }}
+        >
+          <p className="text-sm text-slate-700">
+            <strong>{machine.display_name ?? machine.hostname}</strong> will be
+            asked to upgrade:
+          </p>
+          <p className="mt-1 font-mono text-xs">{picked.join(" ")}</p>
+          <p className="mt-2 text-sm text-slate-700">
+            This only saves a request. An admin must approve it on the Jobs page
+            (someone other than you, if your organization has more than one
+            admin) before anything reaches the machine.
+          </p>
+          {ask.error && (
+            <div className="mt-3">
+              <ErrorBox error={ask.error} />
+            </div>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <button className="btn-secondary" onClick={() => setConfirm(false)}>
+              Back
+            </button>
+            <button
+              className="btn-primary"
+              disabled={ask.isPending}
+              onClick={() => ask.mutate(false)}
+            >
+              {ask.isPending ? "Saving…" : "Save the request"}
+            </button>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }
@@ -629,6 +793,8 @@ function MachineDetails({
     queryKey: ["machine-updates", machine.agent_id],
     queryFn: () => api.machineUpdates(machine.agent_id),
   });
+  const { org } = useAuth();
+  const isAdmin = atLeast(org?.role, "admin");
   const none = <span className="text-slate-400">not reported</span>;
   return (
     <Modal title={name} onClose={onClose}>
@@ -729,7 +895,7 @@ function MachineDetails({
           )}
         </dl>
       )}
-      <WaitingUpdates query={upd} />
+      <WaitingUpdates query={upd} machine={machine} isAdmin={isAdmin} />
       <div className="mt-5 flex justify-end">
         <button className="btn-primary" onClick={onClose}>
           Close

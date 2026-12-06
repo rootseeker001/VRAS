@@ -35,9 +35,9 @@ _INSERT = text(
 )
 
 
-def nvd_products_for(source_package: str) -> list[str]:
-    """The NVD product names the matcher would look up for a distro source package."""
-    probe = PackageRef(uuid4(), source_package, "0", "dpkg")
+def nvd_products_for(source_package: str, install_source: str = "dpkg") -> list[str]:
+    """The NVD product names the matcher would look up for a distro source package (or an rpm's root name)."""
+    probe = PackageRef(uuid4(), source_package, "0", install_source)
     return sorted({c.product for c in candidates_for(probe)})
 
 
@@ -45,11 +45,12 @@ async def replace_distro_fixes(conn: AsyncConnection, distro: str, rows: list[Fi
     """Swap in a fresh copy of one distro's data (so fixes that were withdrawn disappear).
     Call inside a transaction. Returns how many rows ended up stored."""
     await conn.execute(text("DELETE FROM distro_fixes WHERE distro = :d"), {"d": distro})
+    install_source = "rpm" if distro == "rhel" else "dpkg"
     products: dict[str, list[str]] = {}
     for i in range(0, len(rows), 20000):
         payload = []
         for r in rows[i : i + 20000]:
-            prods = products.setdefault(r.source_package, nvd_products_for(r.source_package))
+            prods = products.setdefault(r.source_package, nvd_products_for(r.source_package, install_source))
             if prods:  # e.g. a one-letter or generic name the matcher refuses to look up
                 payload.append({"distro": r.distro, "source_package": r.source_package, "cve_id": r.cve_id,
                                 "fixes": r.fixes, "products": prods})  # fmt: skip

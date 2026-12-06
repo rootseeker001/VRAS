@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
+import { atLeast } from "../lib/format";
 import { InviteList } from "./Invites";
 
 const NAV = [
@@ -20,9 +21,13 @@ const NAV = [
 
 export function Layout() {
   const { me, org, selectOrg, signOut } = useAuth();
-  const nav = me?.is_platform_admin
-    ? [...NAV, { to: "/admin", label: "Owner console" }]
+  const isAdmin = atLeast(org?.role, "admin");
+  const base = isAdmin
+    ? [...NAV.slice(0, 4), { to: "/jobs", label: "Jobs" }, ...NAV.slice(4)]
     : NAV;
+  const nav = me?.is_platform_admin
+    ? [...base, { to: "/admin", label: "Owner console" }]
+    : base;
   return (
     <div className="min-h-screen md:flex">
       <aside className="relative bg-slate-900 text-slate-200 md:min-h-screen md:w-56 md:shrink-0 print:hidden">

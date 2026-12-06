@@ -74,6 +74,82 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/v1/agents/jobs/key:
+    get:
+      tags:
+      - Agent
+      summary: Job Public Key
+      description: The public key that approved jobs are signed with. The agent pins it when its owner
+        runs 'allow-jobs'.
+      operationId: job_public_key_api_v1_agents_jobs_key_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobKeyOut'
+      security:
+      - HTTPBearer: []
+  /api/v1/agents/jobs/claim:
+    post:
+      tags:
+      - Agent
+      summary: Claim Job
+      description: The agent asks "anything for me?". It also tells us whether its owner has opted in.
+      operationId: claim_job_api_v1_agents_jobs_claim_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobClaimIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobClaimOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/agents/jobs/{job_id}/result:
+    post:
+      tags:
+      - Agent
+      summary: Job Result
+      operationId: job_result_api_v1_agents_jobs__job_id__result_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Job Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobResultIn'
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/dashboard/summary:
     get:
       tags:
@@ -699,6 +775,193 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GroupOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/jobs:
+    get:
+      tags:
+      - Jobs
+      summary: List Jobs
+      operationId: list_jobs_api_v1_jobs_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Agent Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Jobs
+      summary: Create Job
+      description: Ask a machine to install named updates now. A preview (dry_run) is approved at once;
+        a real run waits for approval.
+      operationId: create_job_api_v1_jobs_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/jobs/{job_id}/approve:
+    post:
+      tags:
+      - Jobs
+      summary: Approve Job
+      operationId: approve_job_api_v1_jobs__job_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Job Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/jobs/{job_id}/reject:
+    post:
+      tags:
+      - Jobs
+      summary: Reject Job
+      operationId: reject_job_api_v1_jobs__job_id__reject_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Job Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/jobs/{job_id}/cancel:
+    post:
+      tags:
+      - Jobs
+      summary: Cancel Job
+      operationId: cancel_job_api_v1_jobs__job_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Job Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobOut'
         '422':
           description: Validation Error
           content:
@@ -3549,6 +3812,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/UpdatesIn'
           - type: 'null'
+        jobs_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Jobs Enabled
       type: object
       required:
       - packages
@@ -3625,6 +3893,245 @@ components:
       - created_at
       - expires_at
       title: InviteOut
+    JobClaimIn:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+      type: object
+      title: JobClaimIn
+    JobClaimOut:
+      properties:
+        job:
+          anyOf:
+          - $ref: '#/components/schemas/JobForAgent'
+          - type: 'null'
+      type: object
+      title: JobClaimOut
+    JobCreate:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        packages:
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Packages
+        dry_run:
+          type: boolean
+          title: Dry Run
+          default: false
+      type: object
+      required:
+      - agent_id
+      - packages
+      title: JobCreate
+    JobForAgent:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        payload:
+          type: string
+          title: Payload
+        signature:
+          type: string
+          title: Signature
+      type: object
+      required:
+      - id
+      - payload
+      - signature
+      title: JobForAgent
+    JobKeyOut:
+      properties:
+        public_key:
+          type: string
+          title: Public Key
+      type: object
+      required:
+      - public_key
+      title: JobKeyOut
+    JobOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+        kind:
+          type: string
+          const: upgrade_packages
+          title: Kind
+        packages:
+          items:
+            type: string
+          type: array
+          title: Packages
+        dry_run:
+          type: boolean
+          title: Dry Run
+        status:
+          type: string
+          enum:
+          - pending_approval
+          - approved
+          - running
+          - succeeded
+          - failed
+          - rejected
+          - cancelled
+          - expired
+          title: Status
+        requested_by_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requested By Email
+        approved_by_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved By Email
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        approved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Approved At
+        started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Started At
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Expires At
+        can_approve:
+          type: boolean
+          title: Can Approve
+          default: false
+        result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Result
+      type: object
+      required:
+      - id
+      - agent_id
+      - hostname
+      - kind
+      - packages
+      - dry_run
+      - status
+      - requested_by_email
+      - approved_by_email
+      - created_at
+      - approved_at
+      - started_at
+      - finished_at
+      - expires_at
+      title: JobOut
+    JobPackageResult:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          title: Name
+        before:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: Before
+        after:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+          title: After
+      type: object
+      required:
+      - name
+      title: JobPackageResult
+    JobResultIn:
+      properties:
+        status:
+          type: string
+          enum:
+          - succeeded
+          - failed
+          title: Status
+        summary:
+          type: string
+          maxLength: 500
+          title: Summary
+          default: ''
+        packages:
+          items:
+            $ref: '#/components/schemas/JobPackageResult'
+          type: array
+          maxItems: 20
+          title: Packages
+          default: []
+        output:
+          type: string
+          maxLength: 20000
+          title: Output
+          default: ''
+        reboot_required:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Reboot Required
+      type: object
+      required:
+      - status
+      title: JobResultIn
+    JobsResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/JobOut'
+          type: array
+          title: Items
+        jobs_configured:
+          type: boolean
+          title: Jobs Configured
+      type: object
+      required:
+      - items
+      - jobs_configured
+      title: JobsResponse
     Lifecycle:
       properties:
         name:
@@ -3709,6 +4216,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/UpdateSummary'
           - type: 'null'
+        jobs_enabled:
+          type: boolean
+          title: Jobs Enabled
+          default: false
         risk_summary:
           $ref: '#/components/schemas/RiskSummary'
       type: object

@@ -6,6 +6,8 @@ import type {
   ApiKeyCreated,
   Group,
   Hardware,
+  Job,
+  JobsResponse,
   MachineUpdates,
   Webhook,
   WebhookInput,
@@ -219,6 +221,13 @@ export const api = {
     request<Hardware | null>("GET", `/machines/${id}/hardware`),
   machineUpdates: (id: string) =>
     request<MachineUpdates | null>("GET", `/machines/${id}/updates`),
+  jobs: (agent_id?: string) =>
+    request<JobsResponse>("GET", `/jobs${buildQuery({ agent_id })}`),
+  createJob: (agent_id: string, packages: string[], dry_run: boolean) =>
+    request<Job>("POST", "/jobs", { agent_id, packages, dry_run }),
+  approveJob: (id: string) => request<Job>("POST", `/jobs/${id}/approve`),
+  rejectJob: (id: string) => request<Job>("POST", `/jobs/${id}/reject`),
+  cancelJob: (id: string) => request<Job>("POST", `/jobs/${id}/cancel`),
   renameMachine: (id: string, display_name: string | null) =>
     request<Machine>("PATCH", `/machines/${id}`, { display_name }),
   deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),

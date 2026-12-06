@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.schemas.api import MachineUpdatesOut, PendingFinding, PendingUpdateOut, UpdatesIn
 from app.services.groups import add_group_filter
-from app.services.versions import dpkg_compare
+from app.services.versions import distro_compare
 
 SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 MAX_CLEARS_SHOWN = 20  # CVE ids listed per update; the count is always exact
@@ -132,22 +132,24 @@ def link_cves(cve_ids: list[str], agent_id: UUID, by_cve: dict) -> list:
     return sorted(hits, key=lambda r: (-float(r.final_score), r.cve_id))
 
 
-def link(available_version: str, rows: list) -> tuple[list, int]:
-    """(findings the update is known to clear, number of other open findings on the same package)."""
+def link(available_version: str, rows: list, manager: str = "apt") -> tuple[list, int]:
+    """(findings the update is known to clear, number of other open findings on the same package).
+    `manager` picks the version comparison: apt uses dpkg's, dnf and yum use rpm's."""
+    compare = distro_compare("rpm" if manager in ("dnf", "yum") else "dpkg")
     clears, related = [], 0
     for r in rows:
-        if r.fix_source == "distro" and r.fixed_version and dpkg_compare(available_version, r.fixed_version) >= 0:
+        if r.fix_source == "distro" and r.fixed_version and compare(available_version, r.fixed_version) >= 0:
             clears.append(r)
         else:
             related += 1
     return clears, related
 
 
-def _out(u, rows: list, by_cve: dict | None = None, agent_id: UUID | None = None) -> PendingUpdateOut:
+def _out(u, rows: list, by_cve: dict | None = None, agent_id: UUID | None = None, manager: str = "apt") -> PendingUpdateOut:
     if u.cve_ids:
         clears, related = link_cves(list(u.cve_ids), agent_id, by_cve or {}), 0
     else:
-        clears, related = link(u.available_version, rows)
+        clears, related = link(u.available_version, rows, manager)
     return PendingUpdateOut(
         name=u.name,
         arch=u.arch or None,
@@ -193,7 +195,7 @@ async def for_machine(conn: AsyncConnection, org_id: UUID, agent_id: UUID) -> Ma
     ).all()
     linked = await findings_by_package(conn, org_id, agent_id)
     by_cve = await findings_by_cve(conn, org_id, agent_id)
-    items = sorted((_out(u, linked.get((agent_id, u.name), []), by_cve, agent_id) for u in updates), key=_sort_key)
+    items = sorted((_out(u, linked.get((agent_id, u.name), []), by_cve, agent_id, check.manager) for u in updates), key=_sort_key)
     return MachineUpdatesOut(
         agent_id=agent_id,
         manager=check.manager,

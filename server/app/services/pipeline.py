@@ -17,14 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.config import Settings, get_settings
 from app.services import notifier, webhooks
 from app.services.cpe import parse_cpe23
-from app.services.distro import drop_fixed, fixed_version, parse_distro
+from app.services.distro import drop_fixed, find_entry, fixed_version, lookup_names, parse_distro
 from app.services.matcher import (
     CpeRow,
     PackageRef,
     candidate_products,
     group_by_source,
     match_all,
-    source_name,
     upstream_fixes,
 )
 from app.services.scoring import compute_score, meets_threshold, severity_for
@@ -200,9 +199,9 @@ def _pick_fix(
     upstream: dict[str, str],
 ) -> tuple[str | None, str | None]:
     """(fixed version, where it came from). The distro's exact package version beats NVD's upstream one."""
-    if distro and pkg.install_source == "dpkg":
-        entry = distro_fixes.get((source_name(pkg), cve_id))
-        version = fixed_version(entry, distro.releases) if entry else None
+    if distro and pkg.install_source == distro.family:
+        entry = find_entry(pkg, cve_id, distro_fixes)
+        version = fixed_version(entry, distro.releases, pkg.effective_version, distro.family) if entry else None
         if version:
             return version, "distro"
     if cve_id in upstream:
@@ -279,7 +278,7 @@ async def process_agent(
         distro = parse_distro(agent.os_version)
         if distro and matches:
             matched = {by_id[i] for i in matches}
-            sources = {source_name(p) for p in matched if p.install_source == "dpkg"}
+            sources = {n for p in matched if p.install_source == distro.family for n in lookup_names(p)}
             if sources:
                 distro_fixes = await _load_distro_fixes(conn, distro.id, sources)
                 matches, suppressed = drop_fixed(by_id, matches, distro_fixes, distro)

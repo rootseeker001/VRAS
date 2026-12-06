@@ -1,0 +1,264 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth/AuthProvider";
+import { JobBadge } from "../components/JobBadge";
+import {
+  EmptyState,
+  ErrorBox,
+  Modal,
+  PageHeader,
+  Spinner,
+} from "../components/ui";
+import { api } from "../lib/api";
+import { atLeast, timeAgo } from "../lib/format";
+import { JOB_ACTIVE, type Job } from "../lib/types";
+
+type Action = { kind: "approve" | "reject" | "cancel"; job: Job };
+
+const ACTION_TEXT: Record<Action["kind"], { title: string; button: string }> = {
+  approve: { title: "Approve this update", button: "Approve and send" },
+  reject: { title: "Reject this request", button: "Reject" },
+  cancel: { title: "Cancel this request", button: "Cancel the request" },
+};
+
+function JobDetails({ job }: { job: Job }) {
+  const r = job.result;
+  return (
+    <div className="mt-2 space-y-2 rounded bg-slate-50 p-3 text-xs text-slate-700">
+      <div>
+        Asked by {job.requested_by_email ?? "someone"} {timeAgo(job.created_at)}
+        {job.approved_by_email &&
+          ` · approved by ${job.approved_by_email} ${timeAgo(job.approved_at)}`}
+        {job.expires_at &&
+          job.status === "approved" &&
+          ` · the machine has until ${new Date(job.expires_at).toLocaleTimeString()} to pick it up`}
+      </div>
+      {r ? (
+        <>
+          <p className="font-medium text-slate-900">{r.summary}</p>
+          {r.packages.length > 0 && (
+            <ul className="space-y-0.5">
+              {r.packages.map((p) => (
+                <li key={p.name}>
+                  <span className="font-mono">{p.name}</span>: {p.before ?? "?"}
+                  {p.after && p.after !== p.before ? ` → ${p.after}` : ""}
+                  {p.after && p.after === p.before && " (unchanged)"}
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.reboot_required === true && (
+            <p className="font-medium text-amber-800">
+              The machine now needs a restart. VRAS never restarts a machine for
+              you.
+            </p>
+          )}
+          {r.output && (
+            <details>
+              <summary className="cursor-pointer text-sky-700">
+                Show the package manager&rsquo;s output (last part)
+              </summary>
+              <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white p-2 font-mono">
+                {r.output}
+              </pre>
+            </details>
+          )}
+        </>
+      ) : (
+        <p>No result yet.</p>
+      )}
+    </div>
+  );
+}
+
+export function Jobs() {
+  const { org } = useAuth();
+  const qc = useQueryClient();
+  const isAdmin = atLeast(org?.role, "admin");
+  const [action, setAction] = useState<Action | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  const q = useQuery({
+    queryKey: ["jobs", org?.id],
+    queryFn: () => api.jobs(),
+    enabled: isAdmin,
+    // While something is moving, look often; otherwise only occasionally.
+    refetchInterval: (query) =>
+      query.state.data?.items.some((j) => JOB_ACTIVE.includes(j.status))
+        ? 10_000
+        : 60_000,
+  });
+  const act = useMutation({
+    mutationFn: ({ kind, job }: Action) =>
+      kind === "approve"
+        ? api.approveJob(job.id)
+        : kind === "reject"
+          ? api.rejectJob(job.id)
+          : api.cancelJob(job.id),
+    onSuccess: () => {
+      setAction(null);
+      void qc.invalidateQueries({ queryKey: ["jobs"] });
+    },
+  });
+
+  if (!isAdmin) {
+    return (
+      <>
+        <PageHeader title="Jobs" />
+        <EmptyState title="Only admins can see this page" />
+      </>
+    );
+  }
+  const items = q.data?.items ?? [];
+  return (
+    <>
+      <PageHeader
+        title="Jobs"
+        subtitle="Update requests for your machines: who asked, who approved, and what happened."
+      />
+      {q.data && !q.data.jobs_configured && (
+        <div
+          role="note"
+          className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          Update-now is not switched on for this VRAS server yet: it needs a
+          signing key (see the Runbook, &ldquo;Update-now jobs&rdquo;).
+        </div>
+      )}
+      <p className="mb-4 text-sm text-slate-600">
+        To ask for an update, open{" "}
+        <Link to="/machines" className="text-sky-700 hover:underline">
+          Machines
+        </Link>
+        , choose <strong>Details</strong> on a Linux machine that has been set
+        up for it, tick the updates and press{" "}
+        <strong>Update selected now</strong>. Each request must be approved
+        here; with more than one admin, someone other than the person who asked
+        has to approve it. Machines only run approved requests, only upgrade the
+        packages named, and never restart.
+      </p>
+      {q.isLoading ? (
+        <Spinner />
+      ) : q.error ? (
+        <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
+      ) : items.length === 0 ? (
+        <EmptyState title="No update requests yet" />
+      ) : (
+        <ul className="card divide-y divide-slate-100">
+          {items.map((j) => (
+            <li key={j.id} className="p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{j.hostname}</span>
+                    <JobBadge status={j.status} />
+                    {j.dry_run && (
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+                        preview only
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 font-mono text-xs text-slate-600">
+                    {j.packages.join(" ")}
+                  </div>
+                  <button
+                    className="mt-1 text-xs text-sky-700 hover:underline"
+                    onClick={() => setOpen(open === j.id ? null : j.id)}
+                  >
+                    {open === j.id ? "Hide details" : "Details"}
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  {j.status === "pending_approval" &&
+                    (j.can_approve ? (
+                      <button
+                        className="btn-primary"
+                        onClick={() => setAction({ kind: "approve", job: j })}
+                      >
+                        Approve
+                      </button>
+                    ) : (
+                      <span className="self-center text-xs text-slate-500">
+                        Another admin has to approve
+                      </span>
+                    ))}
+                  {j.status === "pending_approval" && (
+                    <button
+                      className="btn-secondary"
+                      onClick={() => setAction({ kind: "reject", job: j })}
+                    >
+                      Reject
+                    </button>
+                  )}
+                  {(j.status === "pending_approval" ||
+                    j.status === "approved") && (
+                    <button
+                      className="btn-secondary"
+                      onClick={() => setAction({ kind: "cancel", job: j })}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+              {open === j.id && <JobDetails job={j} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {action && (
+        <Modal
+          title={ACTION_TEXT[action.kind].title}
+          onClose={() => {
+            setAction(null);
+            act.reset();
+          }}
+        >
+          <p className="text-sm text-slate-700">
+            {action.kind === "approve" ? (
+              <>
+                <strong>{action.job.hostname}</strong> will upgrade{" "}
+                <span className="font-mono">
+                  {action.job.packages.join(" ")}
+                </span>{" "}
+                within about 5 minutes. It will not restart, and it stops
+                without changing anything if the update would install or remove
+                other packages.
+                {action.job.requested_by_email && (
+                  <> Requested by {action.job.requested_by_email}.</>
+                )}
+              </>
+            ) : (
+              <>
+                {action.kind === "reject" ? "Reject" : "Cancel"} the request for{" "}
+                <strong>{action.job.hostname}</strong> (
+                <span className="font-mono">
+                  {action.job.packages.join(" ")}
+                </span>
+                )?
+              </>
+            )}
+          </p>
+          {act.error && (
+            <div className="mt-3">
+              <ErrorBox error={act.error} />
+            </div>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <button className="btn-secondary" onClick={() => setAction(null)}>
+              Back
+            </button>
+            <button
+              className="btn-primary"
+              disabled={act.isPending}
+              onClick={() => act.mutate(action)}
+            >
+              {act.isPending ? "Working…" : ACTION_TEXT[action.kind].button}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}

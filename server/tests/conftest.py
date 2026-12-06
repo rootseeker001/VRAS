@@ -33,6 +33,7 @@ os.environ.update(
         "RESEND_API_KEY": "",
         "CELERY_ENABLED": "false",
         "APP_ENV": "test",
+        "JOB_SIGNING_KEY": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",  # 32 bytes of 0x01: a throwaway test key
     }
 )
 

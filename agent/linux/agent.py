@@ -8,10 +8,18 @@ from __future__ import annotations
 import platform
 import sys
 
+from agent.linux import jobs as linux_jobs
 from agent.linux.collectors import dpkg, hardware, pip, rpm, system, updates
+from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
 
 COLLECTORS = [dpkg.collect, rpm.collect, pip.collect, system.collect]
+JOBS = JobsSupport(
+    executor=linux_jobs.upgrade,
+    install_timer=linux_jobs.install_timer,
+    remove_timer=linux_jobs.remove_timer,
+    is_privileged=linux_jobs.is_root,
+)
 
 
 def os_version() -> str:
@@ -26,4 +34,4 @@ def os_version() -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "linux", os_version, hardware=hardware.collect, updates=updates.collect))
+    sys.exit(main(COLLECTORS, "linux", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS))

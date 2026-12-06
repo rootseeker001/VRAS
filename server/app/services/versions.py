@@ -173,3 +173,99 @@ def dpkg_compare(a: str, b: str) -> int:
     if ea != eb:
         return -1 if ea < eb else 1
     return _dpkg_cmp_part(ua, ub) or _dpkg_cmp_part(ra, rb)
+
+
+# ---------------------------------------------------------------- RPM (Red Hat family)
+
+
+def _alnum(c: str) -> bool:
+    return c.isascii() and c.isalnum()
+
+
+def rpmvercmp(a: str, b: str) -> int:
+    """Compare two version or release strings exactly like rpm's own `rpmvercmp`. -1, 0 or 1.
+
+    Runs of digits and runs of letters are compared in turn (numbers numerically; a number is newer than letters);
+    '~' sorts before everything (pre-releases), '^' after the end but before anything else (snapshots)."""
+    if a == b:
+        return 0
+    i = j = 0
+    while i < len(a) or j < len(b):
+        while i < len(a) and not _alnum(a[i]) and a[i] not in "~^":
+            i += 1
+        while j < len(b) and not _alnum(b[j]) and b[j] not in "~^":
+            j += 1
+        ta, tb = i < len(a) and a[i] == "~", j < len(b) and b[j] == "~"
+        if ta or tb:
+            if not ta:
+                return 1
+            if not tb:
+                return -1
+            i += 1
+            j += 1
+            continue
+        ca, cb = i < len(a) and a[i] == "^", j < len(b) and b[j] == "^"
+        if ca or cb:
+            if i >= len(a):
+                return -1
+            if j >= len(b):
+                return 1
+            if not ca:
+                return 1
+            if not cb:
+                return -1
+            i += 1
+            j += 1
+            continue
+        if not (i < len(a) and j < len(b)):
+            break
+        isnum = a[i].isdigit() and a[i].isascii()
+        pick = (lambda c: c.isascii() and c.isdigit()) if isnum else (lambda c: c.isascii() and c.isalpha())
+        si = i
+        while i < len(a) and pick(a[i]):
+            i += 1
+        sj = j
+        while j < len(b) and pick(b[j]):
+            j += 1
+        seg_a, seg_b = a[si:i], b[sj:j]
+        if not seg_a:
+            return -1  # cannot happen (we are on an alphanumeric character), kept as rpm has it
+        if not seg_b:
+            return 1 if isnum else -1  # a number is newer than letters
+        if isnum:
+            seg_a, seg_b = seg_a.lstrip("0"), seg_b.lstrip("0")
+            if len(seg_a) != len(seg_b):
+                return 1 if len(seg_a) > len(seg_b) else -1
+        if seg_a != seg_b:
+            return 1 if seg_a > seg_b else -1
+    if i >= len(a) and j >= len(b):
+        return 0
+    return 1 if i < len(a) else -1
+
+
+def _rpm_split(v: str) -> tuple[int | None, str, str]:
+    """'1:3.0.7-28.el9' -> (1, '3.0.7', '28.el9'); the epoch is None when the string has none."""
+    v = v.strip()
+    epoch = None
+    head, sep, rest = v.partition(":")
+    if sep and head.isdigit():
+        epoch, v = int(head), rest
+    version, _, release = v.partition("-")
+    return epoch, version, release
+
+
+def rpm_compare(a: str, b: str) -> int:
+    """Compare two RPM versions (epoch:version-release). -1, 0 or 1.
+
+    The agent reports `version-release` without the epoch, while errata carry it. A package's epoch does not
+    change between releases of one distribution, so epochs are compared only when BOTH sides have one."""
+    ea, va, ra = _rpm_split(a)
+    eb, vb, rb = _rpm_split(b)
+    if ea is not None and eb is not None and ea != eb:
+        return -1 if ea < eb else 1
+    return rpmvercmp(va, vb) or rpmvercmp(ra, rb)
+
+
+def distro_compare(install_source: str):
+    """The version comparison a distribution's own packages use."""
+    return rpm_compare if install_source == "rpm" else dpkg_compare

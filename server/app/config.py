@@ -49,6 +49,15 @@ class Settings(BaseSettings):
     debian_tracker_url: str = "https://security-tracker.debian.org/tracker/data/json"
     # A checkout of github.com/canonical/ubuntu-security-notices (the daily workflow creates one)
     ubuntu_osv_dir: str = ""
+    # A folder holding OSV.dev's AlmaLinux and Rocky Linux exports (AlmaLinux.zip, Rocky_Linux.zip); the workflow downloads them
+    rhel_osv_dir: str = ""
+
+    # Job channel (item 13): base64 of a 32-byte Ed25519 seed. Make one with `python -m app.cli gen-job-key`.
+    # Empty = jobs are switched off (creating one answers 503).
+    job_signing_key: str = ""
+    job_valid_hours: int = 2  # an approved job must be picked up within this time or it expires
+    job_approval_hours: int = 24  # a request nobody approves expires after this
+    jobs_keep_days: int = 180
 
     # Risk score: cvss*w_cvss + epss*w_epss + (exploit ? w_exploit : 0), capped at 100
     w_cvss: float = 7.0

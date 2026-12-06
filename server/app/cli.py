@@ -6,6 +6,7 @@
     python -m app.cli sync kev             # CISA known-exploited CVEs (also public-exploit flags)
     python -m app.cli sync debian          # Debian security tracker (which releases already fixed what)
     python -m app.cli sync ubuntu          # Ubuntu fixes; needs UBUNTU_OSV_DIR (a checkout of canonical/ubuntu-security-notices)
+    python -m app.cli sync rhel            # Red Hat family fixes (RHEL, Alma, Rocky); needs RHEL_OSV_DIR (the OSV AlmaLinux and Rocky Linux zips)
     python -m app.cli sync all             # everything above in the right order, then rescore
     python -m app.cli rescore              # re-run matching for every machine
     python -m app.cli digest               # e-mail each organization's admins their weekly summary
@@ -73,9 +74,21 @@ async def _run(args: argparse.Namespace) -> int:
                     return 2
                 else:
                     print("ubuntu: skipped (UBUNTU_OSV_DIR not set)")
+            if args.feed in ("rhel", "all"):
+                if settings.rhel_osv_dir:
+                    print("rhel:", await sync.sync_rhel(engine, settings), "fix records")
+                elif args.feed == "rhel":
+                    print("RHEL_OSV_DIR is not set (see server/.env.example)", file=sys.stderr)
+                    return 2
+                else:
+                    print("rhel: skipped (RHEL_OSV_DIR not set)")
         if args.feed == "all":
             print(f"rescored {await rescore_all(engine, settings)} machine(s)")
             print(f"pruned {await prune_history(engine, settings)} old history row(s)")
+            from app.services.agent_jobs import prune as prune_jobs
+
+            async with engine.begin() as conn:
+                print(f"pruned {await prune_jobs(conn, settings.jobs_keep_days)} old job(s)")
         return 0
     finally:
         await engine.dispose()
@@ -85,13 +98,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("sync", help="download threat-intel feeds")
-    s.add_argument("feed", choices=["nvd", "epss", "exploitdb", "kev", "debian", "ubuntu", "all"])
+    s.add_argument("feed", choices=["nvd", "epss", "exploitdb", "kev", "debian", "ubuntu", "rhel", "all"])
     s.add_argument("--full", action="store_true", help="re-download all CVEs, not just changes")
     sub.add_parser("rescore", help="recompute findings for every machine")
+    sub.add_parser("gen-job-key", help="make a signing key for update-now jobs (JOB_SIGNING_KEY)")
     sub.add_parser("check-stale", help="send webhook alerts for machines that stopped reporting")
     sub.add_parser("send-reports", help="e-mail the saved reports that are due today")
     sub.add_parser("digest", help="e-mail each organization's admins a weekly summary")
     args = parser.parse_args(argv)
+    if args.command == "gen-job-key":
+        from app.services.signing import generate
+
+        seed, public = generate()
+        print("Set this on the VRAS API (Render > Environment) as JOB_SIGNING_KEY. Keep it secret; do not commit it:")
+        print(f"  JOB_SIGNING_KEY={seed}")
+        print(f"(matching public key, which agents pin: {public})")
+        return 0
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     return asyncio.run(_run(args))
 

@@ -143,6 +143,7 @@ def submit_inventory(
     packages: Sequence[Package],
     system: dict | None = None,
     updates: dict | None = None,
+    jobs_enabled: bool | None = None,
     *,
     collected_at: datetime | None = None,
     http: httpx.Client | None = None,
@@ -161,6 +162,8 @@ def submit_inventory(
         body["system"] = system
     if updates is not None:  # an empty list is an answer ("nothing pending"), so only None is left out
         body["updates"] = updates
+    if jobs_enabled is not None:  # Linux agents say whether their owner opted in to update-now jobs
+        body["jobs_enabled"] = jobs_enabled
     owns_client = http is None
     http = http or _client()
     try:
@@ -176,3 +179,78 @@ def submit_inventory(
         if owns_client:
             http.close()
     return resp.json()
+
+
+# ---- update-now jobs ----
+
+
+def _agent_headers(cfg: AgentConfig) -> dict:
+    return {"Authorization": f"Bearer {cfg.agent_token}"}
+
+
+def fetch_job_key(cfg: AgentConfig, *, http: httpx.Client | None = None) -> str:
+    """The server's job-signing public key (base64). Asked for once, when the owner runs 'allow-jobs'."""
+    check_url(cfg.server_url, cfg.allow_insecure)
+    owns_client = http is None
+    http = http or _client()
+    try:
+        try:
+            resp = http.get(f"{cfg.server_url.rstrip('/')}/agents/jobs/key", headers=_agent_headers(cfg))
+        except httpx.TransportError as exc:
+            raise ServerError(f"network error: {exc.__class__.__name__}") from exc
+        if resp.status_code in (401, 403):
+            raise AuthError(f"HTTP {resp.status_code}: {_detail(resp)}")
+        if resp.status_code == 503:
+            raise ServerError("This VRAS server has not switched on update-now jobs (no signing key is set).")
+        if resp.status_code >= 400:
+            raise ServerError(f"HTTP {resp.status_code}: {_detail(resp)}")
+        key = resp.json().get("public_key")
+    finally:
+        if owns_client:
+            http.close()
+    if not isinstance(key, str) or not key:
+        raise ServerError("The server did not return a signing key")
+    return key
+
+
+def claim_job(
+    cfg: AgentConfig,
+    *,
+    http: httpx.Client | None = None,
+    max_attempts: int = 3,
+    sleep: Callable[[float], None] | None = None,
+) -> dict | None:
+    """Ask whether an approved job is waiting. Returns {id, payload, signature} or None."""
+    check_url(cfg.server_url, cfg.allow_insecure)
+    owns_client = http is None
+    http = http or _client()
+    try:
+        resp = _post(http, f"{cfg.server_url.rstrip('/')}/agents/jobs/claim", {"enabled": True},
+                     headers=_agent_headers(cfg), max_attempts=max_attempts, sleep=sleep or time.sleep)  # fmt: skip
+    finally:
+        if owns_client:
+            http.close()
+    job = resp.json().get("job")
+    if job is not None and not all(isinstance(job.get(k), str) for k in ("id", "payload", "signature")):
+        raise ServerError("The server sent a job in a shape this agent does not understand")
+    return job
+
+
+def post_job_result(
+    cfg: AgentConfig,
+    job_id: str,
+    body: dict,
+    *,
+    http: httpx.Client | None = None,
+    max_attempts: int = 5,
+    sleep: Callable[[float], None] | None = None,
+) -> None:
+    check_url(cfg.server_url, cfg.allow_insecure)
+    owns_client = http is None
+    http = http or _client()
+    try:
+        _post(http, f"{cfg.server_url.rstrip('/')}/agents/jobs/{job_id}/result", body,
+              headers=_agent_headers(cfg), max_attempts=max_attempts, sleep=sleep or time.sleep)  # fmt: skip
+    finally:
+        if owns_client:
+            http.close()

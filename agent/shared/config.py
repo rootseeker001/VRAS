@@ -23,6 +23,10 @@ class AgentConfig:
     agent_id: str
     agent_token: str
     allow_insecure: bool = False
+    # Update-now jobs (agent 0.6.0): off unless the machine's owner ran 'allow-jobs', which pins the server's
+    # signing key here. Both are needed before the agent will even ask for a job.
+    jobs_enabled: bool = False
+    job_public_key: str = ""
 
 
 def default_path() -> Path:
@@ -63,6 +67,8 @@ def load(path: Path | None = None) -> AgentConfig:
             agent_id=data["agent_id"],
             agent_token=data["agent_token"],
             allow_insecure=bool(data.get("allow_insecure", False)),
+            jobs_enabled=bool(data.get("jobs_enabled", False)),
+            job_public_key=str(data.get("job_public_key", "")),
         )
     except KeyError as exc:
         raise ConfigError(f"Agent config at {path} is missing {exc}") from exc

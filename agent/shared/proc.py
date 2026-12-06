@@ -44,3 +44,33 @@ def run_command(
         log.warning("command failed (%s): %s", proc.returncode, args[0])
         return None
     return proc.stdout
+
+
+def run_capture(
+    args: Sequence[str], timeout: int = 1800, *, env: Mapping[str, str] | None = None
+) -> tuple[int | None, str]:
+    """Run a command that CHANGES the machine and return (exit code, stdout+stderr as one text).
+
+    The exit code is None when the command is missing or ran out of time. On a timeout the command is asked to stop
+    (SIGTERM, so apt/dpkg can leave their databases in order) and only killed if it ignores that for a minute.
+    """
+    try:
+        proc = subprocess.Popen(
+            list(args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+            env={**os.environ, **env} if env else None,
+        )  # fmt: skip
+    except FileNotFoundError:
+        return None, f"command not found: {args[0]}"
+    except OSError as exc:
+        return None, f"could not start {args[0]}: {exc}"
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        return proc.returncode, out or ""
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        try:
+            out, _ = proc.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, _ = proc.communicate()
+        return None, (out or "") + f"\n[stopped: still running after {timeout} seconds]"

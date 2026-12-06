@@ -3,6 +3,8 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
+from uuid import UUID
+
 from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -10,12 +12,16 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import get_conn
 from app.deps import AgentCtx, current_agent
 from app.errors import ApiError
-from app.services import audit, hardware, updates
+from app.services import agent_jobs, audit, hardware, signing, updates
 from app.schemas.api import (
     AgentRegisterRequest,
     AgentRegisterResponse,
     InventorySubmitRequest,
     InventorySubmitResponse,
+    JobClaimIn,
+    JobClaimOut,
+    JobKeyOut,
+    JobResultIn,
 )
 from app.security import AGENT_TOKEN_PREFIX, hash_token, new_token
 from app.services.jobs import dispatch_processing
@@ -116,9 +122,38 @@ async def submit_inventory(
         await hardware.save(conn, agent.agent_id, agent.org_id, body.system)
     if body.updates is not None:
         await updates.save(conn, agent.agent_id, agent.org_id, body.updates)
+    if body.jobs_enabled is not None:
+        await conn.execute(text("UPDATE agents SET jobs_enabled = :j WHERE id = :a"), {"j": body.jobs_enabled, "a": agent.agent_id})
     dispatch_processing(background, agent.agent_id)
     return InventorySubmitResponse(
         snapshot_id=result.snapshot_id,
         packages_received=len(body.packages),
         message="Inventory accepted. Risk scores will be updated within 60 seconds.",
     )
+
+
+@router.get("/agents/jobs/key", response_model=JobKeyOut)
+async def job_public_key(agent: AgentCtx = Depends(current_agent)) -> JobKeyOut:
+    """The public key that approved jobs are signed with. The agent pins it when its owner runs 'allow-jobs'."""
+    return JobKeyOut(public_key=signing.public_key_b64())
+
+
+@router.post("/agents/jobs/claim", response_model=JobClaimOut)
+async def claim_job(
+    body: JobClaimIn,
+    agent: AgentCtx = Depends(current_agent),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
+) -> JobClaimOut:
+    """The agent asks "anything for me?". It also tells us whether its owner has opted in."""
+    job = await agent_jobs.claim(conn, agent.agent_id, agent.org_id, body.enabled)
+    return JobClaimOut(job=job)
+
+
+@router.post("/agents/jobs/{job_id}/result", status_code=204)
+async def job_result(
+    job_id: UUID,
+    body: JobResultIn,
+    agent: AgentCtx = Depends(current_agent),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
+) -> None:
+    await agent_jobs.record_result(conn, agent.agent_id, agent.org_id, job_id, body)

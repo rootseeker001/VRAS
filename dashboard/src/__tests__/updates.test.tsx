@@ -39,6 +39,7 @@ const machine = (
   risk_summary: { critical: 0, high: 0, medium: 0, low: 0 },
   lifecycle: null,
   updates: u,
+  jobs_enabled: false,
 });
 
 const machineUpdates = vi.fn(async (id: string) => {

@@ -3,11 +3,16 @@
 #
 #   sudo VRAS_SERVER=https://your-app.onrender.com/api/v1 \
 #        VRAS_ORG_TOKEN=vras_org_xxxxxxxx \
-#        ./install.sh [path/to/vras-agent]
+#        ./install.sh [--allow-jobs] [path/to/vras-agent]
 #
 # What it does: installs the binary, registers this machine, and schedules an
 # hourly inventory run with a systemd timer (random 0-5 min delay so a fleet
 # doesn't hit the server at the same second).
+#
+# --allow-jobs additionally opts this machine in to "update now" from the VRAS
+# dashboard: it pins the server's signing key and starts a 5-minute timer that
+# asks for jobs an administrator has approved. Off by default. You can switch it
+# on or off later with:  sudo vras-agent allow-jobs [--revoke]
 set -euo pipefail
 
 : "${VRAS_SERVER:?Set VRAS_SERVER to the API base URL, e.g. https://host/api/v1}"
@@ -15,7 +20,17 @@ set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Please run as root (sudo)." >&2; exit 1; }
 command -v systemctl >/dev/null || { echo "systemd is required." >&2; exit 1; }
 
-SRC="${1:-./vras-agent}"
+ALLOW_JOBS=0
+ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    --allow-jobs) ALLOW_JOBS=1 ;;
+    -*) echo "Unknown option: $arg" >&2; exit 1 ;;
+    *) ARGS+=("$arg") ;;
+  esac
+done
+
+SRC="${ARGS[0]:-./vras-agent}"
 [ -f "$SRC" ] || { echo "Agent binary not found at $SRC" >&2; exit 1; }
 BIN=/usr/local/bin/vras-agent
 
@@ -54,6 +69,10 @@ EOF
 systemctl daemon-reload
 systemctl enable --now vras-agent.timer
 systemctl start vras-agent.service || echo "First run failed; check: journalctl -u vras-agent" >&2
+
+if [ "$ALLOW_JOBS" -eq 1 ]; then
+  "$BIN" allow-jobs || echo "Could not switch on update-now jobs; run 'sudo vras-agent allow-jobs' to retry." >&2
+fi
 
 echo "Done. Next scheduled run: $(systemctl list-timers vras-agent.timer --no-legend | awk '{print $1, $2}')"
 echo "Logs: journalctl -u vras-agent"

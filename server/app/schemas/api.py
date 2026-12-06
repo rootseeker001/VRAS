@@ -43,6 +43,7 @@ class InventorySubmitRequest(BaseModel):
     collected_at: datetime | None = None
     system: "SystemInfoIn | None" = None  # hardware and OS details; agents before 0.3.0 do not send it
     updates: "UpdatesIn | None" = None  # waiting updates; agents before 0.4.0 do not send it
+    jobs_enabled: bool | None = None  # the machine owner opted in to update-now jobs; agents before 0.6.0 do not send it
 
 
 class InventorySubmitResponse(BaseModel):
@@ -211,6 +212,7 @@ class MachineOut(BaseModel):
     groups: list[GroupRef] = []
     lifecycle: "Lifecycle | None" = None  # is the operating system still supported (None = cannot tell)
     updates: "UpdateSummary | None" = None  # waiting updates (None = this agent has not reported them)
+    jobs_enabled: bool = False  # the machine owner opted in to "update now" jobs from the dashboard
     risk_summary: RiskSummary
 
 
@@ -837,6 +839,80 @@ class Lifecycle(BaseModel):
     name: str  # "Ubuntu 22.04 LTS"
     ends_on: date | None  # None = ended long ago, date unknown
     status: Literal["supported", "ending_soon", "ended"]
+
+
+# ---- jobs (update now) ----
+
+JobStatus = Literal["pending_approval", "approved", "running", "succeeded", "failed", "rejected", "cancelled", "expired"]
+PACKAGE_NAME_RE = r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$"
+MAX_JOB_PACKAGES = 20
+
+
+class JobCreate(BaseModel):
+    agent_id: UUID
+    packages: list[Annotated[str, StringConstraints(pattern=PACKAGE_NAME_RE)]] = Field(min_length=1, max_length=MAX_JOB_PACKAGES)
+    dry_run: bool = False  # preview only: the machine simulates the upgrade and changes nothing
+
+    @field_validator("packages")
+    @classmethod
+    def _unique(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+
+class JobPackageResult(BaseModel):
+    name: str = Field(max_length=100)
+    before: str | None = Field(default=None, max_length=255)
+    after: str | None = Field(default=None, max_length=255)
+
+
+class JobResultIn(BaseModel):
+    status: Literal["succeeded", "failed"]
+    summary: str = Field(default="", max_length=500)
+    packages: list[JobPackageResult] = Field(default=[], max_length=MAX_JOB_PACKAGES)
+    output: str = Field(default="", max_length=20000)  # the server keeps only the last 4000 characters
+    reboot_required: bool | None = None
+
+
+class JobClaimIn(BaseModel):
+    enabled: bool = True  # the agent says it is opted in (it would not ask otherwise)
+
+
+class JobForAgent(BaseModel):
+    id: UUID
+    payload: str  # the signed text
+    signature: str  # base64 Ed25519
+
+
+class JobClaimOut(BaseModel):
+    job: JobForAgent | None = None
+
+
+class JobKeyOut(BaseModel):
+    public_key: str  # base64 Ed25519 public key; the agent pins it when its owner opts in
+
+
+class JobOut(BaseModel):
+    id: UUID
+    agent_id: UUID
+    hostname: str
+    kind: Literal["upgrade_packages"]
+    packages: list[str]
+    dry_run: bool
+    status: JobStatus
+    requested_by_email: str | None
+    approved_by_email: str | None
+    created_at: datetime
+    approved_at: datetime | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    expires_at: datetime | None
+    can_approve: bool = False  # the caller may approve it right now (a second admin is needed when the org has two)
+    result: dict | None = None
+
+
+class JobsResponse(BaseModel):
+    items: list[JobOut]
+    jobs_configured: bool
 
 
 # Models that refer to ones defined further down.

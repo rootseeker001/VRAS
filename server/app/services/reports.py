@@ -210,7 +210,7 @@ async def _updates(conn: AsyncConnection, org_id: UUID, group_id: UUID | None) -
                                                          WHERE p.agent_id = u.agent_id AND p.name = u.name
                                                          ORDER BY p.id LIMIT 1)) AS installed_version,
                           u.available_version, u.is_security, u.repo, u.title, u.severity, u.cve_ids, u.reboot_required,
-                          c.checked_at
+                          c.checked_at, c.manager
                    FROM pending_updates u
                    JOIN agents a ON a.id = u.agent_id
                    JOIN machine_update_checks c ON c.agent_id = u.agent_id
@@ -228,7 +228,7 @@ async def _updates(conn: AsyncConnection, org_id: UUID, group_id: UUID | None) -
         if r.cve_ids:
             clears, related = updates_service.link_cves(list(r.cve_ids), r.agent_id, by_cve), 0
         else:
-            clears, related = updates_service.link(r.available_version, linked.get((r.agent_id, r.name), []))
+            clears, related = updates_service.link(r.available_version, linked.get((r.agent_id, r.name), []), r.manager)
         worst = max(clears, key=lambda c: updates_service.SEVERITY_RANK.get(c.severity_label, 0), default=None)
         out.append([
             r.machine, r.os_type, r.name, r.title, r.arch or None, r.installed_version, r.available_version, r.is_security,

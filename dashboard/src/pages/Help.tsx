@@ -13,7 +13,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "Read the Risks page",
     body: [
       "Each row is one vulnerability (CVE) on one machine. The score runs 0 to 100 and combines severity (CVSS), the chance of exploitation soon (EPSS) and whether a public exploit exists. 80 and above is Critical, 60 High, 30 Medium.",
-      "Filter by severity, status, machine or operating-system family, and export the filtered list as CSV. Software that comes from one source package (the several libssl packages from OpenSSL, for example) is shown once, and fixes your Linux vendor already backported are not reported.",
+      "Filter by severity, status, machine or operating-system family, and export the filtered list as CSV. Software that comes from one source package (the several libssl packages from OpenSSL, for example) is shown once, and fixes your Linux vendor already backported are not reported (Debian, Ubuntu, Kali, and Red Hat family systems: RHEL, AlmaLinux, Rocky Linux and CentOS Stream 8 and newer).",
     ],
   },
   {
@@ -74,8 +74,16 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "Missing updates",
     body: [
       "The Updates column on Machines shows how many updates each Linux machine's package manager says are waiting, and how many of them are security updates. Press Details to see the list: security updates first, and for each one the open findings it is known to fix (when your vendor's fixed version is reached) and how many other open findings on the same package it may also fix.",
-      "This works for Debian, Ubuntu and Red Hat family machines (apt, dnf, yum) running agent version 0.4.0 or newer. VRAS only reads the list the machine already has; it never refreshes the package lists, installs or changes anything, so the answer is as fresh as the machine's own refresh (most systems do it daily). A dash means the machine does not report updates yet. On some Red Hat family systems the vendor publishes no security labels; the page then says it cannot tell which are security updates.",
-      "Windows machines (agent version 0.5.0 or newer) are asked what Windows Update says is waiting, about every 6 hours. Each update shows its name, Microsoft's severity label, whether it needs a restart and the CVEs Microsoft says it fixes. VRAS says an update clears one of your findings only when Microsoft lists that CVE and the machine has it open. Drivers and Defender definition updates are not listed. VRAS only reads: it installs nothing and hides nothing.",
+      "This works for Debian, Ubuntu and Red Hat family machines (apt, dnf, yum) running agent version 0.4.0 or newer. VRAS only reads the list the machine already has; it never refreshes the package lists, and it installs nothing unless you switch on Update now for a machine (see below), so the answer is as fresh as the machine's own refresh (most systems do it daily). A dash means the machine does not report updates yet. On some Red Hat family systems the vendor publishes no security labels; the page then says it cannot tell which are security updates.",
+      "Windows machines (agent version 0.5.0 or newer) are asked what Windows Update says is waiting, about every 6 hours. Each update shows its name, Microsoft's severity label, whether it needs a restart and the CVEs Microsoft says it fixes. VRAS says an update clears one of your findings only when Microsoft lists that CVE and the machine has it open. Drivers and Defender definition updates are not listed. VRAS only reads here: it installs nothing and hides nothing on Windows.",
+    ],
+  },
+  {
+    title: "Update now (Linux, admins)",
+    body: [
+      "Off unless someone runs sudo vras-agent allow-jobs on the machine (agent version 0.6.0 or newer). Then, in Machines, Details, tick the waiting updates and press Update selected now. Preview only asks the machine to work out what it would do and change nothing.",
+      "A request is only saved until an admin approves it on the Jobs page. With two or more admins in your organization, a different admin than the one who asked has to approve it. The machine picks an approved request up within about 5 to 10 minutes, upgrades only the packages you ticked (plus what they cannot work without), and reports the versions before and after.",
+      "It never restarts the machine, and it stops without changing anything if the update would install a new package (such as a new kernel), remove something or touch more than 50 packages. Requests that nobody approves expire after 24 hours. Every step is in the audit log.",
     ],
   },
   {

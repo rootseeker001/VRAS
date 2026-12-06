@@ -8,6 +8,7 @@ asyncpg==0.32.0           # async PostgreSQL driver
 
 # Auth: verifies the Supabase login JWT sent by the dashboard
 PyJWT[crypto]==2.15.1
+cryptography>=42  # Ed25519 signing of approved jobs (already pulled in by PyJWT[crypto]; named so it is not lost)
 
 # Background jobs (optional: the API also works without Celery/Redis; see README)
 celery==5.7.0
