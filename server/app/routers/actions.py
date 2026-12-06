@@ -1,0 +1,60 @@
+"""The Actions page: findings grouped into the updates that clear them."""
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from app.db import get_conn
+from app.deps import OrgCtx, current_org
+from app.schemas.api import ActionsResponse
+from app.services.actions import FindingRow, build_actions
+
+router = APIRouter(tags=["Dashboard"])
+
+_OPEN_FINDINGS = text(
+    """
+    SELECT r.agent_id, COALESCE(a.display_name, a.hostname) AS hostname, r.cve_id, r.final_score,
+           r.severity_label, r.fixed_version, r.fix_source,
+           p.name, p.source_package, p.version, p.source_version, p.install_source, a.os_type,
+           EXISTS (SELECT 1 FROM exploit_references x
+                    WHERE x.cve_id = r.cve_id AND x.source = 'cisa_kev') AS in_kev,
+           k.due_date, COALESCE(k.ransomware, FALSE) AS ransomware
+    FROM risk_scores r
+    JOIN installed_packages p ON p.id = r.package_id
+    JOIN agents a ON a.id = r.agent_id
+    LEFT JOIN kev_catalog k ON k.cve_id = r.cve_id
+    WHERE r.org_id = :org AND r.status = 'open'
+    """
+)
+
+
+@router.get("/actions", response_model=ActionsResponse)
+async def list_actions(
+    limit: int = Query(default=50, ge=1, le=200),
+    org: OrgCtx = Depends(current_org),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
+) -> ActionsResponse:
+    """The updates to do, most urgent first: CISA deadlines, then highest score, then most machines."""
+    rows = await conn.execute(_OPEN_FINDINGS, {"org": org.org_id})
+    findings = [
+        FindingRow(
+            agent_id=r.agent_id,
+            hostname=r.hostname,
+            cve_id=r.cve_id,
+            score=float(r.final_score),
+            severity=r.severity_label,
+            fixed_version=r.fixed_version,
+            fix_source=r.fix_source,
+            name=r.name,
+            source_package=r.source_package,
+            version=r.version,
+            source_version=r.source_version,
+            install_source=r.install_source,
+            os_type=r.os_type,
+            in_kev=bool(r.in_kev),
+            kev_due=r.due_date,
+            ransomware=bool(r.ransomware),
+        )
+        for r in rows
+    ]
+    return ActionsResponse(**build_actions(findings, limit))

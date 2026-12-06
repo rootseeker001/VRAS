@@ -1,6 +1,7 @@
 import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
+  ActionsResponse,
   AdminOrg,
   Billing,
   Checkout,
@@ -127,6 +128,8 @@ export const api = {
     ),
   setRiskStatus: (id: string, status: RiskStatus) =>
     request<Risk>("PATCH", `/risks/${id}`, { status }),
+  actions: (limit?: number) =>
+    request<ActionsResponse>("GET", `/actions${buildQuery({ limit })}`),
   machines: () => request<MachinesResponse>("GET", "/machines"),
   renameMachine: (id: string, display_name: string | null) =>
     request<Machine>("PATCH", `/machines/${id}`, { display_name }),

@@ -22,6 +22,7 @@ import {
 } from "../components/ui";
 import { api } from "../lib/api";
 import { nvdUrl } from "../lib/format";
+import { actionTitle } from "../components/ActionCard";
 
 export function Overview() {
   const { org } = useAuth();
@@ -29,6 +30,14 @@ export function Overview() {
     queryKey: ["summary", org?.id],
     queryFn: api.summary,
     refetchInterval: 60_000,
+  });
+
+  // A bonus card: if it fails the rest of the page still works.
+  const topActions = useQuery({
+    queryKey: ["actions-top", org?.id],
+    queryFn: () => api.actions(3),
+    refetchInterval: 60_000,
+    retry: false,
   });
 
   if (q.isLoading) return <Spinner />;
@@ -101,6 +110,42 @@ export function Overview() {
           hint="open findings"
         />
       </div>
+
+      {topActions.data && topActions.data.actions.length > 0 && (
+        <section className="card mt-6 p-4" aria-labelledby="actions-h">
+          <div className="flex items-center justify-between">
+            <h2 id="actions-h" className="text-sm font-semibold text-slate-700">
+              Fix this first
+            </h2>
+            <Link
+              to="/actions"
+              className="text-sm text-sky-700 hover:underline"
+            >
+              All actions →
+            </Link>
+          </div>
+          <ol className="mt-2 divide-y divide-slate-100 text-sm">
+            {topActions.data.actions.map((a) => (
+              <li
+                key={a.key}
+                className="flex flex-wrap items-center gap-2 py-2"
+              >
+                <span className="font-medium text-slate-900">
+                  {actionTitle(a)}
+                </span>
+                <span className="text-slate-500">
+                  on {a.machine_count} machine{a.machine_count === 1 ? "" : "s"}
+                </span>
+                {a.kev_count > 0 && (
+                  <span className="rounded bg-red-700 px-1.5 py-0.5 text-xs font-semibold text-white">
+                    Exploited in the wild
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="card mt-6 p-4" aria-labelledby="trend-h">
         <h2 id="trend-h" className="mb-3 text-sm font-semibold text-slate-700">

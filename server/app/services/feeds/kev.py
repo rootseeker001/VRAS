@@ -7,6 +7,7 @@ Much stronger evidence than "a proof of concept exists" (ExploitDB), so it feeds
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 
 import httpx
 from sqlalchemy import text
@@ -20,6 +21,15 @@ class KevEntry:
     cve_id: str
     name: str
     ransomware: bool
+    date_added: date | None = None
+    due_date: date | None = None  # CISA's deadline for US federal agencies: a useful "fix by" for everyone
+
+
+def _date(value) -> date | None:
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
 
 
 def parse_kev(doc: dict) -> list[KevEntry]:
@@ -28,7 +38,11 @@ def parse_kev(doc: dict) -> list[KevEntry]:
         cve = str(v.get("cveID", "")).strip().upper()
         if _CVE.fullmatch(cve):
             entries[cve] = KevEntry(
-                cve, str(v.get("vulnerabilityName", ""))[:200], v.get("knownRansomwareCampaignUse") == "Known"
+                cve,
+                str(v.get("vulnerabilityName", ""))[:200],
+                v.get("knownRansomwareCampaignUse") == "Known",
+                _date(v.get("dateAdded")),
+                _date(v.get("dueDate")),
             )
     return list(entries.values())
 
@@ -57,10 +71,33 @@ _INSERT = text(
 )
 
 
+_INSERT_CATALOG = text(
+    """
+    INSERT INTO kev_catalog (cve_id, name, date_added, due_date, ransomware)
+    SELECT x.cve_id, x.name, CAST(x.date_added AS date), CAST(x.due_date AS date), x.ransomware
+    FROM jsonb_to_recordset(CAST(:payload AS jsonb)) AS x(
+        cve_id text, name text, date_added text, due_date text, ransomware boolean)
+    ON CONFLICT (cve_id) DO NOTHING
+    """
+)
+
+
 async def store_kev(conn: AsyncConnection, entries: list[KevEntry]) -> int:
     """Replace the KEV rows with the current catalog. Returns how many CVEs we track that are in it."""
     await conn.execute(text("DELETE FROM exploit_references WHERE source = 'cisa_kev'"))
     await conn.execute(_INSERT, {"payload": json.dumps([{"cve_id": e.cve_id} for e in entries])})
+    await conn.execute(text("DELETE FROM kev_catalog"))
+    catalog = [
+        {
+            "cve_id": e.cve_id,
+            "name": e.name,
+            "date_added": e.date_added.isoformat() if e.date_added else None,
+            "due_date": e.due_date.isoformat() if e.due_date else None,
+            "ransomware": e.ransomware,
+        }
+        for e in entries
+    ]
+    await conn.execute(_INSERT_CATALOG, {"payload": json.dumps(catalog)})
     return (
         await conn.execute(text("SELECT count(*) FROM exploit_references WHERE source = 'cisa_kev'"))
     ).scalar_one()

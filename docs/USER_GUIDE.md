@@ -18,6 +18,13 @@ Open the dashboard, choose **Sign up**, confirm your email, then sign in. The fi
 - Fixes your Linux vendor already backported are not reported as vulnerable.
 - Click a row to see **How to fix**: the version to update to (when known), a command you can copy for that package type (apt, dnf, pip, npm or winget) and a link to the advisory. Read a command before you run it. A version marked as the project's own release may be numbered differently by your vendor; if no version is shown, install the newest update your vendor offers.
 
+## 3b. Use the Actions page
+The **Actions** page turns the long list into a short one: each card is one update (for example "Update curl 7.81.0 → 7.81.0-1ubuntu1.99+") with the machines it applies to, how many findings it clears and what share of your open risk that is. Do them from the top.
+- Updates for vulnerabilities that attackers are already using (CISA's *Known Exploited* list) come first, earliest CISA deadline first. The deadline is CISA's date for US government agencies; treat it as a good "fix by" date for yourself too.
+- The green banner says how much risk the first few actions remove together.
+- **No fix released yet** lists packages where your vendor has not published an update. Nothing to install today; check again later or reduce exposure.
+- The same top three appear on the Overview page under **Fix this first**.
+
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
 

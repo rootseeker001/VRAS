@@ -174,3 +174,23 @@ export function auditLabel(
   if (typeof d.email === "string") bits.push(d.email);
   return bits.length ? `${base}: ${bits.join(", ")}` : base;
 }
+
+/** "due in 4 days" / "overdue by 3 days" for a YYYY-MM-DD date (whole days, local time). */
+export function dueLabel(
+  due: string,
+  now: Date = new Date(),
+): { text: string; overdue: boolean } {
+  const [y, m, d] = due.split("-").map(Number);
+  const target = Date.UTC(y, m - 1, d);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((target - today) / 86_400_000);
+  if (days < 0) {
+    const n = -days;
+    return { text: `overdue by ${n} day${n === 1 ? "" : "s"}`, overdue: true };
+  }
+  if (days === 0) return { text: "due today", overdue: false };
+  return {
+    text: `due in ${days} day${days === 1 ? "" : "s"}`,
+    overdue: false,
+  };
+}

@@ -17,6 +17,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Use the Actions page",
+    body: [
+      "The Actions page turns the long list into a short one: each card is one update, with the machines it applies to, how many findings it clears and what share of your open risk that is. Start at the top.",
+      "Updates for vulnerabilities that attackers are already using (CISA's Known Exploited list) come first, earliest CISA deadline first. Packages your vendor has not fixed yet are listed separately under No fix released yet.",
+    ],
+  },
+  {
     title: "Work through findings",
     body: [
       "Each finding is open, acknowledged, resolved or a false positive. Change the status on the Risks page after you update the software or decide the finding does not apply. Findings fixed by an update close on their own; resolved and false-positive ones are kept as history.",

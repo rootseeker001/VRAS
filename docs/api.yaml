@@ -344,6 +344,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/actions:
+    get:
+      tags:
+      - Dashboard
+      summary: List Actions
+      description: 'The updates to do, most urgent first: CISA deadlines, then highest score, then most
+        machines.'
+      operationId: list_actions_api_v1_actions_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/alerts/rules:
     get:
       tags:
@@ -1193,6 +1234,144 @@ paths:
               schema: {}
 components:
   schemas:
+    ActionMachine:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+      type: object
+      required:
+      - agent_id
+      - hostname
+      title: ActionMachine
+    ActionOut:
+      properties:
+        key:
+          type: string
+          title: Key
+        package_name:
+          type: string
+          title: Package Name
+        installed_version:
+          type: string
+          title: Installed Version
+        target_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Version
+        fix_source:
+          anyOf:
+          - type: string
+            enum:
+            - distro
+            - upstream
+          - type: 'null'
+          title: Fix Source
+        fix_command:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fix Command
+        machine_count:
+          type: integer
+          title: Machine Count
+        machines:
+          items:
+            $ref: '#/components/schemas/ActionMachine'
+          type: array
+          title: Machines
+        findings_cleared:
+          type: integer
+          title: Findings Cleared
+        findings_remaining:
+          type: integer
+          title: Findings Remaining
+        worst_severity:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+          title: Worst Severity
+        top_score:
+          type: number
+          title: Top Score
+        kev_count:
+          type: integer
+          title: Kev Count
+        kev_due:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Kev Due
+        ransomware:
+          type: boolean
+          title: Ransomware
+        risk_removed_pct:
+          type: number
+          title: Risk Removed Pct
+        cve_ids:
+          items:
+            type: string
+          type: array
+          title: Cve Ids
+      type: object
+      required:
+      - key
+      - package_name
+      - installed_version
+      - target_version
+      - fix_source
+      - fix_command
+      - machine_count
+      - machines
+      - findings_cleared
+      - findings_remaining
+      - worst_severity
+      - top_score
+      - kev_count
+      - kev_due
+      - ransomware
+      - risk_removed_pct
+      - cve_ids
+      title: ActionOut
+      description: 'One update that clears a group of findings: a package in one version, on N machines.'
+    ActionsResponse:
+      properties:
+        actions:
+          items:
+            $ref: '#/components/schemas/ActionOut'
+          type: array
+          title: Actions
+        no_fix:
+          items:
+            $ref: '#/components/schemas/ActionOut'
+          type: array
+          title: No Fix
+        open_findings:
+          type: integer
+          title: Open Findings
+        top_actions_pct:
+          type: number
+          title: Top Actions Pct
+        top_actions_count:
+          type: integer
+          title: Top Actions Count
+      type: object
+      required:
+      - actions
+      - no_fix
+      - open_findings
+      - top_actions_pct
+      - top_actions_count
+      title: ActionsResponse
     AdminOrg:
       properties:
         id:

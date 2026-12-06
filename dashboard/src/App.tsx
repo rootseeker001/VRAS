@@ -15,6 +15,7 @@ import { Alerts } from "./pages/Alerts";
 import { ForgotPassword } from "./pages/ForgotPassword";
 import { Help } from "./pages/Help";
 import { Login } from "./pages/Login";
+import { Actions } from "./pages/Actions";
 import { Machines } from "./pages/Machines";
 import { Onboarding } from "./pages/Onboarding";
 import { Overview } from "./pages/Overview";
@@ -92,6 +93,7 @@ export default function App() {
       <Route element={<Gate />}>
         <Route index element={<Overview />} />
         <Route path="risks" element={<Risks />} />
+        <Route path="actions" element={<Actions />} />
         <Route path="machines" element={<Machines />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="help" element={<Help />} />

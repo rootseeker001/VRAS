@@ -27,6 +27,11 @@
 ## Fixed versions on findings
 Each finding can carry `fixed_version` and `fix_source` (migration 011): `distro` = the exact package version your Debian/Ubuntu release ships the fix in (from the security-tracker data); `upstream` = the end of NVD's affected range ("fixed in 3.0.14"), which is the project's release number and may differ from the vendor's. The install command shown in the dashboard is built when a finding is read (`app/services/remediation.py`) and is only produced for package names that match a strict pattern. Old findings fill in on the next machine report or daily rescore; to force it: `python -m app.cli rescore`. Empty `fixed_version` means NVD gave no end of range (exact version or "up to and including") or the distro has not published a fix.
 
+## Actions page and the CISA KEV catalog
+`GET /api/v1/actions` (Actions page, Overview "Fix this first") groups open findings into updates: one package in one installed version, on every machine that has it. The target version is the highest fixed version among the findings, so installing it clears all of them; findings with no known fix stay in the "remaining" count or in the separate "No fix released yet" list. Order: CISA-listed first (earliest due date), then highest score, then most machines. Distro versions (Debian/Ubuntu, exact package version) and upstream versions (NVD) are never compared with each other: the distro version wins.
+
+`kev_catalog` (migration 012) holds CISA's due date, date added and ransomware flag for each KEV CVE. The daily feed sync replaces it wholesale. **Until the first sync after deploying, due dates are empty** (the "exploited in the wild" flag works at once, it comes from `exploit_references`). To fill them straight away: GitHub, Actions, "Sync vulnerability feeds", *Run workflow*. Check: `select count(*), max(due_date) from kev_catalog;` (about 1,500 rows).
+
 ## Feed sync
 - Workflow: GitHub, Actions, "Sync vulnerability feeds" (daily; can be run by hand with *Run workflow*).
 - It pulls NVD, EPSS, CISA KEV, Debian tracker, Ubuntu OSV (sparse clone), then runs `REINDEX` on the two big tables to stop index bloat.
@@ -42,7 +47,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..011). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-011.
+Files in `server/migrations/` run in order (001..012). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-012.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.

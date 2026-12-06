@@ -6,6 +6,7 @@ import { InviteList } from "./Invites";
 const NAV = [
   { to: "/", label: "Overview", end: true },
   { to: "/risks", label: "Risks" },
+  { to: "/actions", label: "Actions" },
   { to: "/machines", label: "Machines" },
   { to: "/alerts", label: "Alerts" },
   { to: "/report", label: "Report" },

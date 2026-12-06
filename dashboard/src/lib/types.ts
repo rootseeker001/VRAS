@@ -244,3 +244,34 @@ export interface RiskFilters {
   page?: number;
   page_size?: number;
 }
+
+export interface ActionMachine {
+  agent_id: string;
+  hostname: string;
+}
+export interface Action {
+  key: string;
+  package_name: string;
+  installed_version: string;
+  target_version: string | null;
+  fix_source: "distro" | "upstream" | null;
+  fix_command: string | null;
+  machine_count: number;
+  machines: ActionMachine[];
+  findings_cleared: number;
+  findings_remaining: number;
+  worst_severity: Severity;
+  top_score: number;
+  kev_count: number;
+  kev_due: string | null;
+  ransomware: boolean;
+  risk_removed_pct: number;
+  cve_ids: string[];
+}
+export interface ActionsResponse {
+  actions: Action[];
+  no_fix: Action[];
+  open_findings: number;
+  top_actions_pct: number;
+  top_actions_count: number;
+}

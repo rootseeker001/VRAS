@@ -82,6 +82,41 @@ class RisksListResponse(BaseModel):
     page_size: int
 
 
+class ActionMachine(BaseModel):
+    agent_id: UUID
+    hostname: str
+
+
+class ActionOut(BaseModel):
+    """One update that clears a group of findings: a package in one version, on N machines."""
+
+    key: str
+    package_name: str
+    installed_version: str
+    target_version: str | None  # None = nothing to update to yet (listed under "no fix")
+    fix_source: Literal["distro", "upstream"] | None
+    fix_command: str | None
+    machine_count: int
+    machines: list[ActionMachine]  # at most 25; machine_count is exact
+    findings_cleared: int
+    findings_remaining: int  # in the same package, but with no known fix (or only an upstream one)
+    worst_severity: Severity
+    top_score: float
+    kev_count: int  # CVEs on CISA's known-exploited list that this action clears
+    kev_due: date | None  # earliest CISA due date among them
+    ransomware: bool
+    risk_removed_pct: float
+    cve_ids: list[str]
+
+
+class ActionsResponse(BaseModel):
+    actions: list[ActionOut]
+    no_fix: list[ActionOut]
+    open_findings: int
+    top_actions_pct: float  # risk removed by doing the first top_actions_count actions
+    top_actions_count: int
+
+
 class RiskStatusUpdate(BaseModel):
     status: RiskStatus
 
