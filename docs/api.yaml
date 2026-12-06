@@ -385,6 +385,209 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/software:
+    get:
+      tags:
+      - Software
+      summary: List Software
+      operationId: list_software_api_v1_software_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Search
+      - name: os
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(windows|linux|macos|debian_based|ubuntu|kali|debian|redhat)$
+          - type: 'null'
+          title: Os
+      - name: install_source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual)$
+          - type: 'null'
+          title: Install Source
+      - name: agent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Agent Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 10
+          default: 50
+          title: Page Size
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SoftwareListResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/software/machines:
+    get:
+      tags:
+      - Software
+      summary: Software Machines
+      description: The machines that have exactly this program in exactly this version.
+      operationId: software_machines_api_v1_software_machines_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          title: Name
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+          title: Version
+      - name: install_source
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual)$
+          title: Install Source
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SoftwareMachinesResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/software/export:
+    get:
+      tags:
+      - Software
+      summary: Export Software
+      description: One row per machine and program, for a CSV file (same filters as the list).
+      operationId: export_software_api_v1_software_export_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Search
+      - name: os
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(windows|linux|macos|debian_based|ubuntu|kali|debian|redhat)$
+          - type: 'null'
+          title: Os
+      - name: install_source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual)$
+          - type: 'null'
+          title: Install Source
+      - name: agent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Agent Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SoftwareExport'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/alerts/rules:
     get:
       tags:
@@ -2507,6 +2710,173 @@ components:
       - page
       - page_size
       title: RisksListResponse
+    SoftwareExport:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SoftwareExportRow'
+          type: array
+          title: Items
+        truncated:
+          type: boolean
+          title: Truncated
+      type: object
+      required:
+      - items
+      - truncated
+      title: SoftwareExport
+    SoftwareExportRow:
+      properties:
+        hostname:
+          type: string
+          title: Hostname
+        os_type:
+          type: string
+          title: Os Type
+        name:
+          type: string
+          title: Name
+        version:
+          type: string
+          title: Version
+        vendor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vendor
+        install_source:
+          type: string
+          enum:
+          - dpkg
+          - rpm
+          - pip
+          - npm
+          - wmi
+          - registry
+          - manual
+          title: Install Source
+        source_package:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Package
+      type: object
+      required:
+      - hostname
+      - os_type
+      - name
+      - version
+      - vendor
+      - install_source
+      - source_package
+      title: SoftwareExportRow
+    SoftwareItem:
+      properties:
+        name:
+          type: string
+          title: Name
+        version:
+          type: string
+          title: Version
+        install_source:
+          type: string
+          enum:
+          - dpkg
+          - rpm
+          - pip
+          - npm
+          - wmi
+          - registry
+          - manual
+          title: Install Source
+        vendor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Vendor
+        machine_count:
+          type: integer
+          title: Machine Count
+        open_findings:
+          type: integer
+          title: Open Findings
+        worst_severity:
+          anyOf:
+          - type: string
+            enum:
+            - LOW
+            - MEDIUM
+            - HIGH
+            - CRITICAL
+          - type: 'null'
+          title: Worst Severity
+      type: object
+      required:
+      - name
+      - version
+      - install_source
+      - vendor
+      - machine_count
+      - open_findings
+      - worst_severity
+      title: SoftwareItem
+      description: One installed program in one version, across the organization's machines.
+    SoftwareListResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SoftwareItem'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: SoftwareListResponse
+    SoftwareMachine:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+        os_type:
+          type: string
+          title: Os Type
+        open_findings:
+          type: integer
+          title: Open Findings
+      type: object
+      required:
+      - agent_id
+      - hostname
+      - os_type
+      - open_findings
+      title: SoftwareMachine
+    SoftwareMachinesResponse:
+      properties:
+        machines:
+          items:
+            $ref: '#/components/schemas/SoftwareMachine'
+          type: array
+          title: Machines
+      type: object
+      required:
+      - machines
+      title: SoftwareMachinesResponse
     TopCve:
       properties:
         cve_id:

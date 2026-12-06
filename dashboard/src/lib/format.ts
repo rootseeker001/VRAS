@@ -194,3 +194,17 @@ export function dueLabel(
     overdue: false,
   };
 }
+
+/** Saves rows as a CSV file in the browser. */
+export function downloadCsv(
+  filename: string,
+  rows: (string | number | boolean | null)[][],
+): void {
+  const blob = new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

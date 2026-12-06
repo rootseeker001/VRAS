@@ -275,3 +275,67 @@ export interface ActionsResponse {
   top_actions_pct: number;
   top_actions_count: number;
 }
+
+export type InstallSource =
+  "dpkg" | "rpm" | "pip" | "npm" | "wmi" | "registry" | "manual";
+export const INSTALL_SOURCES: InstallSource[] = [
+  "dpkg",
+  "rpm",
+  "pip",
+  "npm",
+  "wmi",
+  "registry",
+  "manual",
+];
+export const INSTALL_SOURCE_LABELS: Record<InstallSource, string> = {
+  dpkg: "Debian / Ubuntu package (dpkg)",
+  rpm: "Red Hat family package (rpm)",
+  pip: "Python (pip)",
+  npm: "Node.js (npm)",
+  wmi: "Windows (installed products)",
+  registry: "Windows (programs list)",
+  manual: "Other",
+};
+
+export interface SoftwareItem {
+  name: string;
+  version: string;
+  install_source: InstallSource;
+  vendor: string | null;
+  machine_count: number;
+  open_findings: number;
+  worst_severity: Severity | null;
+}
+export interface SoftwarePage {
+  items: SoftwareItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+export interface SoftwareMachine {
+  agent_id: string;
+  hostname: string;
+  os_type: string;
+  open_findings: number;
+}
+export interface SoftwareExportRow {
+  hostname: string;
+  os_type: string;
+  name: string;
+  version: string;
+  vendor: string | null;
+  install_source: InstallSource;
+  source_package: string | null;
+}
+export interface SoftwareExport {
+  items: SoftwareExportRow[];
+  truncated: boolean;
+}
+export interface SoftwareFilters {
+  search?: string;
+  os?: OsFamily | "";
+  install_source?: InstallSource | "";
+  agent_id?: string;
+  page?: number;
+  page_size?: number;
+}

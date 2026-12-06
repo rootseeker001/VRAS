@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: item 1.
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 and 2.
 
 ## Build rules (locked)
 
@@ -17,7 +17,7 @@ Free-tier limits that shape the order:
 
 | Area | Action1 | VRAS today |
 |---|---|---|
-| Software inventory | Hardware and software inventory per endpoint | Packages per machine; no org-wide software view; no hardware data |
+| Software inventory | Hardware and software inventory per endpoint | Packages per machine and an org-wide Software page with search and CSV (done); no hardware data |
 | OS coverage | Windows, macOS, Linux (Debian, Ubuntu, Red Hat, SUSE) | Linux (dpkg, rpm, pip, npm) and Windows (registry, WMI); no macOS |
 | Vulnerability assessment | CVEs per endpoint, missing OS and third-party updates | CVE matching from package versions (NVD); no "missing update" list; Debian and Ubuntu backports understood, Red Hat family not |
 | Prioritization | Severity, CVSS, CISA KEV, ransomware, remediation SLAs | CVSS, EPSS, public exploit, KEV (due date, ransomware) done; no SLAs |
@@ -35,7 +35,7 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 | # | Item | Free way to build it | Effort | Agent |
 |---|---|---|---|---|
 | 1 | **Finding history recorder** (migration 013) **(done, phase 8c)** | New `finding_history` table written by database triggers when a finding appears and when it closes (fixed, resolved, false positive, data change, machine removed). Closed rows pruned after about 400 days. History cannot be backfilled, so this goes first | 1 | no |
-| 2 | **Software inventory page** | Org-wide view over `installed_packages`: search "where is openssl 3.0.2", count of machines per package and version, CSV export | 1-2 | no |
+| 2 | **Software inventory page** **(done, phase 8d)** | Org-wide view over `installed_packages`: search "where is openssl 3.0.2", count of machines per package and version, CSV export | 1-2 | no |
 | 3 | **Machine groups and tags** | `machine_groups` plus membership table; filter Risks, Actions, Machines and reports by group. Needed later for update rings | 2 | no |
 | 4 | **Webhook alerts** (Slack, Teams, Discord, generic JSON) | HTTPS POST from the API (works on Render free). New conditions: new KEV finding, new critical, machine stopped reporting. Block private addresses (SSRF), 5 s timeout, masked URL, "Send test" | 3 | no |
 | 5 | **Remediation SLAs and evidence report** | Per-organization policy (days to fix by severity and KEV). Breach list, median and 90th-percentile time to fix, coverage and cadence. Uses item 1. Extends the Report page | 4 | no |

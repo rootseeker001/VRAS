@@ -25,6 +25,13 @@ The **Actions** page turns the long list into a short one: each card is one upda
 - **No fix released yet** lists packages where your vendor has not published an update. Nothing to install today; check again later or reduce exposure.
 - The same top three appear on the Overview page under **Fix this first**.
 
+## 3c. Find software (Software page)
+The **Software** page lists everything installed on your machines, one row per program and version, with how many machines have it and how many open findings it has.
+- Type what you are looking for in **Search**: a program, a version, or both ("openssl 3.0.2"). Every word must match.
+- Filter by operating system, kind (Linux packages, Python, Windows programs...) or one machine.
+- Click a row to see which machines have exactly that version.
+- **Export CSV** gives one line per machine and program, using the same filters.
+
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
 

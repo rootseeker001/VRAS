@@ -2,6 +2,11 @@ import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
   ActionsResponse,
+  InstallSource,
+  SoftwareExport,
+  SoftwareFilters,
+  SoftwareMachine,
+  SoftwarePage,
   AdminOrg,
   Billing,
   Checkout,
@@ -130,6 +135,21 @@ export const api = {
     request<Risk>("PATCH", `/risks/${id}`, { status }),
   actions: (limit?: number) =>
     request<ActionsResponse>("GET", `/actions${buildQuery({ limit })}`),
+  software: (f: SoftwareFilters) =>
+    request<SoftwarePage>(
+      "GET",
+      `/software${buildQuery({ search: f.search, os: f.os, install_source: f.install_source, agent_id: f.agent_id, page: f.page, page_size: f.page_size })}`,
+    ),
+  softwareMachines: (name: string, version: string, source: InstallSource) =>
+    request<{ machines: SoftwareMachine[] }>(
+      "GET",
+      `/software/machines?${new URLSearchParams({ name, version, install_source: source }).toString()}`,
+    ),
+  softwareExport: (f: SoftwareFilters) =>
+    request<SoftwareExport>(
+      "GET",
+      `/software/export${buildQuery({ search: f.search, os: f.os, install_source: f.install_source, agent_id: f.agent_id })}`,
+    ),
   machines: () => request<MachinesResponse>("GET", "/machines"),
   renameMachine: (id: string, display_name: string | null) =>
     request<Machine>("PATCH", `/machines/${id}`, { display_name }),

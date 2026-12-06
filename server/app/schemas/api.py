@@ -82,6 +82,51 @@ class RisksListResponse(BaseModel):
     page_size: int
 
 
+class SoftwareItem(BaseModel):
+    """One installed program in one version, across the organization's machines."""
+
+    name: str
+    version: str
+    install_source: InstallSource
+    vendor: str | None
+    machine_count: int
+    open_findings: int
+    worst_severity: Severity | None  # of the open findings on this program, if any
+
+
+class SoftwareListResponse(BaseModel):
+    items: list[SoftwareItem]
+    total: int
+    page: int
+    page_size: int
+
+
+class SoftwareMachine(BaseModel):
+    agent_id: UUID
+    hostname: str
+    os_type: str
+    open_findings: int
+
+
+class SoftwareMachinesResponse(BaseModel):
+    machines: list[SoftwareMachine]
+
+
+class SoftwareExportRow(BaseModel):
+    hostname: str
+    os_type: str
+    name: str
+    version: str
+    vendor: str | None
+    install_source: InstallSource
+    source_package: str | None
+
+
+class SoftwareExport(BaseModel):
+    items: list[SoftwareExportRow]
+    truncated: bool  # more rows matched than the limit
+
+
 class ActionMachine(BaseModel):
     agent_id: UUID
     hostname: str

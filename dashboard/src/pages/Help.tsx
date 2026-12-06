@@ -24,6 +24,12 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Find software",
+    body: [
+      'The Software page lists everything installed on your machines, one row per program and version, with the number of machines and open findings. Search for a program, a version or both ("openssl 3.0.2"); click a row to see which machines have it; Export CSV saves the same list as one line per machine.',
+    ],
+  },
+  {
     title: "Work through findings",
     body: [
       "Each finding is open, acknowledged, resolved or a false positive. Change the status on the Risks page after you update the software or decide the finding does not apply. Findings fixed by an update close on their own; resolved and false-positive ones are kept as history.",
