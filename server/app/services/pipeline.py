@@ -323,6 +323,8 @@ async def process_agent(
 
         # Findings that no longer match (CVE data changed) disappear, unless a human
         # already closed them (resolved / false_positive) - those are kept as history.
+        # The history trigger reads this setting: such a finding was not fixed, the data changed.
+        await conn.execute(text("SELECT set_config('vras.close_reason', 'no_longer_matches', true)"))
         await conn.execute(
             text(
                 """DELETE FROM risk_scores
@@ -331,6 +333,7 @@ async def process_agent(
             ),
             {"a": agent_id, "keep": [str(r.id) for r in upserted]},
         )
+        await conn.execute(text("SELECT set_config('vras.close_reason', '', true)"))
 
         await refresh_daily_counts(conn, agent.org_id)
 

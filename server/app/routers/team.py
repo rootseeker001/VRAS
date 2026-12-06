@@ -364,6 +364,14 @@ async def export_org(
     members = await conn.execute(
         text("SELECT email, role, joined_at FROM org_members WHERE org_id = :o ORDER BY joined_at"), {"o": org.org_id}
     )
+    history = await conn.execute(
+        text(
+            """SELECT cve_id, hostname, package_name, package_version, severity_label, final_score, was_kev,
+                      fixed_version, first_seen_at, first_seen_estimated, closed_at, closed_reason
+               FROM finding_history WHERE org_id = :o ORDER BY first_seen_at DESC LIMIT 100000"""
+        ),
+        {"o": org.org_id},
+    )
     await audit.record(conn, org.org_id, org.user_id, org.email, "org.export")
     return {
         "exported_at": datetime.now(UTC).isoformat(),
@@ -371,6 +379,7 @@ async def export_org(
         "members": [dict(r._mapping) for r in members],
         "machines": [dict(r._mapping) for r in machines],
         "findings": [dict(r._mapping) for r in findings],
+        "finding_history": [dict(r._mapping) for r in history],
     }
 
 

@@ -24,6 +24,7 @@ import httpx
 from app.config import get_settings
 from app.db import make_engine
 from app.services import sync
+from app.services.history import prune_history
 from app.services.pipeline import rescore_all
 
 
@@ -61,6 +62,7 @@ async def _run(args: argparse.Namespace) -> int:
                     print("ubuntu: skipped (UBUNTU_OSV_DIR not set)")
         if args.feed == "all":
             print(f"rescored {await rescore_all(engine, settings)} machine(s)")
+            print(f"pruned {await prune_history(engine, settings)} old history row(s)")
         return 0
     finally:
         await engine.dispose()

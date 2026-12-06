@@ -48,7 +48,8 @@ Status as of 2026-12-05. Tick items as you finish them.
 ## Phase 8 (in progress): competitive gap closing
 - [x] 8a: fixed version, install command and advisory link on every finding (Risks, click a row); migration 011 applied to the live database. See `docs/SPRINT.md`.
 - [x] 8b: **Actions** page (and "Fix this first" on Overview): findings grouped into updates, CISA-listed first with due dates, share of risk removed; migration 012 (`kev_catalog`) applied to the live database. After deploying, run *Sync vulnerability feeds* once so CISA due dates fill in.
-- [ ] 8c to 8d: see the sprint plan.
+- [x] 8c (roadmap item 1): **finding history** recorded from now on (first seen, closed, why); migration 013 applied to the live database. No screen yet: the evidence report (roadmap item 5) reads it. Included in *Download my data*.
+- [ ] Next roadmap items: see `docs/ROADMAP.md`.
 
 ## Done on 2026-12-05 (by you, checked)
 - [x] E-mail: Supabase custom SMTP on the Gmail account; GitHub secrets `SMTP_*`; Render `SMTP_*` (the weekly summary arrived in an inbox; password reset works)
@@ -59,11 +60,11 @@ Status as of 2026-12-05. Tick items as you finish them.
 - [x] `vras-phase7` and `vras-phase7b` pushed and live; first agent release `agent-v0.2.0` published (installer, `.exe`, Linux binary, checksums)
 
 ## Only you can do (in this order)
-1. **Push `vras-phase8a.zip`, then `vras-phase8b.zip`** (each: unzip in the repo root, `git add -A`, commit, push; 8a first). Migrations 011 and 012 are already applied. After 8b is live, run the *Sync vulnerability feeds* workflow once so CISA due dates appear. Findings show fixed versions as machines next report (within the hour) or after the next daily sync's rescore.
+1. **Push `vras-phase8a.zip`, `vras-phase8b.zip`, then `vras-phase8c.zip`** (each: unzip in the repo root, `git add -A`, commit, push; in that order). Migrations 011, 012 and 013 are already applied. After 8b is live, run the *Sync vulnerability feeds* workflow once so CISA due dates appear. Findings show fixed versions as machines next report (within the hour) or after the next daily sync's rescore.
 2. **Run the Windows installer once on a real Windows machine** (a spare PC or VM): Machines, Add machine, Windows, run the command in an elevated PowerShell. Confirm the machine and its packages arrive, then try `install.ps1 -UpdateOnly` and `-Uninstall`.
 3. **Billing (Paddle)**: follow *Billing (Paddle)* in the runbook. Start in the Paddle **sandbox** (fake cards, no verification needed): product and two prices, API key, client token, webhook destination, then set the six `PADDLE_*` variables on Render. Test a full upgrade, cancel and downgrade. Later open a live Paddle account (identity/business verification and Paddle's approval), repeat with live values and make one small real purchase. Paddle takes a fee per sale, so price Pro above your costs.
 4. **Upgrade the Render API to Starter** when the product is ready (payment only you can make). It removes the ~30 s cold start **and** unblocks outgoing SMTP: on the free plan Render blocks ports 25/465/587, so invitation and alert e-mails sent by the API fail until you upgrade. After upgrading, send a test invite.
-5. **Database size**: the free 500 MB is nearly used (~440 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
+5. **Database size**: the free 500 MB is nearly used (~450 MB). Upgrade Supabase to Pro before real customers (a payment only you can make). Pro also enables leaked-password protection (Authentication, Sign In / Providers, Email).
 6. **Before charging anyone**: have a lawyer review `/terms` and `/privacy` and adjust them to your company details. Consider a code-signing certificate for the Windows agent (see `agent/README.md`).
 
 ## Known limits (be upfront with users)

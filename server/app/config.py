@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     nvd_api_key: str = ""
     nvd_min_year: int = 2023
     db_size_limit_mb: int = 480  # feed syncs stop before the 500 MB free tier fills up; 0 = no limit
+    history_keep_days: int = 400  # closed findings older than this are removed from finding_history; 0 = keep forever
     nvd_base_url: str = "https://services.nvd.nist.gov/rest/json/cves/2.0"
     epss_urls: str = (
         "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz,"

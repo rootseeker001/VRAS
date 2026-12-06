@@ -24,6 +24,11 @@
 | Checkout window does not open | `PADDLE_CLIENT_TOKEN` or `PADDLE_ENV` wrong, domain not approved in live, or an ad blocker | Check the browser console; sandbox tokens start `test_`, live tokens `live_` |
 | Sync stops with "database too large" | Size guard at `DB_SIZE_LIMIT_MB=480` | Upgrade Supabase, or raise `NVD_MIN_YEAR` (fewer years of CVEs) and re-sync |
 
+## Finding history
+`finding_history` (migration 013) keeps one row per finding for as long as `HISTORY_KEEP_DAYS` (default 400) after it closes: when it was first seen, when and why it closed. It is written by database triggers on `risk_scores`, so every path is covered and no application code has to remember. `closed_reason`: `fixed` (software updated or removed), `resolved` and `false_positive` (a person), `no_longer_matches` (the vulnerability data changed; not a fix), `machine_removed` (machine deleted in VRAS; not a fix). Findings that already existed when the table was created have `first_seen_estimated = true`: their start date is only a lower bound, so reports leave them out of time-to-fix figures. The daily sync (`python -m app.cli sync all`) prunes old closed rows; open findings are never pruned. The history is part of *Download my data* and is deleted with the organization.
+Check: `select closed_reason, count(*) from finding_history group by 1;` and `select count(*) from finding_history where closed_at is null;` (equals the number of open or acknowledged findings).
+If you ever bulk-load or rebuild `risk_scores`, the triggers still fire; to load without them use `alter table risk_scores disable trigger user;` and re-enable afterwards.
+
 ## Fixed versions on findings
 Each finding can carry `fixed_version` and `fix_source` (migration 011): `distro` = the exact package version your Debian/Ubuntu release ships the fix in (from the security-tracker data); `upstream` = the end of NVD's affected range ("fixed in 3.0.14"), which is the project's release number and may differ from the vendor's. The install command shown in the dashboard is built when a finding is read (`app/services/remediation.py`) and is only produced for package names that match a strict pattern. Old findings fill in on the next machine report or daily rescore; to force it: `python -m app.cli rescore`. Empty `fixed_version` means NVD gave no end of range (exact version or "up to and including") or the distro has not published a fix.
 
@@ -47,7 +52,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..012). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-012.
+Files in `server/migrations/` run in order (001..013). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-013.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.

@@ -1,0 +1,77 @@
+# VRAS roadmap and build rules
+
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: item 1.
+
+## Build rules (locked)
+
+1. **Zero paid dependencies until the full product is ready for launch.** No paid APIs, commercial vulnerability feeds or paid services. Only free and open-source tools, free public data (NVD, CISA KEV, EPSS, OSV.dev, Debian and Ubuntu trackers, distro errata, Microsoft update data) and our own code. Already in use and free: GitHub Actions, Render free plan, Supabase free plan, Paddle sandbox. The paid steps in `LAUNCH.md` (Render Starter, Supabase Pro, live Paddle, code-signing certificate, lawyer review) stay at launch time.
+2. **Phase 1 = Action1 parity, one item at a time**, easiest and highest impact first. Each item is built, tested and pushed before the next starts.
+3. **Phase 2 = market differentiators**, a separate list, started only after Phase 1 is done.
+
+Free-tier limits that shape the order:
+- **Database: 500 MB on Supabase free, about 450 MB used.** Every item that stores data must stay small: keep only what we need (fix data for CVEs we track, not whole vendor feeds), and prune old history. Raising `NVD_MIN_YEAR` is the emergency lever.
+- **Render free cannot send e-mail (SMTP blocked) and sleeps when idle.** Alerts therefore go out by HTTPS webhook (works on free) and scheduled e-mails by GitHub Actions (already how the weekly summary works).
+- **Windows `.exe` is unsigned** until launch; SmartScreen may warn.
+
+## Where VRAS stands against Action1 today
+
+| Area | Action1 | VRAS today |
+|---|---|---|
+| Software inventory | Hardware and software inventory per endpoint | Packages per machine; no org-wide software view; no hardware data |
+| OS coverage | Windows, macOS, Linux (Debian, Ubuntu, Red Hat, SUSE) | Linux (dpkg, rpm, pip, npm) and Windows (registry, WMI); no macOS |
+| Vulnerability assessment | CVEs per endpoint, missing OS and third-party updates | CVE matching from package versions (NVD); no "missing update" list; Debian and Ubuntu backports understood, Red Hat family not |
+| Prioritization | Severity, CVSS, CISA KEV, ransomware, remediation SLAs | CVSS, EPSS, public exploit, KEV (due date, ransomware) done; no SLAs |
+| Remediation guidance | Deploys the fix | Fixed version, copy-ready command, Actions page (done); we do not run anything on machines |
+| Patch deployment | Update rings, approvals, schedules, maintenance windows, reboot control, retries | None. The agent only reads |
+| Software deployment, scripts, remote desktop | Yes | None |
+| Reporting | Built-in and custom reports, scheduled delivery, compliance dashboards, audit trail | Printable Report, CSV exports, weekly summary, audit log |
+| Alerts | Conditions, Slack and Teams | E-mail rules by severity |
+| Access and admin | RBAC, multi-organization for MSPs, SSO, REST API | Roles, organization switcher, MFA, invites, owner console; no API keys, no SSO |
+
+## Phase 1: Action1 parity checklist (build in this order)
+
+Effort is working days for one person, including tests and docs. "Agent" = needs a new agent release.
+
+| # | Item | Free way to build it | Effort | Agent |
+|---|---|---|---|---|
+| 1 | **Finding history recorder** (migration 013) **(done, phase 8c)** | New `finding_history` table written by database triggers when a finding appears and when it closes (fixed, resolved, false positive, data change, machine removed). Closed rows pruned after about 400 days. History cannot be backfilled, so this goes first | 1 | no |
+| 2 | **Software inventory page** | Org-wide view over `installed_packages`: search "where is openssl 3.0.2", count of machines per package and version, CSV export | 1-2 | no |
+| 3 | **Machine groups and tags** | `machine_groups` plus membership table; filter Risks, Actions, Machines and reports by group. Needed later for update rings | 2 | no |
+| 4 | **Webhook alerts** (Slack, Teams, Discord, generic JSON) | HTTPS POST from the API (works on Render free). New conditions: new KEV finding, new critical, machine stopped reporting. Block private addresses (SSRF), 5 s timeout, masked URL, "Send test" | 3 | no |
+| 5 | **Remediation SLAs and evidence report** | Per-organization policy (days to fix by severity and KEV). Breach list, median and 90th-percentile time to fix, coverage and cadence. Uses item 1. Extends the Report page | 4 | no |
+| 6 | **Saved and scheduled reports** | Report types (vulnerabilities by machine, missing updates, software, SLA) as CSV and print. Schedule through a GitHub Actions cron that e-mails (same path as the weekly summary) | 3 | no |
+| 7 | **System and hardware inventory** | Agent adds OS build, manufacturer and model, serial, CPU, RAM, disks, MAC, uptime, pending reboot, using the standard library, `/proc`, `/sys` and PowerShell/WMI. End-of-life flag from endoflife.date (free API, cached) or a bundled table | 3-4 | yes |
+| 8 | **Pending updates on Linux** | Agent runs read-only `apt list --upgradable` and `dnf check-update`, marks security updates. Server shows "missing updates" per machine and links them to CVEs | 2-3 | yes |
+| 9 | **Read-only API keys** | Hashed, per-organization, viewer scope, revocable, audit-logged. OpenAPI (`docs/api.yaml`) is already generated | 2-3 | no |
+| 10 | **Google and GitHub sign-in** | Supabase social providers (free). SAML, Entra ID and Okta need Supabase Pro, so they are excluded | 1 | no |
+| 11 | **Windows missing updates** | Agent queries the built-in Windows Update Agent (`Microsoft.Update.Session`, read-only) for uninstalled updates: KB, title, severity, CVE ids. Must be proven on a real Windows machine first | 5-7 | yes |
+| 12 | **Red Hat family fix data** | Distro errata for RHEL, Alma, Rocky (public feeds); follow the `distro_fixes` pattern so backported fixes stop showing as vulnerable. Store only CVEs we track. SUSE after | 7-10 | no |
+| 13 | **Job channel and Linux "update now"** | Agent polls the API (outbound only, no open ports). Signed jobs (Ed25519), allow-listed actions reusing the `remediation` name rules, opt-in per machine (set on the machine at install), admin-only, approval step, dry-run, result report, audit log | 7-10 | yes |
+| 14 | **Windows patch install** | Same channel: Windows Update Agent install, and `winget upgrade` for third-party apps (winget is free; behaviour as SYSTEM must be tested) | 7-10 | yes |
+| 15 | **Maintenance windows, schedules, reboot control, retries** | Per group schedule evaluated by the API; the agent only receives jobs inside the window | 5 | yes |
+| 16 | **Policies, auto-approval and update rings** | Rings = groups (item 3). Roll out ring by ring; advance when the success rate is above a threshold | 7-10 | no |
+| 17 | **Software deployment and uninstall** | Job types for install or remove by package id (apt, dnf, winget, brew), from an allow-list the admin controls | 5 | yes |
+| 18 | **Remote script run** (Bash, PowerShell) | Saved scripts, admin only, signed, output captured and size-limited, full audit. Last, because it is the riskiest | 5 | yes |
+| 19 | **macOS agent** | `system_profiler`, `pkgutil`, Homebrew, `softwareupdate -l` (all built in or free). Needs a real Mac to test. Patching later through the job channel | 10 | yes |
+
+Notes:
+- Items 1-12 only read. From item 13 VRAS can change machines, which is a bigger trust and security step. It stays off unless the person installing the agent opts in.
+- Each item ends with: tests, live check, docs (`RUNBOOK`, `USER_GUIDE`, `LAUNCH`), a zip.
+
+### Not building in Phase 1 (and why)
+- **Browser remote desktop:** needs relay servers and bandwidth, which cost money at any scale.
+- **Peer-to-peer patch distribution:** a bandwidth feature for large fleets; machines download straight from their vendor instead.
+- **Action1's curated third-party app repository:** a full-time packaging effort. We use vendor catalogs (winget, apt, dnf, brew).
+- **SAML, Entra ID, Okta, Active Directory sign-in:** need a paid Supabase plan or paid identity services.
+- **SOC 2 and ISO 27001 certification:** audits cost money; revisit at launch.
+
+## Phase 2: market differentiators (after Phase 1)
+
+1. **Guided remediation:** plain-language "what to do and what could break" per action, built from our own data and rules (no paid AI service). A bring-your-own-key option for any language model can come later, paid by the customer.
+2. **Compliance audit packs:** evidence bundles (Cyber Essentials, ISO 27001, HIPAA, PCI) built from history, SLAs, coverage and the audit log; PDF and CSV.
+3. **MSP all-clients page, pooled billing and white-label reports.**
+4. **Language-package scanning with OSV.dev** (pip, npm, and more) and **SBOM export** (CycloneDX).
+5. **Exploit watch:** alert when EPSS jumps or a CVE we track newly enters CISA KEV.
+6. **Ticket hand-off:** one-click GitHub, Jira or e-mail ticket per action (webhooks).
+7. **Configuration checks:** read-only CIS-style checks from the agent (SSH settings, firewall, disk encryption).
+8. **Insurer evidence pack:** a one-page, dated, signed-by-VRAS summary a cyber-insurance questionnaire accepts.
