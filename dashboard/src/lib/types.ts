@@ -175,6 +175,14 @@ export interface RisksPage {
   page: number;
   page_size: number;
 }
+export interface GroupRef {
+  id: string;
+  name: string;
+}
+export interface Group extends GroupRef {
+  machine_count: number;
+}
+
 export interface Machine {
   agent_id: string;
   hostname: string;
@@ -186,6 +194,7 @@ export interface Machine {
   last_seen_at: string | null;
   is_active: boolean;
   stale: boolean;
+  groups: GroupRef[];
   risk_summary: RiskSummary;
 }
 export interface MachinesResponse {
@@ -240,6 +249,7 @@ export interface RiskFilters {
   severity?: Severity | "";
   status?: RiskStatus | "";
   agent_id?: string;
+  group_id?: string;
   search?: string;
   page?: number;
   page_size?: number;
@@ -336,6 +346,7 @@ export interface SoftwareFilters {
   os?: OsFamily | "";
   install_source?: InstallSource | "";
   agent_id?: string;
+  group_id?: string;
   page?: number;
   page_size?: number;
 }

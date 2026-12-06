@@ -3,6 +3,11 @@ import { Fragment, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import {
+  GroupSelect,
+  useGroupParam,
+  useGroups,
+} from "../components/GroupSelect";
+import {
   EmptyState,
   ErrorBox,
   PageHeader,
@@ -38,7 +43,7 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
-function Machines({ item }: { item: SoftwareItem }) {
+function Machines({ item, group }: { item: SoftwareItem; group: string }) {
   const { org } = useAuth();
   const q = useQuery({
     queryKey: [
@@ -47,9 +52,10 @@ function Machines({ item }: { item: SoftwareItem }) {
       item.name,
       item.version,
       item.install_source,
+      group,
     ],
     queryFn: () =>
-      api.softwareMachines(item.name, item.version, item.install_source),
+      api.softwareMachines(item.name, item.version, item.install_source, group),
   });
   if (q.isLoading) return <Spinner />;
   if (q.error)
@@ -81,6 +87,8 @@ export function Software() {
   const os = (params.get("os") ?? "") as OsFamily | "";
   const source = (params.get("source") ?? "") as InstallSource | "";
   const agentId = params.get("agent_id") ?? "";
+  const [group, setGroup] = useGroupParam();
+  const hasGroups = (useGroups().data?.length ?? 0) > 0;
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
   const [searchInput, setSearchInput] = useState(params.get("search") ?? "");
   const search = useDebounced(searchInput.trim(), 350);
@@ -112,6 +120,7 @@ export function Software() {
     os,
     install_source: source,
     agent_id: agentId,
+    group_id: group,
     page,
     page_size: PAGE_SIZE,
   };
@@ -127,9 +136,9 @@ export function Software() {
   const allMachines = machines.data?.items ?? [];
   const labels = machineLabels(allMachines);
   const osOptions = presentFamilies(allMachines, OS_FAMILIES);
-  const machineOptions = os
-    ? allMachines.filter((m) => m.os_families.includes(os))
-    : allMachines;
+  const machineOptions = allMachines
+    .filter((m) => !os || m.os_families.includes(os))
+    .filter((m) => !group || m.groups.some((g) => g.id === group));
 
   async function exportCsv() {
     setExporting(true);
@@ -194,7 +203,9 @@ export function Software() {
         </p>
       )}
 
-      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={`card mb-4 grid gap-3 p-3 sm:grid-cols-2 ${hasGroups ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
+      >
         <div>
           <label htmlFor="s-search" className="label">
             Search
@@ -251,6 +262,7 @@ export function Software() {
             ))}
           </select>
         </div>
+        <GroupSelect id="s-group" value={group} onChange={setGroup} />
         <div>
           <label htmlFor="s-machine" className="label">
             Machine
@@ -350,7 +362,7 @@ export function Software() {
                       {expanded === key(i) && (
                         <tr className="bg-slate-50">
                           <td colSpan={5} className="px-4 py-3">
-                            <Machines item={i} />
+                            <Machines item={i} group={group} />
                           </td>
                         </tr>
                       )}

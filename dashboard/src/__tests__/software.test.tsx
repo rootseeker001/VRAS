@@ -43,6 +43,7 @@ vi.mock("../lib/api", () => ({
     softwareMachines: (...a: unknown[]) => softwareMachines(...(a as [])),
     softwareExport: (...a: unknown[]) => softwareExport(...(a as [])),
     machines: vi.fn(async () => ({ items: [], total: 0 })),
+    groups: vi.fn(async () => []),
   },
 }));
 vi.mock("../lib/format", async (orig) => ({
@@ -131,6 +132,7 @@ describe("Software page", () => {
       "openssl",
       "3.0.2-0ubuntu1",
       "dpkg",
+      "",
     );
   });
 

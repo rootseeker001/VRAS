@@ -173,6 +173,28 @@ class RiskSummary(BaseModel):
     low: int = 0
 
 
+GroupName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class GroupRef(BaseModel):
+    id: UUID
+    name: str
+
+
+class GroupOut(BaseModel):
+    id: UUID
+    name: str
+    machine_count: int
+
+
+class GroupCreate(BaseModel):
+    name: GroupName
+
+
+class GroupMembers(BaseModel):
+    agent_ids: list[UUID] = Field(max_length=2000)
+
+
 class MachineOut(BaseModel):
     agent_id: UUID
     hostname: str  # as reported by the machine
@@ -184,6 +206,7 @@ class MachineOut(BaseModel):
     last_seen_at: datetime | None
     is_active: bool
     stale: bool = False  # not heard from for STALE_AFTER_HOURS: findings may be out of date
+    groups: list[GroupRef] = []
     risk_summary: RiskSummary
 
 

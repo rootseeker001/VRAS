@@ -17,6 +17,7 @@ from app.schemas.api import (
     SoftwareMachine,
     SoftwareMachinesResponse,
 )
+from app.services.groups import add_group_filter, require_group
 from app.services.osfamily import FAMILIES, families
 
 router = APIRouter(tags=["Software"])
@@ -43,9 +44,13 @@ async def _filter(
     os: str | None,
     install_source: str | None,
     agent_id: UUID | None,
+    group_id: UUID | None = None,
 ) -> _Filter:
     where = ["a.org_id = :org"]
     params: dict = {"org": org.org_id}
+    if group_id is not None:
+        await require_group(conn, org.org_id, group_id)
+        add_group_filter(where, params, "p.agent_id", group_id)
     if install_source:
         where.append("p.install_source = :src")
         params["src"] = install_source
@@ -80,12 +85,13 @@ async def list_software(
     os: str | None = Query(default=None, pattern="^(" + "|".join(FAMILIES) + ")$"),
     install_source: str | None = Query(default=None, pattern=_SOURCES),
     agent_id: UUID | None = None,
+    group_id: UUID | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=10, le=200),
     org: OrgCtx = Depends(current_org),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> SoftwareListResponse:
-    f = await _filter(conn, org, search, os, install_source, agent_id)
+    f = await _filter(conn, org, search, os, install_source, agent_id, group_id)
     if f.empty:
         return SoftwareListResponse(items=[], total=0, page=page, page_size=page_size)
     total = (
@@ -134,10 +140,16 @@ async def software_machines(
     name: str = Query(min_length=1, max_length=255),
     version: str = Query(max_length=255),
     install_source: str = Query(pattern=_SOURCES),
+    group_id: UUID | None = None,
     org: OrgCtx = Depends(current_org),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> SoftwareMachinesResponse:
     """The machines that have exactly this program in exactly this version."""
+    params: dict = {"org": org.org_id, "name": name, "version": version, "src": install_source}
+    extra: list[str] = []
+    if group_id is not None:
+        await require_group(conn, org.org_id, group_id)
+        add_group_filter(extra, params, "a.id", group_id)
     rows = await conn.execute(
         text(
             """SELECT a.id, COALESCE(a.display_name, a.hostname) AS hostname, a.os_type,
@@ -145,11 +157,13 @@ async def software_machines(
                FROM installed_packages p
                JOIN agents a ON a.id = p.agent_id
                LEFT JOIN risk_scores r ON r.package_id = p.id
-               WHERE a.org_id = :org AND p.name = :name AND p.version = :version AND p.install_source = :src
+               WHERE a.org_id = :org AND p.name = :name AND p.version = :version AND p.install_source = :src"""
+            + "".join(" AND " + e for e in extra)
+            + """
                GROUP BY a.id, a.display_name, a.hostname, a.os_type
                ORDER BY hostname, a.id LIMIT 500"""
         ),
-        {"org": org.org_id, "name": name, "version": version, "src": install_source},
+        params,
     )
     return SoftwareMachinesResponse(
         machines=[
@@ -165,11 +179,12 @@ async def export_software(
     os: str | None = Query(default=None, pattern="^(" + "|".join(FAMILIES) + ")$"),
     install_source: str | None = Query(default=None, pattern=_SOURCES),
     agent_id: UUID | None = None,
+    group_id: UUID | None = None,
     org: OrgCtx = Depends(current_org),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> SoftwareExport:
     """One row per machine and program, for a CSV file (same filters as the list)."""
-    f = await _filter(conn, org, search, os, install_source, agent_id)
+    f = await _filter(conn, org, search, os, install_source, agent_id, group_id)
     if f.empty:
         return SoftwareExport(items=[], truncated=False)
     rows = (

@@ -32,6 +32,13 @@ The **Software** page lists everything installed on your machines, one row per p
 - Click a row to see which machines have exactly that version.
 - **Export CSV** gives one line per machine and program, using the same filters.
 
+## 3d. Groups
+Groups let you look at part of your fleet at a time: Production, one customer, the laptops, a test lab.
+- Admins open **Groups**, type a name and press **Create group**, then **Choose machines** to tick the machines that belong to it. A machine can be in several groups. Groups can be renamed or deleted; deleting a group never deletes machines.
+- Everyone can use the **Group** drop-down on Overview, Risks, Actions, Machines, Software and Report. The page then shows only the machines in that group (the Report says which group it covers). The choice is kept in the address, so you can bookmark it or send the link to a colleague.
+- The 30-day trend on Overview is kept for all machines together, so it is hidden while a group is chosen.
+- The drop-down only appears once at least one group exists.
+
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
 

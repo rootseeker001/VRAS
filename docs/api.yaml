@@ -74,10 +74,23 @@ paths:
       tags:
       - Dashboard
       summary: Dashboard Summary
+      description: 'Totals for the whole organization, or for one group. The 30-day trend is only kept
+        for the
+
+        whole organization, so it is empty when a group is chosen.'
       operationId: dashboard_summary_api_v1_dashboard_summary_get
       security:
       - HTTPBearer: []
       parameters:
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
       - name: x-org-id
         in: header
         required: false
@@ -144,6 +157,15 @@ paths:
             pattern: ^(windows|linux|macos|debian_based|ubuntu|kali|debian|redhat)$
           - type: 'null'
           title: Os
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
       - name: search
         in: query
         required: false
@@ -243,6 +265,15 @@ paths:
       security:
       - HTTPBearer: []
       parameters:
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
       - name: x-org-id
         in: header
         required: false
@@ -364,6 +395,15 @@ paths:
           minimum: 1
           default: 50
           title: Limit
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
       - name: x-org-id
         in: header
         required: false
@@ -379,6 +419,194 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActionsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/groups:
+    get:
+      tags:
+      - Groups
+      summary: List Groups
+      operationId: list_groups_api_v1_groups_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GroupOut'
+                title: Response List Groups Api V1 Groups Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Groups
+      summary: Create Group
+      operationId: create_group_api_v1_groups_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/groups/{group_id}:
+    patch:
+      tags:
+      - Groups
+      summary: Rename Group
+      operationId: rename_group_api_v1_groups__group_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Groups
+      summary: Delete Group
+      description: Deletes the group only; the machines and their findings are untouched.
+      operationId: delete_group_api_v1_groups__group_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/groups/{group_id}/machines:
+    put:
+      tags:
+      - Groups
+      summary: Set Group Machines
+      description: Replace the group's machines with exactly this list.
+      operationId: set_group_machines_api_v1_groups__group_id__machines_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupMembers'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupOut'
         '422':
           description: Validation Error
           content:
@@ -430,6 +658,15 @@ paths:
             format: uuid
           - type: 'null'
           title: Agent Id
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
       - name: page
         in: query
         required: false
@@ -500,6 +737,15 @@ paths:
           type: string
           pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual)$
           title: Install Source
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
       - name: x-org-id
         in: header
         required: false
@@ -567,6 +813,15 @@ paths:
             format: uuid
           - type: 'null'
           title: Agent Id
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
       - name: x-org-id
         in: header
         required: false
@@ -2080,6 +2335,62 @@ components:
       - top_cves
       - risk_trend
       title: DashboardSummary
+    GroupCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Name
+      type: object
+      required:
+      - name
+      title: GroupCreate
+    GroupMembers:
+      properties:
+        agent_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 2000
+          title: Agent Ids
+      type: object
+      required:
+      - agent_ids
+      title: GroupMembers
+    GroupOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        machine_count:
+          type: integer
+          title: Machine Count
+      type: object
+      required:
+      - id
+      - name
+      - machine_count
+      title: GroupOut
+    GroupRef:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+      type: object
+      required:
+      - id
+      - name
+      title: GroupRef
     HTTPValidationError:
       properties:
         detail:
@@ -2226,6 +2537,12 @@ components:
           type: boolean
           title: Stale
           default: false
+        groups:
+          items:
+            $ref: '#/components/schemas/GroupRef'
+          type: array
+          title: Groups
+          default: []
         risk_summary:
           $ref: '#/components/schemas/RiskSummary'
       type: object

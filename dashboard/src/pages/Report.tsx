@@ -1,5 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthProvider";
+import {
+  GroupSelect,
+  useGroupParam,
+  useGroups,
+} from "../components/GroupSelect";
 import { ErrorBox, PageHeader, SeverityBadge, Spinner } from "../components/ui";
 import { api } from "../lib/api";
 
@@ -8,13 +13,18 @@ const TOP = 30;
 /** A one-page summary for managers and auditors. "Print / Save as PDF" uses the browser's own print dialog. */
 export function Report() {
   const { org } = useAuth();
+  const [group, setGroup] = useGroupParam();
+  const groupName = useGroups().data?.find((g) => g.id === group)?.name;
   const summary = useQuery({
-    queryKey: ["summary", org?.id],
-    queryFn: api.summary,
+    queryKey: ["summary", org?.id, group],
+    queryFn: () => api.summary(group),
+    placeholderData: keepPreviousData,
   });
   const risks = useQuery({
-    queryKey: ["report-risks", org?.id],
-    queryFn: () => api.risks({ status: "open", page: 1, page_size: 100 }),
+    queryKey: ["report-risks", org?.id, group],
+    queryFn: () =>
+      api.risks({ status: "open", page: 1, page_size: 100, group_id: group }),
+    placeholderData: keepPreviousData,
   });
   const machines = useQuery({
     queryKey: ["machines", org?.id],
@@ -26,7 +36,8 @@ export function Report() {
   if (err || !summary.data || !risks.data || !machines.data)
     return <ErrorBox error={err} />;
   const s = summary.data;
-  const worst = [...machines.data.items]
+  const worst = machines.data.items
+    .filter((m) => !group || m.groups.some((g) => g.id === group))
     .sort(
       (a, b) =>
         b.risk_summary.critical - a.risk_summary.critical ||
@@ -38,7 +49,7 @@ export function Report() {
     <div className="max-w-4xl">
       <PageHeader
         title="Security report"
-        subtitle={`${org?.name} · ${new Date().toLocaleDateString(undefined, { dateStyle: "long" })}`}
+        subtitle={`${org?.name}${groupName ? ` · group: ${groupName}` : ""} · ${new Date().toLocaleDateString(undefined, { dateStyle: "long" })}`}
         actions={
           <button
             className="btn-primary print:hidden"
@@ -48,6 +59,9 @@ export function Report() {
           </button>
         }
       />
+      <div className="mb-4 max-w-xs print:hidden">
+        <GroupSelect id="r-group" value={group} onChange={setGroup} />
+      </div>
       <section className="card mb-4 p-4" aria-label="Summary">
         <h2 className="text-base font-semibold">Summary</h2>
         <p className="mt-2 text-sm">

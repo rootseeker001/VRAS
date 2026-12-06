@@ -2,6 +2,7 @@ import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
   ActionsResponse,
+  Group,
   InstallSource,
   SoftwareExport,
   SoftwareFilters,
@@ -125,35 +126,54 @@ async function request<T>(
 export const api = {
   me: () => request<Me>("GET", "/me", undefined, false),
   createOrg: (name: string) => request<Org>("POST", "/orgs", { name }, false),
-  summary: () => request<DashboardSummary>("GET", "/dashboard/summary"),
+  summary: (group_id?: string) =>
+    request<DashboardSummary>(
+      "GET",
+      `/dashboard/summary${buildQuery({ group_id })}`,
+    ),
   risks: (f: RiskFilters) =>
     request<RisksPage>(
       "GET",
-      `/risks${buildQuery({ severity: f.severity, status: f.status, agent_id: f.agent_id, os: f.os, search: f.search, page: f.page, page_size: f.page_size })}`,
+      `/risks${buildQuery({ severity: f.severity, status: f.status, agent_id: f.agent_id, group_id: f.group_id, os: f.os, search: f.search, page: f.page, page_size: f.page_size })}`,
     ),
   setRiskStatus: (id: string, status: RiskStatus) =>
     request<Risk>("PATCH", `/risks/${id}`, { status }),
-  actions: (limit?: number) =>
-    request<ActionsResponse>("GET", `/actions${buildQuery({ limit })}`),
+  actions: (limit?: number, group_id?: string) =>
+    request<ActionsResponse>(
+      "GET",
+      `/actions${buildQuery({ limit, group_id })}`,
+    ),
   software: (f: SoftwareFilters) =>
     request<SoftwarePage>(
       "GET",
-      `/software${buildQuery({ search: f.search, os: f.os, install_source: f.install_source, agent_id: f.agent_id, page: f.page, page_size: f.page_size })}`,
+      `/software${buildQuery({ search: f.search, os: f.os, install_source: f.install_source, agent_id: f.agent_id, group_id: f.group_id, page: f.page, page_size: f.page_size })}`,
     ),
-  softwareMachines: (name: string, version: string, source: InstallSource) =>
+  softwareMachines: (
+    name: string,
+    version: string,
+    source: InstallSource,
+    group_id?: string,
+  ) =>
     request<{ machines: SoftwareMachine[] }>(
       "GET",
-      `/software/machines?${new URLSearchParams({ name, version, install_source: source }).toString()}`,
+      `/software/machines?${new URLSearchParams({ name, version, install_source: source, ...(group_id ? { group_id } : {}) }).toString()}`,
     ),
   softwareExport: (f: SoftwareFilters) =>
     request<SoftwareExport>(
       "GET",
-      `/software/export${buildQuery({ search: f.search, os: f.os, install_source: f.install_source, agent_id: f.agent_id })}`,
+      `/software/export${buildQuery({ search: f.search, os: f.os, install_source: f.install_source, agent_id: f.agent_id, group_id: f.group_id })}`,
     ),
   machines: () => request<MachinesResponse>("GET", "/machines"),
   renameMachine: (id: string, display_name: string | null) =>
     request<Machine>("PATCH", `/machines/${id}`, { display_name }),
   deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),
+  groups: () => request<Group[]>("GET", "/groups"),
+  createGroup: (name: string) => request<Group>("POST", "/groups", { name }),
+  renameGroup: (id: string, name: string) =>
+    request<Group>("PATCH", `/groups/${id}`, { name }),
+  deleteGroup: (id: string) => request<void>("DELETE", `/groups/${id}`),
+  setGroupMachines: (id: string, agent_ids: string[]) =>
+    request<Group>("PUT", `/groups/${id}/machines`, { agent_ids }),
   createOrgToken: () => request<OrgToken>("POST", "/org/tokens"),
   alertRules: () => request<AlertRule[]>("GET", "/alerts/rules"),
   createAlertRule: (r: {

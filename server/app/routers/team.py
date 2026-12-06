@@ -372,6 +372,15 @@ async def export_org(
         ),
         {"o": org.org_id},
     )
+    groups = await conn.execute(
+        text(
+            """SELECT g.name, COALESCE(array_agg(m.agent_id ORDER BY m.agent_id) FILTER (WHERE m.agent_id IS NOT NULL),
+                                      '{}') AS machine_ids
+               FROM machine_groups g LEFT JOIN machine_group_members m ON m.group_id = g.id
+               WHERE g.org_id = :o GROUP BY g.id ORDER BY lower(g.name)"""
+        ),
+        {"o": org.org_id},
+    )
     await audit.record(conn, org.org_id, org.user_id, org.email, "org.export")
     return {
         "exported_at": datetime.now(UTC).isoformat(),
@@ -380,6 +389,7 @@ async def export_org(
         "machines": [dict(r._mapping) for r in machines],
         "findings": [dict(r._mapping) for r in findings],
         "finding_history": [dict(r._mapping) for r in history],
+        "groups": [dict(r._mapping) for r in groups],
     }
 
 

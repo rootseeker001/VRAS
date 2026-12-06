@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { CopyBlock } from "../components/CopyBlock";
+import { GroupSelect, useGroupParam } from "../components/GroupSelect";
 import {
   EmptyState,
   ErrorBox,
@@ -35,6 +36,7 @@ export function Machines() {
   const [toDelete, setToDelete] = useState<Machine | null>(null);
   const [toRename, setToRename] = useState<Machine | null>(null);
   const [osFilter, setOsFilter] = useState<OsFamily | "">("");
+  const [group, setGroup] = useGroupParam();
   const isAdmin = atLeast(org?.role, "admin");
 
   const q = useQuery({
@@ -44,9 +46,9 @@ export function Machines() {
   });
   const labels = machineLabels(q.data?.items ?? []);
   const osOptions = presentFamilies(q.data?.items ?? [], OS_FAMILIES);
-  const shown = (q.data?.items ?? []).filter(
-    (m) => !osFilter || m.os_families.includes(osFilter),
-  );
+  const shown = (q.data?.items ?? [])
+    .filter((m) => !osFilter || m.os_families.includes(osFilter))
+    .filter((m) => !group || m.groups.some((g) => g.id === group));
   const del = useMutation({
     mutationFn: (id: string) => api.deleteMachine(id),
     onSuccess: () => {
@@ -92,6 +94,14 @@ export function Machines() {
       ) : (
         q.data && (
           <>
+            <div className="mb-3 flex flex-wrap items-end gap-3">
+              <GroupSelect id="m-group" value={group} onChange={setGroup} />
+              {(osOptions.length > 1 || group) && (
+                <span className="pb-2 text-sm text-slate-500">
+                  {shown.length} of {q.data.items.length} machines
+                </span>
+              )}
+            </div>
             {osOptions.length > 1 && (
               <div className="mb-3 flex items-center gap-2">
                 <label htmlFor="m-os" className="label !mb-0">
@@ -110,9 +120,6 @@ export function Machines() {
                     </option>
                   ))}
                 </select>
-                <span className="text-sm text-slate-500">
-                  {shown.length} of {q.data.items.length} machines
-                </span>
               </div>
             )}
             <div className="card overflow-x-auto">
@@ -150,6 +157,18 @@ export function Machines() {
                           <div className="text-xs font-normal text-slate-400">
                             id #{m.agent_id.slice(0, 4)}
                           </div>
+                          {m.groups.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {m.groups.map((g) => (
+                                <span
+                                  key={g.id}
+                                  className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-700"
+                                >
+                                  {g.name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-2">
                           {m.os_type}

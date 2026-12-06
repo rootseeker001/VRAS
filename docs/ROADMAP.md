@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 and 2.
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 3.
 
 ## Build rules (locked)
 
@@ -36,7 +36,7 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 |---|---|---|---|---|
 | 1 | **Finding history recorder** (migration 013) **(done, phase 8c)** | New `finding_history` table written by database triggers when a finding appears and when it closes (fixed, resolved, false positive, data change, machine removed). Closed rows pruned after about 400 days. History cannot be backfilled, so this goes first | 1 | no |
 | 2 | **Software inventory page** **(done, phase 8d)** | Org-wide view over `installed_packages`: search "where is openssl 3.0.2", count of machines per package and version, CSV export | 1-2 | no |
-| 3 | **Machine groups and tags** | `machine_groups` plus membership table; filter Risks, Actions, Machines and reports by group. Needed later for update rings | 2 | no |
+| 3 | **Machine groups and tags** **(done, phase 8e)** | `machine_groups` plus membership table; filter Risks, Actions, Machines and reports by group. Needed later for update rings | 2 | no |
 | 4 | **Webhook alerts** (Slack, Teams, Discord, generic JSON) | HTTPS POST from the API (works on Render free). New conditions: new KEV finding, new critical, machine stopped reporting. Block private addresses (SSRF), 5 s timeout, masked URL, "Send test" | 3 | no |
 | 5 | **Remediation SLAs and evidence report** | Per-organization policy (days to fix by severity and KEV). Breach list, median and 90th-percentile time to fix, coverage and cadence. Uses item 1. Extends the Report page | 4 | no |
 | 6 | **Saved and scheduled reports** | Report types (vulnerabilities by machine, missing updates, software, SLA) as CSV and print. Schedule through a GitHub Actions cron that e-mails (same path as the weekly summary) | 3 | no |

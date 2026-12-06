@@ -30,6 +30,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Groups",
+    body: [
+      "Groups let you look at part of your fleet: Production, a customer, the laptops, a test lab. Admins create them on the Groups page and choose which machines belong to each; a machine can be in several. Then pick a group in the Group drop-down on Overview, Risks, Actions, Machines, Software and Report, and the page shows only those machines. The choice is kept in the address, so you can bookmark or share a filtered view.",
+      "Deleting a group never deletes machines. The 30-day trend on Overview is kept for all machines together, so it is hidden while a group is chosen.",
+    ],
+  },
+  {
     title: "Work through findings",
     body: [
       "Each finding is open, acknowledged, resolved or a false positive. Change the status on the Risks page after you update the software or decide the finding does not apply. Findings fixed by an update close on their own; resolved and false-positive ones are kept as history.",

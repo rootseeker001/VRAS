@@ -1,5 +1,7 @@
 """The Actions page: findings grouped into the updates that clear them."""
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -8,6 +10,7 @@ from app.db import get_conn
 from app.deps import OrgCtx, current_org
 from app.schemas.api import ActionsResponse
 from app.services.actions import FindingRow, build_actions
+from app.services.groups import add_group_filter, require_group
 
 router = APIRouter(tags=["Dashboard"])
 
@@ -31,11 +34,19 @@ _OPEN_FINDINGS = text(
 @router.get("/actions", response_model=ActionsResponse)
 async def list_actions(
     limit: int = Query(default=50, ge=1, le=200),
+    group_id: UUID | None = None,
     org: OrgCtx = Depends(current_org),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> ActionsResponse:
     """The updates to do, most urgent first: CISA deadlines, then highest score, then most machines."""
-    rows = await conn.execute(_OPEN_FINDINGS, {"org": org.org_id})
+    sql = _OPEN_FINDINGS.text
+    params: dict = {"org": org.org_id}
+    if group_id is not None:
+        await require_group(conn, org.org_id, group_id)
+        where: list[str] = []
+        add_group_filter(where, params, "r.agent_id", group_id)
+        sql += " AND " + where[0]
+    rows = await conn.execute(text(sql), params)
     findings = [
         FindingRow(
             agent_id=r.agent_id,

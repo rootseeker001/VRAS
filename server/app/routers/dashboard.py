@@ -11,6 +11,7 @@ from app.deps import OrgCtx, current_org, require_role
 from app.errors import ApiError
 from app.schemas.api import (
     DashboardSummary,
+    GroupRef,
     MachineOut,
     MachineRename,
     MachinesResponse,
@@ -22,6 +23,7 @@ from app.schemas.api import (
     TrendPoint,
 )
 from app.services import audit
+from app.services.groups import add_group_filter, require_group
 from app.services.osfamily import FAMILIES, families
 from app.services.remediation import fix_command, safe_url
 from app.services.pipeline import refresh_daily_counts
@@ -80,30 +82,43 @@ def _like_pattern(term: str) -> str:
 
 @router.get("/dashboard/summary", response_model=DashboardSummary)
 async def dashboard_summary(
-    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn, scope="function")
+    group_id: UUID | None = None,
+    org: OrgCtx = Depends(current_org),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> DashboardSummary:
+    """Totals for the whole organization, or for one group. The 30-day trend is only kept for the
+    whole organization, so it is empty when a group is chosen."""
+    params: dict = {"o": org.org_id}
+    a_where = ["a.org_id = :o", "a.is_active"]
+    r_where = ["r.org_id = :o", "r.status = 'open'"]
+    if group_id is not None:
+        await require_group(conn, org.org_id, group_id)
+        add_group_filter(a_where, params, "a.id", group_id)
+        add_group_filter(r_where, params, "r.agent_id", group_id)
     machines = (
         await conn.execute(
             text(
                 """SELECT count(*) AS total,
-                          count(*) FILTER (WHERE last_seen_at > NOW() - INTERVAL '24 hours') AS active,
-                          count(*) FILTER (WHERE last_seen_at IS NULL
-                                              OR last_seen_at < NOW() - INTERVAL '48 hours') AS stale
-                   FROM agents WHERE org_id = :o AND is_active"""
+                          count(*) FILTER (WHERE a.last_seen_at > NOW() - INTERVAL '24 hours') AS active,
+                          count(*) FILTER (WHERE a.last_seen_at IS NULL
+                                              OR a.last_seen_at < NOW() - INTERVAL '48 hours') AS stale
+                   FROM agents a WHERE """
+                + " AND ".join(a_where)
             ),
-            {"o": org.org_id},
+            params,
         )
     ).one()
     counts = (
         await conn.execute(
             text(
-                """SELECT count(*) FILTER (WHERE severity_label = 'CRITICAL') AS critical,
-                          count(*) FILTER (WHERE severity_label = 'HIGH') AS high,
-                          count(*) FILTER (WHERE severity_label = 'MEDIUM') AS medium,
-                          count(*) FILTER (WHERE severity_label = 'LOW') AS low
-                   FROM risk_scores WHERE org_id = :o AND status = 'open'"""
+                """SELECT count(*) FILTER (WHERE r.severity_label = 'CRITICAL') AS critical,
+                          count(*) FILTER (WHERE r.severity_label = 'HIGH') AS high,
+                          count(*) FILTER (WHERE r.severity_label = 'MEDIUM') AS medium,
+                          count(*) FILTER (WHERE r.severity_label = 'LOW') AS low
+                   FROM risk_scores r WHERE """
+                + " AND ".join(r_where)
             ),
-            {"o": org.org_id},
+            params,
         )
     ).one()
     top = await conn.execute(
@@ -112,19 +127,25 @@ async def dashboard_summary(
                       max(r.final_score) AS final_score,
                       (array_agg(r.severity_label ORDER BY r.final_score DESC))[1] AS severity_label
                FROM risk_scores r JOIN cves c ON c.cve_id = r.cve_id
-               WHERE r.org_id = :o AND r.status = 'open'
+               WHERE """
+            + " AND ".join(r_where)
+            + """
                GROUP BY r.cve_id, c.description
                ORDER BY max(r.final_score) DESC, count(DISTINCT r.agent_id) DESC, r.cve_id
                LIMIT 5"""
         ),
-        {"o": org.org_id},
+        params,
     )
-    trend = await conn.execute(
-        text(
-            """SELECT day, critical, high FROM risk_daily_counts
-               WHERE org_id = :o AND day > CURRENT_DATE - 30 ORDER BY day"""
-        ),
-        {"o": org.org_id},
+    trend = (
+        []
+        if group_id is not None
+        else await conn.execute(
+            text(
+                """SELECT day, critical, high FROM risk_daily_counts
+                   WHERE org_id = :o AND day > CURRENT_DATE - 30 ORDER BY day"""
+            ),
+            {"o": org.org_id},
+        )
     )
     return DashboardSummary(
         total_machines=machines.total,
@@ -153,6 +174,7 @@ async def list_risks(
     ),
     agent_id: UUID | None = None,
     os: str | None = Query(default=None, pattern="^(" + "|".join(FAMILIES) + ")$"),
+    group_id: UUID | None = None,
     search: str | None = Query(default=None, max_length=100),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=10, le=200),
@@ -170,6 +192,9 @@ async def list_risks(
     if agent_id:
         where.append("r.agent_id = :agent")
         params["agent"] = agent_id
+    if group_id is not None:
+        await require_group(conn, org.org_id, group_id)
+        add_group_filter(where, params, "r.agent_id", group_id)
     if os:
         # The family rules live in Python (services/osfamily.py), so resolve them to machine ids.
         machines = (
@@ -238,8 +263,15 @@ async def update_risk_status(
 
 @router.get("/machines", response_model=MachinesResponse)
 async def list_machines(
-    org: OrgCtx = Depends(current_org), conn: AsyncConnection = Depends(get_conn, scope="function")
+    group_id: UUID | None = None,
+    org: OrgCtx = Depends(current_org),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> MachinesResponse:
+    where = ["a.org_id = :o"]
+    params: dict = {"o": org.org_id}
+    if group_id is not None:
+        await require_group(conn, org.org_id, group_id)
+        add_group_filter(where, params, "a.id", group_id)
     rows = await conn.execute(
         text(
             """SELECT a.id, a.hostname, a.display_name, a.os_type, a.os_version, host(a.ip_address) AS ip_address,
@@ -250,11 +282,25 @@ async def list_machines(
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'MEDIUM') AS medium,
                       count(r.id) FILTER (WHERE r.status = 'open' AND r.severity_label = 'LOW') AS low
                FROM agents a LEFT JOIN risk_scores r ON r.agent_id = a.id
-               WHERE a.org_id = :o
+               WHERE """
+            + " AND ".join(where)
+            + """
                GROUP BY a.id ORDER BY lower(COALESCE(a.display_name, a.hostname)), a.created_at"""
         ),
-        {"o": org.org_id},
+        params,
     )
+    rows = rows.all()
+    memberships: dict = {}
+    if rows:
+        for g in await conn.execute(
+            text(
+                """SELECT m.agent_id, g.id, g.name FROM machine_group_members m
+                   JOIN machine_groups g ON g.id = m.group_id
+                   WHERE g.org_id = :o ORDER BY lower(g.name), g.id"""
+            ),
+            {"o": org.org_id},
+        ):
+            memberships.setdefault(g.agent_id, []).append(GroupRef(id=g.id, name=g.name))
     items = [
         MachineOut(
             agent_id=r.id,
@@ -267,6 +313,7 @@ async def list_machines(
             last_seen_at=r.last_seen_at,
             is_active=r.is_active,
             stale=r.stale,
+            groups=memberships.get(r.id, []),
             risk_summary=RiskSummary(critical=r.critical, high=r.high, medium=r.medium, low=r.low),
         )
         for r in rows

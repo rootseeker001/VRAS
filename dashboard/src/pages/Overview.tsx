@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   CartesianGrid,
@@ -23,19 +23,23 @@ import {
 import { api } from "../lib/api";
 import { nvdUrl } from "../lib/format";
 import { actionTitle } from "../components/ActionCard";
+import { GroupSelect, useGroupParam } from "../components/GroupSelect";
 
 export function Overview() {
   const { org } = useAuth();
+  const [group, setGroup] = useGroupParam();
   const q = useQuery({
-    queryKey: ["summary", org?.id],
-    queryFn: api.summary,
+    queryKey: ["summary", org?.id, group],
+    queryFn: () => api.summary(group),
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
 
   // A bonus card: if it fails the rest of the page still works.
   const topActions = useQuery({
-    queryKey: ["actions-top", org?.id],
-    queryFn: () => api.actions(3),
+    queryKey: ["actions-top", org?.id, group],
+    queryFn: () => api.actions(3, group),
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
     retry: false,
   });
@@ -46,7 +50,7 @@ export function Overview() {
   const s = q.data!;
   const open = s.open_risks;
 
-  if (s.total_machines === 0) {
+  if (s.total_machines === 0 && !group) {
     return (
       <>
         <PageHeader title="Overview" />
@@ -70,6 +74,9 @@ export function Overview() {
         title="Overview"
         subtitle={`${s.active_machines} of ${s.total_machines} machines reported recently`}
       />
+      <div className="mb-4 max-w-xs">
+        <GroupSelect id="o-group" value={group} onChange={setGroup} />
+      </div>
       {s.stale_machines > 0 && (
         <p
           role="status"
@@ -118,7 +125,7 @@ export function Overview() {
               Fix this first
             </h2>
             <Link
-              to="/actions"
+              to={group ? `/actions?group=${group}` : "/actions"}
               className="text-sm text-sky-700 hover:underline"
             >
               All actions →
@@ -151,7 +158,12 @@ export function Overview() {
         <h2 id="trend-h" className="mb-3 text-sm font-semibold text-slate-700">
           Critical and high findings, last 30 days
         </h2>
-        {trend.length < 2 ? (
+        {group ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            The trend is kept for all machines together. Choose “All machines”
+            to see it.
+          </p>
+        ) : trend.length < 2 ? (
           <p className="py-10 text-center text-sm text-slate-500">
             The trend appears after a second day of data.
           </p>
@@ -208,7 +220,10 @@ export function Overview() {
           <h2 id="top-h" className="text-sm font-semibold text-slate-700">
             Top vulnerabilities to fix first
           </h2>
-          <Link to="/risks" className="text-sm text-sky-700 hover:underline">
+          <Link
+            to={group ? `/risks?group=${group}` : "/risks"}
+            className="text-sm text-sky-700 hover:underline"
+          >
             All risks →
           </Link>
         </div>

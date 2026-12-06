@@ -9,6 +9,11 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { CopyBlock } from "../components/CopyBlock";
 import {
+  GroupSelect,
+  useGroupParam,
+  useGroups,
+} from "../components/GroupSelect";
+import {
   EmptyState,
   ErrorBox,
   PageHeader,
@@ -65,6 +70,8 @@ export function Risks() {
   ) as RiskStatus | "";
   const agentId = params.get("agent_id") ?? "";
   const os = (params.get("os") ?? "") as OsFamily | "";
+  const [group, setGroup] = useGroupParam();
+  const hasGroups = (useGroups().data?.length ?? 0) > 0;
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
   const [searchInput, setSearchInput] = useState(params.get("search") ?? "");
   const search = useDebounced(searchInput.trim(), 350);
@@ -96,6 +103,7 @@ export function Risks() {
     severity,
     status,
     agent_id: agentId,
+    group_id: group,
     os,
     search: params.get("search") ?? "",
     page,
@@ -114,9 +122,9 @@ export function Risks() {
   const labels = machineLabels(allMachines);
   const byId = new Map(allMachines.map((m) => [m.agent_id, m]));
   const osOptions = presentFamilies(allMachines, OS_FAMILIES);
-  const machineOptions = os
-    ? allMachines.filter((m) => m.os_families.includes(os))
-    : allMachines;
+  const machineOptions = allMachines
+    .filter((m) => !os || m.os_families.includes(os))
+    .filter((m) => !group || m.groups.some((g) => g.id === group));
 
   const update = useMutation({
     mutationFn: ({ id, status }: { id: string; status: RiskStatus }) =>
@@ -202,7 +210,9 @@ export function Risks() {
         }
       />
 
-      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div
+        className={`card mb-4 grid gap-3 p-3 sm:grid-cols-2 ${hasGroups ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}
+      >
         <div>
           <label htmlFor="f-search" className="label">
             Search
@@ -276,6 +286,7 @@ export function Risks() {
             ))}
           </select>
         </div>
+        <GroupSelect id="f-group" value={group} onChange={setGroup} />
         <div>
           <label htmlFor="f-machine" className="label">
             Machine

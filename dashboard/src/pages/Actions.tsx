@@ -1,15 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { ActionCard } from "../components/ActionCard";
+import { GroupSelect, useGroupParam } from "../components/GroupSelect";
 import { EmptyState, ErrorBox, PageHeader, Spinner } from "../components/ui";
 import { api } from "../lib/api";
 
 export function Actions() {
   const { org } = useAuth();
+  const [group, setGroup] = useGroupParam();
   const q = useQuery({
-    queryKey: ["actions", org?.id],
-    queryFn: () => api.actions(),
+    queryKey: ["actions", org?.id, group],
+    queryFn: () => api.actions(undefined, group),
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
 
@@ -24,6 +27,9 @@ export function Actions() {
         title="Actions"
         subtitle="Your updates in the order to do them: CISA deadlines first, then the biggest risk."
       />
+      <div className="mb-4 max-w-xs">
+        <GroupSelect id="a-group" value={group} onChange={setGroup} />
+      </div>
       {d.open_findings === 0 ? (
         <EmptyState title="Nothing to fix right now">
           There are no open findings. New ones show up here after a machine
