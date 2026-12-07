@@ -1033,3 +1033,40 @@ export interface PackagesCheckResult {
   more_to_check: boolean;
   notes: string[];
 }
+
+export type ComplianceFrameworkKey =
+  "cyber_essentials" | "iso27001" | "pci_dss" | "hipaa";
+
+export interface ComplianceCheck {
+  status: "ok" | "attention" | "info";
+  text: string;
+}
+
+export interface ComplianceControl {
+  id: string;
+  title: string;
+  asks: string;
+  coverage: "evidenced" | "partly" | "not_covered";
+  note: string;
+  result: "ok" | "attention" | "no_data" | "not_assessed";
+  checks: ComplianceCheck[];
+}
+
+export interface CompliancePack {
+  framework: { key: string; name: string; version: string };
+  organization: string;
+  scope: { group: string | null; label: string };
+  period_days: number;
+  generated_at: string;
+  summary: {
+    controls: number;
+    evidenced: number;
+    partly: number;
+    not_covered: number;
+    attention: number;
+    ok: number;
+  };
+  controls: ComplianceControl[];
+  disclaimer: string;
+  fingerprint: string;
+}

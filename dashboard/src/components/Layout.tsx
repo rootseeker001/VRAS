@@ -38,9 +38,16 @@ export function Layout() {
         { to: "/maintenance", label: "Maintenance" },
         ...NAV.slice(4),
       ];
-  const nav = me?.is_platform_admin
-    ? [...base, { to: "/admin", label: "Owner console" }]
+  const withCompliance = atLeast(org?.role, "analyst")
+    ? base.flatMap((n) =>
+        n.to === "/report"
+          ? [n, { to: "/compliance", label: "Compliance" }]
+          : [n],
+      )
     : base;
+  const nav = me?.is_platform_admin
+    ? [...withCompliance, { to: "/admin", label: "Owner console" }]
+    : withCompliance;
   return (
     <div className="min-h-screen md:flex">
       <aside className="bg-slate-900 text-slate-200 md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:self-start print:hidden">

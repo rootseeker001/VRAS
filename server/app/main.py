@@ -12,7 +12,7 @@ from app.config import get_settings
 from app.db import dispose_engine, get_engine
 from app.errors import install_error_handlers
 from app.ratelimit import SlidingWindow
-from app.routers import actions, admin, agents, alerts, api_keys, billing, dashboard, exploit_watch, groups, jobs, maintenance, orgs, packages, policies, saved_reports, sla, scripts, software, software_catalog, team, tickets, webhooks
+from app.routers import actions, admin, agents, alerts, api_keys, billing, compliance, dashboard, exploit_watch, groups, jobs, maintenance, orgs, packages, policies, saved_reports, sla, scripts, software, software_catalog, team, tickets, webhooks
 
 MAX_BODY_BYTES = 8 * 1024 * 1024  # 10,000 packages is about 2 MB; this leaves headroom
 
@@ -117,7 +117,7 @@ def create_app() -> FastAPI:
             failures.hit(ip)
         return _with_security_headers(response, production)
 
-    for router in (agents.router, dashboard.router, actions.router, groups.router, jobs.router, maintenance.router, policies.router, sla.router, saved_reports.router, software.router, software_catalog.router, scripts.router, api_keys.router, alerts.router, webhooks.router, tickets.router, exploit_watch.router, packages.router, orgs.router, team.router, billing.router, admin.router):
+    for router in (agents.router, dashboard.router, actions.router, groups.router, jobs.router, maintenance.router, policies.router, sla.router, saved_reports.router, software.router, software_catalog.router, scripts.router, api_keys.router, alerts.router, webhooks.router, tickets.router, exploit_watch.router, packages.router, compliance.router, orgs.router, team.router, billing.router, admin.router):
         app.include_router(router, prefix="/api/v1")
 
     @app.get("/health", tags=["Health"])

@@ -62,6 +62,7 @@ import type {
   MachinesResponse,
   Org,
   OrgToken,
+  CompliancePack,
   PackagesCheckResult,
   PackagesFilters,
   PackagesPage,
@@ -346,6 +347,20 @@ export const api = {
     request<PackagesCheckResult>("POST", "/packages/check", {}),
   sbom: (agent_id?: string, group_id?: string) =>
     download(`/sbom${buildQuery({ agent_id, group_id })}`),
+  compliancePack: (framework: string, days: number, group_id?: string) =>
+    request<CompliancePack>(
+      "GET",
+      `/compliance/${framework}${buildQuery({ days, group_id })}`,
+    ),
+  complianceFile: (
+    framework: string,
+    kind: "pdf" | "csv",
+    days: number,
+    group_id?: string,
+  ) =>
+    download(
+      `/compliance/${framework}/${kind}${buildQuery({ days, group_id })}`,
+    ),
   createWebhook: (b: WebhookInput) => request<Webhook>("POST", "/webhooks", b),
   setWebhookActive: (id: string, is_active: boolean) =>
     request<Webhook>("PATCH", `/webhooks/${id}`, { is_active }),

@@ -53,6 +53,14 @@ Groups let you look at part of your fleet at a time: Production, one customer, t
 - **Download SBOM** (analysts and admins) saves a CycloneDX 1.5 file (JSON), the format customers, auditors and tools such as Dependency-Track expect. It covers the machine, group or whole organization you have chosen on the page, lists every installed program and package, and the libraries from project folders, with their package URL, and includes the known vulnerabilities (the advisories shown here for libraries and VRAS's open findings for everything else). Hostnames are not written into the file; it shows how many machines have each item.
 - VRAS sends only public package names and versions to OSV.dev, never machine names or anything else about you.
 
+## 3f. Compliance packs (Compliance page)
+**Compliance** (analysts and admins) builds an evidence pack for an audit or a customer questionnaire. Choose a framework (**Cyber Essentials**, **ISO 27001** Annex A, **PCI DSS** or the **HIPAA Security Rule**), a period (30 to 365 days) and, if you like, one group.
+- Every control is listed with what it asks and one of three labels: **Evidenced by VRAS**, **Partly evidenced**, or **Not evidenced by VRAS**. The last one is deliberate: VRAS does not see your firewall rules or whether people use multi-factor sign-in, so those controls tell you to gather other evidence rather than showing a false tick.
+- Where VRAS can see something it adds checks, for example how many critical findings are past their deadline, which machines stopped reporting, which operating systems the vendor no longer supports, and how many admins you have. **Needs attention** means a check found something to fix first.
+- **Print** saves the page as a PDF from your browser. **Download PDF** makes a formatted file on the server. **Download CSV** gives one row per check for a spreadsheet.
+- The pack ends with a **fingerprint**. If anyone changes the numbers later, the fingerprint no longer matches.
+- A pack supports an assessment; it is **not a certification**. Control numbers were written from general knowledge, so check them against the current standard. Every download is recorded in the audit log.
+
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
 

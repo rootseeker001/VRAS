@@ -39,6 +39,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Compliance packs for audits",
+    body: [
+      "The Compliance page (analysts and admins) builds an evidence pack for Cyber Essentials, ISO 27001 (Annex A), PCI DSS or the HIPAA Security Rule. For each control it says whether VRAS can evidence it, can only evidence part of it, or cannot see it at all (shown as Not evidenced by VRAS, for example firewall rules or multi-factor sign-in). Where VRAS can see something it adds plain checks, such as critical findings past their deadline, machines that stopped reporting, or operating systems the vendor no longer supports.",
+      "Choose the framework, the period (30 to 365 days) and, if you like, one group. Print saves the page as a PDF from your browser; Download PDF makes a formatted file on the server; Download CSV gives the same rows for a spreadsheet. Each pack ends with a fingerprint (SHA-256 of the data) so you can show the numbers have not been altered afterwards. A pack supports an assessment; it is not a certification, and control numbers are written from general knowledge, so check them against the current standard. Every download is recorded in the audit log.",
+    ],
+  },
+  {
     title: "Groups",
     body: [
       "Groups let you look at part of your fleet: Production, a customer, the laptops, a test lab. Admins create them on the Groups page and choose which machines belong to each; a machine can be in several. Then pick a group in the Group drop-down on Overview, Risks, Actions, Machines, Software and Report, and the page shows only those machines. The choice is kept in the address, so you can bookmark or share a filtered view.",

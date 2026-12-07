@@ -23,6 +23,7 @@ import { Scripts } from "./pages/Scripts";
 import { Maintenance } from "./pages/Maintenance";
 import { Policies } from "./pages/Policies";
 import { Machines } from "./pages/Machines";
+import { Compliance } from "./pages/Compliance";
 import { Packages } from "./pages/Packages";
 import { Software } from "./pages/Software";
 import { Onboarding } from "./pages/Onboarding";
@@ -117,6 +118,7 @@ export default function App() {
         <Route path="help" element={<Help />} />
         <Route path="settings" element={<Settings />} />
         <Route path="report" element={<Report />} />
+        <Route path="compliance" element={<Compliance />} />
         <Route path="subscription" element={<Subscription />} />
         <Route
           path="billing"

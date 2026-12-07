@@ -3411,6 +3411,216 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/compliance/frameworks:
+    get:
+      tags:
+      - Compliance
+      summary: List Frameworks
+      description: The frameworks a pack can be made for.
+      operationId: list_frameworks_api_v1_compliance_frameworks_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ComplianceFramework'
+                title: Response List Frameworks Api V1 Compliance Frameworks Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/compliance/{framework}:
+    get:
+      tags:
+      - Compliance
+      summary: Get Pack
+      description: The evidence pack as data (what the Compliance page shows).
+      operationId: get_pack_api_v1_compliance__framework__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: framework
+        in: path
+        required: true
+        schema:
+          enum:
+          - cyber_essentials
+          - iso27001
+          - pci_dss
+          - hipaa
+          type: string
+          title: Framework
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 400
+          minimum: 7
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompliancePack'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/compliance/{framework}/csv:
+    get:
+      tags:
+      - Compliance
+      summary: Download Csv
+      operationId: download_csv_api_v1_compliance__framework__csv_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: framework
+        in: path
+        required: true
+        schema:
+          enum:
+          - cyber_essentials
+          - iso27001
+          - pci_dss
+          - hipaa
+          type: string
+          title: Framework
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 400
+          minimum: 7
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/compliance/{framework}/pdf:
+    get:
+      tags:
+      - Compliance
+      summary: Download Pdf
+      operationId: download_pdf_api_v1_compliance__framework__pdf_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: framework
+        in: path
+        required: true
+        schema:
+          enum:
+          - cyber_essentials
+          - iso27001
+          - pci_dss
+          - hipaa
+          type: string
+          title: Framework
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 400
+          minimum: 7
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me:
     get:
       tags:
@@ -4975,6 +5185,170 @@ components:
           default: month
       type: object
       title: CheckoutRequest
+    ComplianceCheck:
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - attention
+          - info
+          title: Status
+        text:
+          type: string
+          title: Text
+      type: object
+      required:
+      - status
+      - text
+      title: ComplianceCheck
+    ComplianceControl:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        asks:
+          type: string
+          title: Asks
+        coverage:
+          type: string
+          enum:
+          - evidenced
+          - partly
+          - not_covered
+          title: Coverage
+        note:
+          type: string
+          title: Note
+        result:
+          type: string
+          enum:
+          - ok
+          - attention
+          - no_data
+          - not_assessed
+          title: Result
+        checks:
+          items:
+            $ref: '#/components/schemas/ComplianceCheck'
+          type: array
+          title: Checks
+      type: object
+      required:
+      - id
+      - title
+      - asks
+      - coverage
+      - note
+      - result
+      - checks
+      title: ComplianceControl
+    ComplianceFramework:
+      properties:
+        key:
+          type: string
+          title: Key
+        name:
+          type: string
+          title: Name
+        version:
+          type: string
+          title: Version
+        controls:
+          type: integer
+          title: Controls
+      type: object
+      required:
+      - key
+      - name
+      - version
+      - controls
+      title: ComplianceFramework
+    CompliancePack:
+      properties:
+        framework:
+          additionalProperties:
+            type: string
+          type: object
+          title: Framework
+        organization:
+          type: string
+          title: Organization
+        scope:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Scope
+        period_days:
+          type: integer
+          title: Period Days
+        generated_at:
+          type: string
+          title: Generated At
+        summary:
+          $ref: '#/components/schemas/ComplianceSummary'
+        controls:
+          items:
+            $ref: '#/components/schemas/ComplianceControl'
+          type: array
+          title: Controls
+        facts:
+          additionalProperties: true
+          type: object
+          title: Facts
+        disclaimer:
+          type: string
+          title: Disclaimer
+        fingerprint:
+          type: string
+          title: Fingerprint
+      type: object
+      required:
+      - framework
+      - organization
+      - scope
+      - period_days
+      - generated_at
+      - summary
+      - controls
+      - facts
+      - disclaimer
+      - fingerprint
+      title: CompliancePack
+    ComplianceSummary:
+      properties:
+        controls:
+          type: integer
+          title: Controls
+        evidenced:
+          type: integer
+          title: Evidenced
+        partly:
+          type: integer
+          title: Partly
+        not_covered:
+          type: integer
+          title: Not Covered
+        attention:
+          type: integer
+          title: Attention
+        ok:
+          type: integer
+          title: Ok
+      type: object
+      required:
+      - controls
+      - evidenced
+      - partly
+      - not_covered
+      - attention
+      - ok
+      title: ComplianceSummary
     DashboardSummary:
       properties:
         total_machines:

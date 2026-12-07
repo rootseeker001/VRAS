@@ -1,7 +1,7 @@
 """Request and response shapes (the contract in docs/api.yaml)."""
 
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, IPvAnyAddress, StringConstraints, field_validator, model_validator
@@ -1421,3 +1421,50 @@ class PackagesCheckOut(BaseModel):
     advisories_found: int
     more_to_check: bool
     notes: list[str]
+
+
+# ---- compliance packs ----
+
+
+class ComplianceFramework(BaseModel):
+    key: str
+    name: str
+    version: str
+    controls: int
+
+
+class ComplianceCheck(BaseModel):
+    status: Literal["ok", "attention", "info"]
+    text: str
+
+
+class ComplianceControl(BaseModel):
+    id: str
+    title: str
+    asks: str
+    coverage: Literal["evidenced", "partly", "not_covered"]
+    note: str
+    result: Literal["ok", "attention", "no_data", "not_assessed"]
+    checks: list[ComplianceCheck]
+
+
+class ComplianceSummary(BaseModel):
+    controls: int
+    evidenced: int
+    partly: int
+    not_covered: int
+    attention: int
+    ok: int
+
+
+class CompliancePack(BaseModel):
+    framework: dict[str, str]
+    organization: str
+    scope: dict[str, str | None]
+    period_days: int
+    generated_at: str
+    summary: ComplianceSummary
+    controls: list[ComplianceControl]
+    facts: dict[str, Any]
+    disclaimer: str
+    fingerprint: str
