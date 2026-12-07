@@ -415,6 +415,14 @@ async def export_org(
         ),
         {"o": org.org_id},
     )  # the addresses are secrets and are left out on purpose
+    window_rows = await conn.execute(
+        text(
+            """SELECT w.name, g.name AS group_name, w.days, w.start_time, w.duration_minutes, w.timezone, w.is_active
+               FROM maintenance_windows w LEFT JOIN machine_groups g ON g.id = w.group_id
+               WHERE w.org_id = :o ORDER BY lower(w.name)"""
+        ),
+        {"o": org.org_id},
+    )
     await audit.record(conn, org.org_id, org.user_id, org.email, "org.export")
     return {
         "exported_at": datetime.now(UTC).isoformat(),
@@ -428,6 +436,7 @@ async def export_org(
         "hardware": [dict(r._mapping) for r in hardware_rows],
         "pending_updates": [dict(r._mapping) for r in update_rows],
         "api_keys": [dict(r._mapping) for r in key_rows],
+        "maintenance_windows": [{**dict(r._mapping), "start_time": r.start_time.strftime("%H:%M")} for r in window_rows],
     }
 
 

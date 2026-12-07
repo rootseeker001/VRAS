@@ -19,6 +19,7 @@ JOBS = JobsSupport(
     install_timer=windows_jobs.install_timer,
     remove_timer=windows_jobs.remove_timer,
     is_privileged=windows_jobs.is_admin,
+    restart=windows_jobs.restart,
 )
 
 

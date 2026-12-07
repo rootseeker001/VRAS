@@ -8,6 +8,10 @@ import type {
   Hardware,
   Job,
   JobKind,
+  JobOptions,
+  MaintenanceMachine,
+  MaintenanceWindow,
+  MaintenanceWindowInput,
   JobsResponse,
   MachineUpdates,
   Webhook,
@@ -229,10 +233,28 @@ export const api = {
     packages: string[],
     dry_run: boolean,
     kind: JobKind = "upgrade_packages",
-  ) => request<Job>("POST", "/jobs", { agent_id, packages, dry_run, kind }),
+    options: JobOptions = {},
+  ) =>
+    request<Job>("POST", "/jobs", {
+      agent_id,
+      packages,
+      dry_run,
+      kind,
+      ...options,
+    }),
   approveJob: (id: string) => request<Job>("POST", `/jobs/${id}/approve`),
   rejectJob: (id: string) => request<Job>("POST", `/jobs/${id}/reject`),
   cancelJob: (id: string) => request<Job>("POST", `/jobs/${id}/cancel`),
+  maintenanceWindows: () =>
+    request<MaintenanceWindow[]>("GET", "/maintenance/windows"),
+  createMaintenanceWindow: (body: MaintenanceWindowInput) =>
+    request<MaintenanceWindow>("POST", "/maintenance/windows", body),
+  updateMaintenanceWindow: (id: string, body: MaintenanceWindowInput) =>
+    request<MaintenanceWindow>("PUT", `/maintenance/windows/${id}`, body),
+  deleteMaintenanceWindow: (id: string) =>
+    request<void>("DELETE", `/maintenance/windows/${id}`),
+  maintenanceMachine: (id: string) =>
+    request<MaintenanceMachine>("GET", `/maintenance/machines/${id}`),
   renameMachine: (id: string, display_name: string | null) =>
     request<Machine>("PATCH", `/machines/${id}`, { display_name }),
   deleteMachine: (id: string) => request<void>("DELETE", `/machines/${id}`),

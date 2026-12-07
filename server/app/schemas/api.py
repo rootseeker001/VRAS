@@ -44,6 +44,8 @@ class InventorySubmitRequest(BaseModel):
     system: "SystemInfoIn | None" = None  # hardware and OS details; agents before 0.3.0 do not send it
     updates: "UpdatesIn | None" = None  # waiting updates; agents before 0.4.0 do not send it
     jobs_enabled: bool | None = None  # the machine owner opted in to update-now jobs; agents before 0.6.0 do not send it
+    job_level: int | None = Field(default=None, ge=1, le=9)  # 2 = understands windows, restarts and retries (0.8.0)
+    reboot_enabled: bool | None = None  # the owner allowed update jobs to restart the machine (0.8.0)
 
 
 class InventorySubmitResponse(BaseModel):
@@ -213,6 +215,7 @@ class MachineOut(BaseModel):
     lifecycle: "Lifecycle | None" = None  # is the operating system still supported (None = cannot tell)
     updates: "UpdateSummary | None" = None  # waiting updates (None = this agent has not reported them)
     jobs_enabled: bool = False  # the machine owner opted in to "update now" jobs from the dashboard
+    reboot_enabled: bool = False  # ... and allowed those jobs to restart it afterwards
     risk_summary: RiskSummary
 
 
@@ -858,6 +861,9 @@ class JobCreate(BaseModel):
     packages: list[Annotated[str, StringConstraints(pattern=PACKAGE_NAME_RE)]] = Field(min_length=1, max_length=MAX_JOB_PACKAGES)
     dry_run: bool = False  # preview only: the machine works out what it would do and changes nothing
     kind: JobKind = "upgrade_packages"
+    reboot: Literal["never", "if_needed"] = "never"  # restart (after a 10 minute warning) when the update says it must
+    ignore_window: bool = False  # an admin chose to run now even if a maintenance window is closed
+    max_attempts: int = Field(default=1, ge=1, le=3)  # 1 = no automatic retry; temporary failures only
 
     @field_validator("packages")
     @classmethod
@@ -887,10 +893,13 @@ class JobResultIn(BaseModel):
     packages: list[JobPackageResult] = Field(default=[], max_length=MAX_JOB_PACKAGES)
     output: str = Field(default="", max_length=20000)  # the server keeps only the last 4000 characters
     reboot_required: bool | None = None
+    retryable: bool = False  # the failure looks temporary (package manager busy, download failed, no network)
 
 
 class JobClaimIn(BaseModel):
     enabled: bool = True  # the agent says it is opted in (it would not ask otherwise)
+    job_level: int = Field(default=1, ge=1, le=9)
+    reboot_enabled: bool = False
 
 
 class JobForAgent(BaseModel):
@@ -924,6 +933,13 @@ class JobOut(BaseModel):
     expires_at: datetime | None
     can_approve: bool = False  # the caller may approve it right now (a second admin is needed when the org has two)
     result: dict | None = None
+    reboot: Literal["never", "if_needed"] = "never"
+    ignore_window: bool = False
+    attempt: int = 1
+    max_attempts: int = 1
+    not_before: datetime | None = None  # a retry waits until then
+    waiting_for_window: bool = False  # approved, but this machine's maintenance window is closed
+    window_opens_at: datetime | None = None
 
 
 class JobsResponse(BaseModel):
@@ -934,3 +950,48 @@ class JobsResponse(BaseModel):
 # Models that refer to ones defined further down.
 InventorySubmitRequest.model_rebuild()
 MachineOut.model_rebuild()
+
+
+# ---- maintenance windows ----
+
+Weekday = Annotated[int, Field(ge=0, le=6)]  # 0 = Monday ... 6 = Sunday
+
+
+class MaintenanceWindowIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    group_id: UUID | None = None  # None = every machine in the organization
+    days: list[Weekday] = Field(min_length=1, max_length=7)
+    start_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")  # local wall-clock time, HH:MM
+    duration_minutes: int = Field(ge=15, le=1440)
+    timezone: str = Field(min_length=1, max_length=64)  # an IANA name such as "Asia/Karachi"
+    is_active: bool = True
+
+    @field_validator("days")
+    @classmethod
+    def _days(cls, v: list[int]) -> list[int]:
+        return sorted(set(v))
+
+
+class MaintenanceWindowOut(BaseModel):
+    id: UUID
+    name: str
+    group_id: UUID | None
+    group_name: str | None
+    days: list[int]
+    start_time: str
+    duration_minutes: int
+    timezone: str
+    is_active: bool
+    summary: str  # for example "Sun 02:00-04:00 (Asia/Karachi)"
+    machine_count: int  # machines this window applies to
+    next_start: datetime | None  # when it next opens (UTC); None when inactive
+
+
+class MaintenanceMachineOut(BaseModel):
+    """What the windows mean for one machine right now."""
+
+    restricted: bool  # at least one active window applies, so real jobs wait for one to open
+    open_now: bool
+    opens_at: datetime | None
+    closes_at: datetime | None
+    windows: list[str]

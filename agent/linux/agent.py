@@ -19,6 +19,7 @@ JOBS = JobsSupport(
     install_timer=linux_jobs.install_timer,
     remove_timer=linux_jobs.remove_timer,
     is_privileged=linux_jobs.is_root,
+    restart=linux_jobs.restart,
 )
 
 

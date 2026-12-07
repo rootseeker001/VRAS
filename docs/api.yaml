@@ -968,6 +968,188 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/maintenance/windows:
+    get:
+      tags:
+      - Maintenance
+      summary: List Windows
+      operationId: list_windows_api_v1_maintenance_windows_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaintenanceWindowOut'
+                title: Response List Windows Api V1 Maintenance Windows Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Maintenance
+      summary: Create Window
+      operationId: create_window_api_v1_maintenance_windows_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceWindowIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceWindowOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/maintenance/windows/{window_id}:
+    put:
+      tags:
+      - Maintenance
+      summary: Update Window
+      operationId: update_window_api_v1_maintenance_windows__window_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: window_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Window Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceWindowIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceWindowOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Maintenance
+      summary: Delete Window
+      operationId: delete_window_api_v1_maintenance_windows__window_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: window_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Window Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/maintenance/machines/{agent_id}:
+    get:
+      tags:
+      - Maintenance
+      summary: Machine Windows
+      description: What the windows mean for one machine right now (is it restricted, is a window open,
+        when is the next one).
+      operationId: machine_windows_api_v1_maintenance_machines__agent_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Agent Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceMachineOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/sla:
     get:
       tags:
@@ -3817,6 +3999,18 @@ components:
           - type: boolean
           - type: 'null'
           title: Jobs Enabled
+        job_level:
+          anyOf:
+          - type: integer
+            maximum: 9.0
+            minimum: 1.0
+          - type: 'null'
+          title: Job Level
+        reboot_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Reboot Enabled
       type: object
       required:
       - packages
@@ -3899,6 +4093,16 @@ components:
           type: boolean
           title: Enabled
           default: true
+        job_level:
+          type: integer
+          maximum: 9.0
+          minimum: 1.0
+          title: Job Level
+          default: 1
+        reboot_enabled:
+          type: boolean
+          title: Reboot Enabled
+          default: false
       type: object
       title: JobClaimIn
     JobClaimOut:
@@ -3935,6 +4139,23 @@ components:
           - winget_upgrade
           title: Kind
           default: upgrade_packages
+        reboot:
+          type: string
+          enum:
+          - never
+          - if_needed
+          title: Reboot
+          default: never
+        ignore_window:
+          type: boolean
+          title: Ignore Window
+          default: false
+        max_attempts:
+          type: integer
+          maximum: 3.0
+          minimum: 1.0
+          title: Max Attempts
+          default: 1
       type: object
       required:
       - agent_id
@@ -4055,6 +4276,41 @@ components:
             type: object
           - type: 'null'
           title: Result
+        reboot:
+          type: string
+          enum:
+          - never
+          - if_needed
+          title: Reboot
+          default: never
+        ignore_window:
+          type: boolean
+          title: Ignore Window
+          default: false
+        attempt:
+          type: integer
+          title: Attempt
+          default: 1
+        max_attempts:
+          type: integer
+          title: Max Attempts
+          default: 1
+        not_before:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Not Before
+        waiting_for_window:
+          type: boolean
+          title: Waiting For Window
+          default: false
+        window_opens_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Window Opens At
       type: object
       required:
       - id
@@ -4124,6 +4380,10 @@ components:
           - type: boolean
           - type: 'null'
           title: Reboot Required
+        retryable:
+          type: boolean
+          title: Retryable
+          default: false
       type: object
       required:
       - status
@@ -4231,6 +4491,10 @@ components:
           type: boolean
           title: Jobs Enabled
           default: false
+        reboot_enabled:
+          type: boolean
+          title: Reboot Enabled
+          default: false
         risk_summary:
           $ref: '#/components/schemas/RiskSummary'
       type: object
@@ -4310,6 +4574,152 @@ components:
       - items
       - total
       title: MachinesResponse
+    MaintenanceMachineOut:
+      properties:
+        restricted:
+          type: boolean
+          title: Restricted
+        open_now:
+          type: boolean
+          title: Open Now
+        opens_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Opens At
+        closes_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closes At
+        windows:
+          items:
+            type: string
+          type: array
+          title: Windows
+      type: object
+      required:
+      - restricted
+      - open_now
+      - opens_at
+      - closes_at
+      - windows
+      title: MaintenanceMachineOut
+      description: What the windows mean for one machine right now.
+    MaintenanceWindowIn:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+        days:
+          items:
+            type: integer
+            maximum: 6.0
+            minimum: 0.0
+          type: array
+          maxItems: 7
+          minItems: 1
+          title: Days
+        start_time:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          title: Start Time
+        duration_minutes:
+          type: integer
+          maximum: 1440.0
+          minimum: 15.0
+          title: Duration Minutes
+        timezone:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Timezone
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+      type: object
+      required:
+      - name
+      - days
+      - start_time
+      - duration_minutes
+      - timezone
+      title: MaintenanceWindowIn
+    MaintenanceWindowOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+        group_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Group Name
+        days:
+          items:
+            type: integer
+          type: array
+          title: Days
+        start_time:
+          type: string
+          title: Start Time
+        duration_minutes:
+          type: integer
+          title: Duration Minutes
+        timezone:
+          type: string
+          title: Timezone
+        is_active:
+          type: boolean
+          title: Is Active
+        summary:
+          type: string
+          title: Summary
+        machine_count:
+          type: integer
+          title: Machine Count
+        next_start:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Next Start
+      type: object
+      required:
+      - id
+      - name
+      - group_id
+      - group_name
+      - days
+      - start_time
+      - duration_minutes
+      - timezone
+      - is_active
+      - summary
+      - machine_count
+      - next_start
+      title: MaintenanceWindowOut
     MeResponse:
       properties:
         user_id:

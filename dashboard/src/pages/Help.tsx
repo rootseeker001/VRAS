@@ -83,8 +83,17 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Off unless someone opts the machine in: sudo vras-agent allow-jobs on Linux (agent 0.6.0 or newer), or install.ps1 -AllowJobs as administrator on Windows (agent 0.7.0 or newer). Then, in Machines, Details, tick the waiting updates and press Update selected now. Preview only asks the machine to work out what it would do and change nothing.",
       "A request is only saved until an admin approves it on the Jobs page. With two or more admins in your organization, a different admin than the one who asked has to approve it. The machine picks an approved request up within about 5 to 10 minutes, upgrades only the packages you ticked (plus what they cannot work without), and reports the versions before and after.",
-      "It never restarts the machine, and it stops without changing anything if the update would install a new package (such as a new kernel), remove something or touch more than 50 packages. Requests that nobody approves expire after 24 hours. Every step is in the audit log.",
+      "It restarts the machine only if you ask for that and its owner allowed it (see the next section), and it stops without changing anything if the update would install a new package (such as a new kernel), remove something or touch more than 50 packages. Requests that nobody approves expire after 24 hours. Every step is in the audit log.",
       "On Windows you tick either Windows updates (named by KB number) or apps that winget can upgrade, one kind per request. Windows updates that need someone to answer a question or accept a licence are skipped and say so. By opting a PC in you accept winget's package and source agreements for the upgrades it runs.",
+    ],
+  },
+  {
+    title: "Maintenance windows, restarts and retries (admins)",
+    body: [
+      "On the Maintenance page an admin sets when approved updates may run: choose the days, a start time, how long the window stays open, a time zone, and whether it covers every machine or one group. A machine under a window only gets real update requests while a window is open; one approved earlier waits and the Jobs page says when it opens. Previews are never held back. Machines need agent 0.8.0 or newer to follow windows.",
+      "When a window is closed, the confirmation box for a request offers Run now even outside the window. Use it for an urgent fix; the choice is written to the audit log.",
+      "Restarting is off unless the machine's owner turns it on: sudo vras-agent allow-jobs --allow-reboot on Linux, install.ps1 -AllowJobs -AllowReboot on Windows. After that the confirmation box offers Restart afterwards if the update needs it. The machine restarts only when the update says it must, after a 10 minute warning on screen that can be cancelled (sudo shutdown -c on Linux, shutdown /a on Windows).",
+      "You can also let a request try again by itself (up to 3 attempts, 30 minutes apart). Only temporary failures are retried, such as a busy package manager, no network connection or a failed download. A refusal or a real install error is not. On the Jobs page, Try again saves a new request for a failed or expired one; it needs approval like any other.",
     ],
   },
   {

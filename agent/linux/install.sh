@@ -3,7 +3,7 @@
 #
 #   sudo VRAS_SERVER=https://your-app.onrender.com/api/v1 \
 #        VRAS_ORG_TOKEN=vras_org_xxxxxxxx \
-#        ./install.sh [--allow-jobs] [path/to/vras-agent]
+#        ./install.sh [--allow-jobs [--allow-reboot]] [path/to/vras-agent]
 #
 # What it does: installs the binary, registers this machine, and schedules an
 # hourly inventory run with a systemd timer (random 0-5 min delay so a fleet
@@ -13,6 +13,10 @@
 # dashboard: it pins the server's signing key and starts a 5-minute timer that
 # asks for jobs an administrator has approved. Off by default. You can switch it
 # on or off later with:  sudo vras-agent allow-jobs [--revoke]
+#
+# --allow-reboot (with --allow-jobs) also lets an administrator ask for a restart
+# after an update, but only when the update says one is needed. The restart is
+# scheduled 10 minutes ahead and 'shutdown -c' cancels it. Off by default.
 set -euo pipefail
 
 : "${VRAS_SERVER:?Set VRAS_SERVER to the API base URL, e.g. https://host/api/v1}"
@@ -21,10 +25,12 @@ set -euo pipefail
 command -v systemctl >/dev/null || { echo "systemd is required." >&2; exit 1; }
 
 ALLOW_JOBS=0
+ALLOW_REBOOT=0
 ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --allow-jobs) ALLOW_JOBS=1 ;;
+    --allow-reboot) ALLOW_REBOOT=1 ;;
     -*) echo "Unknown option: $arg" >&2; exit 1 ;;
     *) ARGS+=("$arg") ;;
   esac
@@ -70,8 +76,13 @@ systemctl daemon-reload
 systemctl enable --now vras-agent.timer
 systemctl start vras-agent.service || echo "First run failed; check: journalctl -u vras-agent" >&2
 
+if [ "$ALLOW_REBOOT" -eq 1 ] && [ "$ALLOW_JOBS" -ne 1 ]; then
+  echo "--allow-reboot only works together with --allow-jobs." >&2; exit 1
+fi
 if [ "$ALLOW_JOBS" -eq 1 ]; then
-  "$BIN" allow-jobs || echo "Could not switch on update-now jobs; run 'sudo vras-agent allow-jobs' to retry." >&2
+  EXTRA=()
+  [ "$ALLOW_REBOOT" -eq 1 ] && EXTRA+=(--allow-reboot)
+  "$BIN" allow-jobs ${EXTRA[@]+"${EXTRA[@]}"} || echo "Could not switch on update-now jobs; run 'sudo vras-agent allow-jobs' to retry." >&2
 fi
 
 echo "Done. Next scheduled run: $(systemctl list-timers vras-agent.timer --no-legend | awk '{print $1, $2}')"

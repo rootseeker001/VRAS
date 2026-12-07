@@ -20,7 +20,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from agent.shared.jobs import JobResult, JobSpec
+from agent.shared.jobs import JobResult, JobSpec, transient
 from agent.shared.proc import run_capture
 
 log = logging.getLogger(__name__)
@@ -170,7 +170,7 @@ def upgrade(
         if count > MAX_UPGRADES:
             raise Abort(f"Refused: the update would touch {count} packages (the limit is {MAX_UPGRADES}). Nothing was changed.")
     except Abort as exc:
-        return JobResult("failed", str(exc), output=_tail(out))
+        return JobResult("failed", str(exc), output=_tail(out), retryable=transient(out))
     pkgs = [{"name": n, "before": before[n], "after": None} for n in names]
     if count == 0:
         return JobResult("succeeded", "Nothing to do: none of the named packages has an update available.",
@@ -197,9 +197,23 @@ def upgrade(
     if code != 0:
         why = "timed out" if code is None else f"the package manager exited with code {code}"
         return JobResult("failed", f"The update did not finish cleanly: {why}. {len(changed)} of {len(names)} named package(s) changed.",
-                         pkgs, out, reboot)  # fmt: skip
+                         pkgs, out, reboot, retryable=transient(out) and not changed)  # fmt: skip
     return JobResult("succeeded", f"Upgraded {len(changed)} of {len(names)} named package(s)" + (f"; {count - len(changed)} other package(s) came along as dependencies" if count > len(changed) else "") + ".",
                      pkgs, out, reboot)  # fmt: skip
+
+
+# ---- restarting (only when the owner allowed it with 'allow-jobs --allow-reboot') ----
+
+RESTART_MINUTES = 10
+
+
+def restart(run: Runner = run_capture) -> tuple[bool, str]:
+    """Schedule a restart in ten minutes with a message to everyone logged in. `shutdown -c` cancels it."""
+    code, out = run(
+        ["shutdown", "-r", f"+{RESTART_MINUTES}", "VRAS: restarting to finish installing updates. Run 'shutdown -c' to cancel."],
+        timeout=30,
+    )
+    return code == 0, _tail(out, 200).strip()
 
 
 # ---- opting in: the polling timer ----

@@ -3,7 +3,7 @@
     vras-agent register --server https://api.example.com/api/v1   (token via VRAS_ORG_TOKEN)
     vras-agent run                  collect + upload (what the timer/task calls)
     vras-agent run --dry-run        collect and print JSON, upload nothing
-    vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows)
+    vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows); --allow-reboot also allows restarts
     vras-agent jobs                 ask the server for an approved job and run it (what the 5-minute timer calls)
 
 Exit codes: 0 ok | 1 error | 2 nothing collected | 3 server rejected credentials
@@ -23,7 +23,7 @@ from agent.shared import client, config, jobs as jobs_mod
 from agent.shared.models import Package, clean
 from agent.shared.pending import UpdatesInfo
 from agent.shared.sysinfo import SystemInfo
-from agent.shared.version import __version__
+from agent.shared.version import JOB_LEVEL, __version__
 
 log = logging.getLogger("vras")
 
@@ -105,6 +105,10 @@ def _parser() -> argparse.ArgumentParser:
 
     allow = sub.add_parser("allow-jobs", help="opt this machine in to (or out of) update-now jobs from the dashboard")
     allow.add_argument("--revoke", action="store_true", help="opt out again: forget the key and stop polling")
+    allow.add_argument(
+        "--allow-reboot", action="store_true",
+        help="also let an approved job restart this machine (after a 10 minute warning) when an update needs it",
+    )  # fmt: skip
 
     sub.add_parser("jobs", help="check for an approved job and run it")
     return p
@@ -155,6 +159,8 @@ def _run(
     resp = client.submit_inventory(
         cfg, packages, system=system, updates=pending,
         jobs_enabled=cfg.jobs_enabled if jobs is not None else None,
+        job_level=JOB_LEVEL if jobs is not None else None,
+        reboot_enabled=(cfg.allow_reboot and cfg.jobs_enabled) if jobs is not None else None,
     )  # fmt: skip
     log.info("Uploaded %d packages (snapshot %s)", len(packages), resp.get("snapshot_id", "?"))
     return 0
@@ -171,6 +177,7 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
     if args.revoke:
         cfg.jobs_enabled = False
         cfg.job_public_key = ""
+        cfg.allow_reboot = False
         config.save(cfg)
         jobs.remove_timer()
         log.info("Update-now jobs are switched off on this machine. The dashboard will notice at the next report.")
@@ -178,10 +185,15 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
     key = client.fetch_job_key(cfg)
     cfg.job_public_key = key
     cfg.jobs_enabled = True
+    cfg.allow_reboot = bool(args.allow_reboot) and jobs.restart is not None
     config.save(cfg)
     started = jobs.install_timer()
     log.info("Update-now jobs are switched on. Pinned server key fingerprint: %s", jobs_mod.fingerprint(key))
     log.info("This machine will only run jobs signed by that key, for this machine, for the named updates it lists.")
+    if cfg.allow_reboot:
+        log.info("Restarts are ALLOWED: a job that asks for it may restart this machine after a 10 minute warning. Run allow-jobs again without --allow-reboot to turn that off.")
+    else:
+        log.info("This machine will never be restarted by a job. (Add --allow-reboot to allow it.)")
     if started:
         log.info("It checks for approved jobs every 5 minutes; the dashboard will show it as ready shortly.")
     else:
@@ -199,7 +211,7 @@ def _jobs(
     if not cfg.jobs_enabled:
         log.info("Update-now jobs are not switched on here (see 'vras-agent allow-jobs').")
         return 0
-    outcome = jobs_mod.poll(cfg, jobs.executor)
+    outcome = jobs_mod.poll(cfg, jobs.executor, restart=jobs.restart)
     if outcome is None:
         log.info("No approved job waiting.")
         return 0

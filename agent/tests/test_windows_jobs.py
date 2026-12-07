@@ -216,3 +216,46 @@ def test_timer_passes_paths_by_environment_and_names_the_task():
     assert wj.install_timer(run=run_with("", code=1)) is False
     wj.remove_timer(run=run)
     assert run.calls[-1][1] == {"VRAS_TASK": "VRAS Agent Jobs"}
+
+
+# ---- 0.8.0: restarts and retries on Windows ----
+
+
+def test_restart_schedules_a_warned_restart_that_can_be_cancelled():
+    run = run_with("")
+    ok, _ = wj.restart(run)
+    args = run.calls[0][0]
+    assert ok and args[:4] == ["shutdown.exe", "/r", "/t", "600"] and "shutdown /a" in args[-1]
+    assert wj.restart(run_with("Access is denied.", code=5))[0] is False
+
+
+def test_a_failed_download_alone_is_retryable():
+    rows = [
+        {"kb": "KB5037771", "state": "download_failed", "title": "x"},
+        {"kb": "KB5039999", "state": "download_failed", "title": "y"},
+    ]
+    res = wj.install_updates(KB, run=run_with(wua_out(rows)))
+    assert res.status == "failed" and res.retryable is True
+
+
+def test_an_install_error_is_not_retryable():
+    rows = [
+        {"kb": "KB5037771", "state": "installed", "code": 2, "hresult": 0},
+        {"kb": "KB5039999", "state": "installed", "code": 4, "hresult": -2145124322},
+    ]
+    assert wj.install_updates(KB, run=run_with(wua_out(rows))).retryable is False
+    refused = [{"kb": "KB5037771", "state": "eula"}, {"kb": "KB5039999", "state": "needs_input"}]
+    assert wj.install_updates(KB, run=run_with(wua_out(refused))).retryable is False
+
+
+def test_a_winget_failure_caused_by_the_network_is_retryable_but_a_real_error_is_not():
+    class NetFail(WingetFake):
+        def __call__(self, args, timeout=0, env=None):
+            if args[1] == "upgrade" and "--id" in args:
+                self.calls.append(list(args))
+                return 1, "Failed when opening source(s); Temporary failure resolving the host. Connection timed out"
+            return super().__call__(args, timeout, env)
+
+    res = wj.winget_upgrade(WG, run=NetFail(after="120.0"), find=lambda: "w")
+    assert res.status == "failed" and res.retryable is True
+    assert wj.winget_upgrade(WG, run=WingetFake(upgrade_code=-1978335189, after="120.0"), find=lambda: "w").retryable is False

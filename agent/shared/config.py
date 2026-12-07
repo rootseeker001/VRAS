@@ -27,6 +27,9 @@ class AgentConfig:
     # signing key here. Both are needed before the agent will even ask for a job.
     jobs_enabled: bool = False
     job_public_key: str = ""
+    # Also set by the owner ("allow-jobs --allow-reboot"): an approved job may restart this machine after an update that
+    # needs it. Off unless asked for, and cleared whenever allow-jobs is run without the flag.
+    allow_reboot: bool = False
 
 
 def default_path() -> Path:
@@ -69,6 +72,7 @@ def load(path: Path | None = None) -> AgentConfig:
             allow_insecure=bool(data.get("allow_insecure", False)),
             jobs_enabled=bool(data.get("jobs_enabled", False)),
             job_public_key=str(data.get("job_public_key", "")),
+            allow_reboot=bool(data.get("allow_reboot", False)),
         )
     except KeyError as exc:
         raise ConfigError(f"Agent config at {path} is missing {exc}") from exc

@@ -11,6 +11,9 @@
             adds a second scheduled task, "VRAS Agent Jobs", that asks for approved jobs every 5 minutes as SYSTEM.
             Running it means you accept winget's package and source agreements for the upgrades it will be asked
             to do. Use -RevokeJobs to opt out again.
+            Add -AllowReboot to also let an administrator ask for a restart after an update, but only when the update
+            says one is needed. It is scheduled 10 minutes ahead and `shutdown /a` cancels it. Off by default; run
+            -AllowJobs again without -AllowReboot to turn it off.
   Remove  : -Uninstall deletes the scheduled tasks, the program and the saved credentials from this machine.
             (Delete the machine in the VRAS dashboard too, so its token stops working.)
 
@@ -27,6 +30,7 @@
 .EXAMPLE
   # Opt in to "Update now" (after installing, or on a machine that already has the agent)
   .\install.ps1 -AllowJobs
+  .\install.ps1 -AllowJobs -AllowReboot
   .\install.ps1 -RevokeJobs
 
 .EXAMPLE
@@ -43,6 +47,7 @@ param(
     [switch]$UpdateOnly,
     [switch]$Uninstall,
     [switch]$AllowJobs,
+    [switch]$AllowReboot,
     [switch]$RevokeJobs
 )
 $ErrorActionPreference = "Stop"
@@ -88,7 +93,10 @@ function Get-VerifiedAgent {
 
 if ($AllowJobs -or $RevokeJobs) {
     if (-not (Test-Path $exe)) { throw "The agent is not installed here; run the installer first." }
-    if ($RevokeJobs) { & $exe allow-jobs --revoke } else { & $exe allow-jobs }
+    if ($AllowReboot -and -not $AllowJobs) { throw "-AllowReboot only works together with -AllowJobs." }
+    if ($RevokeJobs) { & $exe allow-jobs --revoke }
+    elseif ($AllowReboot) { & $exe allow-jobs --allow-reboot }
+    else { & $exe allow-jobs }
     if ($LASTEXITCODE -ne 0) { throw "allow-jobs failed (exit code $LASTEXITCODE)." }
     return
 }

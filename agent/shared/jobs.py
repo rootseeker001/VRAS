@@ -32,7 +32,9 @@ NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$")
 KB_RE = re.compile(r"^KB\d{4,9}$")
 # What each kind of job may name. A Windows update is named by KB number only; everything else by a plain package name.
 NAME_RULES = {"upgrade_packages": NAME_RE, "install_windows_updates": KB_RE, "winget_upgrade": NAME_RE}
-MAX_LIFETIME = timedelta(hours=24)
+# Normally a job is valid for two hours. One that waits for a maintenance window is signed until the end of the next
+# window, which can be most of a week away; nothing legitimate is valid for longer than that.
+MAX_LIFETIME = timedelta(days=9)
 CLOCK_SKEW = timedelta(minutes=5)
 SEEN_KEEP = 200
 OUTPUT_KEEP = 4000
@@ -48,6 +50,7 @@ class JobSpec:
     kind: str
     packages: tuple[str, ...]
     dry_run: bool
+    reboot: bool = False  # restart afterwards if the update says it must (only when the owner allowed restarts)
 
 
 @dataclass
@@ -57,6 +60,7 @@ class JobResult:
     packages: list[dict] = field(default_factory=list)  # [{"name", "before", "after"}]
     output: str = ""
     reboot_required: bool | None = None
+    retryable: bool = False  # the failure looks temporary: the server may try again later
 
     def to_body(self) -> dict:
         body: dict = {
@@ -67,6 +71,8 @@ class JobResult:
         }
         if self.reboot_required is not None:
             body["reboot_required"] = self.reboot_required
+        if self.retryable:
+            body["retryable"] = True
         return body
 
 
@@ -81,6 +87,7 @@ class JobsSupport:
     install_timer: Callable[[], bool]  # start polling about every 5 minutes; False if it could not
     remove_timer: Callable[[], None]
     is_privileged: Callable[[], bool]  # allow-jobs changes system files and must run as root/administrator
+    restart: Callable[[], tuple[bool, str]] | None = None  # schedule a restart (10 minute warning): (ok, message)
 
 
 def fingerprint(public_key_b64: str) -> str:
@@ -133,7 +140,12 @@ def verify(cfg: AgentConfig, payload: str, signature: str, *, now: datetime | No
     if expires - approved > MAX_LIFETIME:
         raise Refused("the job's validity period is longer than this agent accepts")
     params = body.get("params")
-    if not isinstance(params, dict) or set(params) != {"packages", "dry_run"} or not isinstance(params["dry_run"], bool):
+    if (
+        not isinstance(params, dict)
+        or set(params) not in ({"packages", "dry_run"}, {"packages", "dry_run", "reboot"})
+        or not isinstance(params["dry_run"], bool)
+        or params.get("reboot", "if_needed") != "if_needed"
+    ):
         raise Refused("the job's parameters are not in the expected shape")
     packages = params["packages"]
     if not isinstance(packages, list) or not packages or len(packages) > MAX_PACKAGES:
@@ -148,7 +160,43 @@ def verify(cfg: AgentConfig, payload: str, signature: str, *, now: datetime | No
     job_id = body.get("job_id")
     if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", job_id):
         raise Refused("the job has no valid id")
-    return JobSpec(job_id=job_id.lower(), kind=kind, packages=tuple(packages), dry_run=params["dry_run"])
+    return JobSpec(
+        job_id=job_id.lower(), kind=kind, packages=tuple(packages), dry_run=params["dry_run"], reboot="reboot" in params
+    )
+
+
+# ---- failures that are worth trying again ----
+
+_TRANSIENT = re.compile(
+    r"could not get lock|unable to (?:acquire|lock) (?:the )?dpkg|dpkg frontend lock|another process is using|"
+    r"temporary failure resolving|could not resolve host|failed to fetch|cannot download|connection (?:timed out|reset|refused)|"
+    r"network is unreachable|temporary failure in name resolution|download failed|"
+    r"waiting for process with pid|metadata timer|is locked by another",
+    re.IGNORECASE,
+)
+
+
+def transient(output: str) -> bool:
+    """Does this package-manager output look like a passing problem (busy lock, no network) rather than a real error?"""
+    return bool(_TRANSIENT.search(output or ""))
+
+
+def _with_restart(cfg: AgentConfig, spec: JobSpec, result: JobResult, restart: Callable[[], tuple[bool, str]] | None) -> None:
+    """Carry out the restart a job asked for. Only after a successful real run, only if the update says it needs one,
+    and only if the machine's owner allowed restarts. What happened is put at the front of the summary."""
+    if not spec.reboot or spec.dry_run or result.status != "succeeded":
+        return
+    if result.reboot_required is not True:
+        note = "No restart was needed." if result.reboot_required is False else "This system cannot say whether a restart is needed, so none was scheduled."
+    elif not cfg.allow_reboot or restart is None:
+        note = "A restart is needed, but this machine's owner has not allowed VRAS to restart it."
+    else:
+        try:
+            ok, message = restart()
+        except Exception as exc:  # noqa: BLE001
+            ok, message = False, f"{exc.__class__.__name__}: {exc}"
+        note = "A restart was scheduled in 10 minutes." if ok else f"A restart is needed but could not be scheduled ({message[:120]})."
+    result.summary = f"{note} {result.summary}"
 
 
 # ---- remembering what was already run ----
@@ -209,6 +257,7 @@ def poll(
     http=None,
     now: datetime | None = None,
     state: Path | None = None,
+    restart: Callable[[], tuple[bool, str]] | None = None,
 ) -> Outcome | None:
     """Ask for a job; if there is one, verify it, run it and report. None means there was nothing to do."""
     if not cfg.jobs_enabled or not cfg.job_public_key:
@@ -234,5 +283,6 @@ def poll(
     except Exception as exc:  # noqa: BLE001 - whatever went wrong, the administrator must hear about it
         log.exception("job %s crashed", spec.job_id)
         result = JobResult("failed", f"The agent hit an unexpected error: {exc.__class__.__name__}: {exc}"[:500])
+    _with_restart(cfg, spec, result, restart)
     _report(cfg, spec.job_id, result, http)
     return Outcome(spec.job_id, result.status, result.summary, spec.dry_run)

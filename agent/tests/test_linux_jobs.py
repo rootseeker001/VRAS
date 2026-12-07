@@ -253,3 +253,55 @@ def test_run_capture_survives_a_missing_command_and_a_timeout():
     assert run_capture(["definitely-not-a-command-xyz"], 5)[0] is None
     code, out = run_capture([sys.executable, "-c", "import time; time.sleep(30)"], 1)
     assert code is None and "still running after 1 seconds" in out
+
+
+# ---- 0.8.0: restarts and retries on Linux ----
+
+
+def test_restart_schedules_a_warned_shutdown_not_an_immediate_one():
+    calls = []
+    ok, _ = lj.restart(lambda args, timeout=0, env=None: (calls.append(list(args)), (0, ""))[1])
+    assert ok and calls[0][:3] == ["shutdown", "-r", "+10"] and "shutdown -c" in calls[0][3]
+    assert lj.restart(lambda *a, **k: (1, "Failed to connect to bus"))[0] is False
+
+
+LOCKED = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 99 (unattended-upgr)"
+
+
+class Busy(Fake):
+    """The package manager is busy: planning fails, or (when plan_ok) the real run fails with a lock and changes nothing."""
+
+    def __init__(self, plan_ok=False, **kw):
+        super().__init__(**kw)
+        self.plan_ok = plan_ok
+
+    def __call__(self, args, timeout=0, env=None):
+        if args[0] == "apt-get" and "-s" in args and not self.plan_ok:
+            self.calls.append((list(args), env))
+            return 100, LOCKED
+        if args[0] == "apt-get" and "-s" not in args:
+            self.calls.append((list(args), env))
+            return 100, LOCKED
+        return super().__call__(args, timeout, env)
+
+
+def test_a_busy_package_manager_while_planning_is_a_retryable_failure():
+    r = go(Busy())
+    assert r.status == "failed" and r.retryable is True and "Nothing was changed" in r.summary
+
+
+def test_a_busy_package_manager_during_the_run_is_retryable_only_if_nothing_changed():
+    r = go(Busy(plan_ok=True))
+    assert r.status == "failed" and r.retryable is True
+
+
+def test_a_refusal_is_never_retryable():
+    for fake in (Fake(plan=APT_KERNEL), Fake(plan=APT_REMOVE), Fake(installed={"openssl": "1"})):
+        r = go(fake)
+        assert r.status == "failed" and r.retryable is False
+
+
+def test_a_real_error_is_not_retryable():
+    fake = Fake(run_code=1)
+    r = go(fake)
+    assert r.status == "failed" and r.retryable is False

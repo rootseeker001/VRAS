@@ -266,6 +266,7 @@ export interface Machine {
   lifecycle: Lifecycle | null;
   updates: UpdateSummary | null;
   jobs_enabled: boolean;
+  reboot_enabled: boolean;
 }
 export interface MachinesResponse {
   items: Machine[];
@@ -664,6 +665,50 @@ export interface Job {
   expires_at: string | null;
   can_approve: boolean;
   result: JobResult | null;
+  reboot: "never" | "if_needed";
+  ignore_window: boolean;
+  attempt: number;
+  max_attempts: number;
+  not_before: string | null;
+  waiting_for_window: boolean;
+  window_opens_at: string | null;
+}
+export interface JobOptions {
+  reboot?: "never" | "if_needed";
+  ignore_window?: boolean;
+  max_attempts?: number;
+}
+
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export interface MaintenanceWindow {
+  id: string;
+  name: string;
+  group_id: string | null;
+  group_name: string | null;
+  days: number[];
+  start_time: string;
+  duration_minutes: number;
+  timezone: string;
+  is_active: boolean;
+  summary: string;
+  machine_count: number;
+  next_start: string | null;
+}
+export interface MaintenanceWindowInput {
+  name: string;
+  group_id: string | null;
+  days: number[];
+  start_time: string;
+  duration_minutes: number;
+  timezone: string;
+  is_active: boolean;
+}
+export interface MaintenanceMachine {
+  restricted: boolean;
+  open_now: boolean;
+  opens_at: string | null;
+  closes_at: string | null;
+  windows: string[];
 }
 export interface JobsResponse {
   items: Job[];

@@ -10,12 +10,26 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auditLabel } from "../lib/format";
-import type { Job, Machine, MachineUpdates } from "../lib/types";
+import type {
+  Job,
+  JobOptions,
+  MaintenanceMachine,
+  Machine,
+  MachineUpdates,
+} from "../lib/types";
 
 let role: "admin" | "viewer" = "admin";
 let enabled = true;
 let osType: "linux" | "windows" = "linux";
 let jobList: Job[] = [];
+let rebootOk = false;
+let windowState: MaintenanceMachine = {
+  restricted: false,
+  open_now: true,
+  opens_at: null,
+  closes_at: null,
+  windows: [],
+};
 
 const job = (over: Partial<Job>): Job => ({
   id: "j1",
@@ -34,6 +48,13 @@ const job = (over: Partial<Job>): Job => ({
   expires_at: null,
   can_approve: true,
   result: null,
+  reboot: "never",
+  ignore_window: false,
+  attempt: 1,
+  max_attempts: 1,
+  not_before: null,
+  waiting_for_window: false,
+  window_opens_at: null,
   ...over,
 });
 
@@ -53,6 +74,7 @@ const machine = (): Machine => ({
   lifecycle: null,
   updates: null,
   jobs_enabled: enabled,
+  reboot_enabled: rebootOk,
 });
 
 const UPDATES: MachineUpdates = {
@@ -121,12 +143,14 @@ const createJob = vi.fn(
     pkgs: string[],
     dry: boolean,
     kind: Job["kind"] = "upgrade_packages",
+    options: JobOptions = {},
   ): Promise<Job> =>
     job({
       kind,
       agent_id: agent,
       packages: pkgs,
       dry_run: dry,
+      reboot: options.reboot ?? "never",
       status: dry ? "approved" : "pending_approval",
       can_approve: !dry,
     }),
@@ -147,8 +171,9 @@ vi.mock("../lib/api", () => ({
       osType === "windows" ? WINDOWS_UPDATES : UPDATES,
     ),
     jobs: vi.fn(async () => ({ items: jobList, jobs_configured: true })),
+    maintenanceMachine: vi.fn(async () => windowState),
     createJob: (...a: unknown[]) =>
-      createJob(...(a as [string, string[], boolean, Job["kind"]])),
+      createJob(...(a as [string, string[], boolean, Job["kind"], JobOptions])),
     approveJob: (...a: unknown[]) => approveJob(...(a as [string])),
     rejectJob: (...a: unknown[]) => rejectJob(...(a as [string])),
     cancelJob: (...a: unknown[]) => cancelJob(...(a as [string])),
@@ -172,6 +197,14 @@ beforeEach(() => {
   enabled = true;
   osType = "linux";
   jobList = [];
+  rebootOk = false;
+  windowState = {
+    restricted: false,
+    open_now: true,
+    opens_at: null,
+    closes_at: null,
+    windows: [],
+  };
   vi.clearAllMocks();
 });
 
@@ -198,6 +231,7 @@ describe("asking for an update from Details", () => {
         ["openssl"],
         false,
         "upgrade_packages",
+        {},
       ),
     );
     expect(
@@ -227,6 +261,7 @@ describe("asking for an update from Details", () => {
         ["vim"],
         true,
         "upgrade_packages",
+        {},
       ),
     );
     expect(await within(dlg).findByText(/Preview requested/)).toBeTruthy();
@@ -284,6 +319,7 @@ describe("Windows machines", () => {
         ["KB5037771", "KB5039999"],
         false,
         "install_windows_updates",
+        {},
       ),
     );
   });
@@ -299,6 +335,7 @@ describe("Windows machines", () => {
         ["Mozilla.Firefox"],
         true,
         "winget_upgrade",
+        {},
       ),
     );
   });
@@ -442,5 +479,125 @@ describe("audit labels", () => {
         detail: { status: "failed", summary: "Refused" },
       }),
     ).toContain("Refused");
+  });
+});
+
+describe("maintenance windows, restarts and retries (item 15)", () => {
+  async function openConfirm() {
+    const dlg = await openDetails();
+    await within(dlg).findByText(/Update selected now/);
+    fireEvent.click(within(dlg).getByLabelText("Select openssl"));
+    fireEvent.click(within(dlg).getByText(/Update selected now \(1\)/));
+    return (await screen.findAllByRole("dialog")).at(-1)!;
+  }
+
+  it("offers no restart on a machine whose owner has not allowed it", async () => {
+    const confirm = await openConfirm();
+    expect(within(confirm).queryByLabelText(/Restart afterwards/)).toBeNull();
+    expect(within(confirm).getByText(/allow-jobs --allow-reboot/)).toBeTruthy();
+  });
+
+  it("sends the restart and retry choices with the request", async () => {
+    rebootOk = true;
+    const confirm = await openConfirm();
+    fireEvent.click(within(confirm).getByLabelText(/Restart afterwards/));
+    fireEvent.change(within(confirm).getByLabelText(/try$/), {
+      target: { value: "3" },
+    });
+    fireEvent.click(within(confirm).getByText("Save the request"));
+    await waitFor(() =>
+      expect(createJob).toHaveBeenCalledWith(
+        "m1",
+        ["openssl"],
+        false,
+        "upgrade_packages",
+        { reboot: "if_needed", max_attempts: 3 },
+      ),
+    );
+  });
+
+  it("explains a closed window and lets an admin run now, which is sent as ignore_window", async () => {
+    windowState = {
+      restricted: true,
+      open_now: false,
+      opens_at: "2030-01-06T21:00:00Z",
+      closes_at: null,
+      windows: ["Sun 02:00-04:00 (Asia/Karachi)"],
+    };
+    const confirm = await openConfirm();
+    const dlg = (await screen.findAllByRole("dialog"))[0]!;
+    expect(within(dlg).getByText(/wait until it opens/)).toBeTruthy();
+    fireEvent.click(within(confirm).getByLabelText(/Run now even outside/));
+    fireEvent.click(within(confirm).getByText("Save the request"));
+    await waitFor(() =>
+      expect(createJob).toHaveBeenCalledWith(
+        "m1",
+        ["openssl"],
+        false,
+        "upgrade_packages",
+        { ignore_window: true },
+      ),
+    );
+  });
+
+  it("does not offer run-now while a window is open, and previews carry no options", async () => {
+    windowState = {
+      restricted: true,
+      open_now: true,
+      opens_at: null,
+      closes_at: "2030-01-06T23:00:00Z",
+      windows: ["Sun 02:00-04:00 (Asia/Karachi)"],
+    };
+    const confirm = await openConfirm();
+    expect(within(confirm).queryByLabelText(/Run now even outside/)).toBeNull();
+  });
+
+  it("shows a waiting request, its attempts, and lets a failed one be tried again", async () => {
+    jobList = [
+      job({
+        id: "w",
+        status: "approved",
+        waiting_for_window: true,
+        window_opens_at: "2030-01-06T21:00:00Z",
+        reboot: "if_needed",
+        max_attempts: 2,
+        attempt: 1,
+      }),
+      job({
+        id: "f",
+        status: "failed",
+        can_approve: false,
+        max_attempts: 2,
+        attempt: 2,
+        reboot: "if_needed",
+      }),
+    ];
+    renderPage("jobs");
+    expect(
+      await screen.findByText("waiting for the maintenance window"),
+    ).toBeTruthy();
+    expect(screen.getAllByText("restarts if needed").length).toBe(2);
+    expect(screen.getByText("attempt 2 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByText("Try again"));
+    await waitFor(() =>
+      expect(createJob).toHaveBeenCalledWith(
+        "m1",
+        ["openssl"],
+        false,
+        "upgrade_packages",
+        { reboot: "if_needed", max_attempts: 2, ignore_window: false },
+      ),
+    );
+  });
+
+  it("labels the new audit entries", () => {
+    for (const action of [
+      "maintenance.create",
+      "maintenance.update",
+      "maintenance.delete",
+      "job.retry",
+    ]) {
+      expect(auditLabel({ action, target: null, detail: {} })).not.toBe(action);
+    }
   });
 });

@@ -32,8 +32,31 @@ function JobDetails({ job }: { job: Job }) {
           ` · approved by ${job.approved_by_email} ${timeAgo(job.approved_at)}`}
         {job.expires_at &&
           job.status === "approved" &&
-          ` · the machine has until ${new Date(job.expires_at).toLocaleTimeString()} to pick it up`}
+          ` · the machine has until ${new Date(job.expires_at).toLocaleString()} to pick it up`}
       </div>
+      {job.waiting_for_window && (
+        <p className="text-amber-800">
+          Waiting for this machine&rsquo;s maintenance window
+          {job.window_opens_at &&
+            `, which opens ${new Date(job.window_opens_at).toLocaleString()}`}
+          .
+        </p>
+      )}
+      {job.ignore_window && (
+        <p>An admin chose to run this outside the maintenance window.</p>
+      )}
+      {job.reboot === "if_needed" && (
+        <p>
+          Asked to restart the machine afterwards if the update needs it (after
+          a 10 minute warning).
+        </p>
+      )}
+      {job.max_attempts > 1 && (
+        <p>
+          Attempt {job.attempt} of {job.max_attempts}; a temporary failure is
+          tried again 30 minutes later.
+        </p>
+      )}
       {r ? (
         <>
           <p className="font-medium text-slate-900">{r.summary}</p>
@@ -50,8 +73,9 @@ function JobDetails({ job }: { job: Job }) {
           )}
           {r.reboot_required === true && (
             <p className="font-medium text-amber-800">
-              The machine now needs a restart. VRAS never restarts a machine for
-              you.
+              {job.reboot === "if_needed"
+                ? "The machine needed a restart; see the summary above for whether one was scheduled."
+                : "The machine now needs a restart. You did not ask VRAS to restart it."}
             </p>
           )}
           {r.output && (
@@ -88,6 +112,15 @@ export function Jobs() {
       query.state.data?.items.some((j) => JOB_ACTIVE.includes(j.status))
         ? 10_000
         : 60_000,
+  });
+  const again = useMutation({
+    mutationFn: (j: Job) =>
+      api.createJob(j.agent_id, j.packages, j.dry_run, j.kind, {
+        reboot: j.reboot,
+        max_attempts: j.max_attempts,
+        ignore_window: j.ignore_window,
+      }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["jobs"] }),
   });
   const act = useMutation({
     mutationFn: ({ kind, job }: Action) =>
@@ -135,8 +168,13 @@ export function Jobs() {
         been set up for it, tick the updates and press{" "}
         <strong>Update selected now</strong>. Each request must be approved
         here; with more than one admin, someone other than the person who asked
-        has to approve it. Machines only run approved requests, only touch the
-        updates named, and never restart.
+        has to approve it. Machines only run approved requests and only touch
+        the updates named. They restart only when the request asked for it and
+        the machine&rsquo;s owner allowed it. If{" "}
+        <Link to="/maintenance" className="text-sky-700 hover:underline">
+          maintenance windows
+        </Link>{" "}
+        apply, approved requests wait for one to open.
       </p>
       {q.isLoading ? (
         <Spinner />
@@ -145,70 +183,101 @@ export function Jobs() {
       ) : items.length === 0 ? (
         <EmptyState title="No update requests yet" />
       ) : (
-        <ul className="card divide-y divide-slate-100">
-          {items.map((j) => (
-            <li key={j.id} className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{j.hostname}</span>
-                    <JobBadge status={j.status} />
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
-                      {JOB_KIND_LABEL[j.kind]}
-                    </span>
-                    {j.dry_run && (
+        <>
+          {again.error && (
+            <div className="mb-3">
+              <ErrorBox error={again.error} />
+            </div>
+          )}
+          <ul className="card divide-y divide-slate-100">
+            {items.map((j) => (
+              <li key={j.id} className="p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{j.hostname}</span>
+                      <JobBadge status={j.status} />
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
-                        preview only
+                        {JOB_KIND_LABEL[j.kind]}
                       </span>
+                      {j.dry_run && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+                          preview only
+                        </span>
+                      )}
+                      {j.waiting_for_window && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+                          waiting for the maintenance window
+                        </span>
+                      )}
+                      {j.reboot === "if_needed" && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+                          restarts if needed
+                        </span>
+                      )}
+                      {j.max_attempts > 1 && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+                          attempt {j.attempt} of {j.max_attempts}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs text-slate-600">
+                      {j.packages.join(" ")}
+                    </div>
+                    <button
+                      className="mt-1 text-xs text-sky-700 hover:underline"
+                      onClick={() => setOpen(open === j.id ? null : j.id)}
+                    >
+                      {open === j.id ? "Hide details" : "Details"}
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    {j.status === "pending_approval" &&
+                      (j.can_approve ? (
+                        <button
+                          className="btn-primary"
+                          onClick={() => setAction({ kind: "approve", job: j })}
+                        >
+                          Approve
+                        </button>
+                      ) : (
+                        <span className="self-center text-xs text-slate-500">
+                          Another admin has to approve
+                        </span>
+                      ))}
+                    {j.status === "pending_approval" && (
+                      <button
+                        className="btn-secondary"
+                        onClick={() => setAction({ kind: "reject", job: j })}
+                      >
+                        Reject
+                      </button>
+                    )}
+                    {(j.status === "failed" || j.status === "expired") && (
+                      <button
+                        className="btn-secondary"
+                        disabled={again.isPending}
+                        onClick={() => again.mutate(j)}
+                      >
+                        Try again
+                      </button>
+                    )}
+                    {(j.status === "pending_approval" ||
+                      j.status === "approved") && (
+                      <button
+                        className="btn-secondary"
+                        onClick={() => setAction({ kind: "cancel", job: j })}
+                      >
+                        Cancel
+                      </button>
                     )}
                   </div>
-                  <div className="mt-0.5 font-mono text-xs text-slate-600">
-                    {j.packages.join(" ")}
-                  </div>
-                  <button
-                    className="mt-1 text-xs text-sky-700 hover:underline"
-                    onClick={() => setOpen(open === j.id ? null : j.id)}
-                  >
-                    {open === j.id ? "Hide details" : "Details"}
-                  </button>
                 </div>
-                <div className="flex gap-2">
-                  {j.status === "pending_approval" &&
-                    (j.can_approve ? (
-                      <button
-                        className="btn-primary"
-                        onClick={() => setAction({ kind: "approve", job: j })}
-                      >
-                        Approve
-                      </button>
-                    ) : (
-                      <span className="self-center text-xs text-slate-500">
-                        Another admin has to approve
-                      </span>
-                    ))}
-                  {j.status === "pending_approval" && (
-                    <button
-                      className="btn-secondary"
-                      onClick={() => setAction({ kind: "reject", job: j })}
-                    >
-                      Reject
-                    </button>
-                  )}
-                  {(j.status === "pending_approval" ||
-                    j.status === "approved") && (
-                    <button
-                      className="btn-secondary"
-                      onClick={() => setAction({ kind: "cancel", job: j })}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </div>
-              {open === j.id && <JobDetails job={j} />}
-            </li>
-          ))}
-        </ul>
+                {open === j.id && <JobDetails job={j} />}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {action && (
         <Modal
@@ -230,7 +299,13 @@ export function Jobs() {
                 <span className="font-mono">
                   {action.job.packages.join(" ")}
                 </span>{" "}
-                within about 5 minutes. It will not restart.{" "}
+                {action.job.waiting_for_window
+                  ? "when this machine's maintenance window opens"
+                  : "within about 5 minutes"}
+                .{" "}
+                {action.job.reboot === "if_needed"
+                  ? "If the update says a restart is needed, the machine restarts after a 10 minute warning (if its owner allowed that). "
+                  : "It will not restart. "}
                 {action.job.kind === "upgrade_packages"
                   ? "It stops without changing anything if the update would install or remove other packages."
                   : action.job.kind === "install_windows_updates"

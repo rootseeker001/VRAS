@@ -40,6 +40,7 @@ const machine = (
   lifecycle,
   updates: null,
   jobs_enabled: false,
+  reboot_enabled: false,
 });
 
 const updates: MachineUpdates | null = null;

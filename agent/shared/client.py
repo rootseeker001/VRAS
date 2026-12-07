@@ -20,6 +20,7 @@ import httpx
 
 from agent.shared.config import AgentConfig
 from agent.shared.models import MAX_PACKAGES, Package
+from agent.shared.version import JOB_LEVEL
 from agent.shared.version import __version__
 
 log = logging.getLogger(__name__)
@@ -144,6 +145,8 @@ def submit_inventory(
     system: dict | None = None,
     updates: dict | None = None,
     jobs_enabled: bool | None = None,
+    job_level: int | None = None,
+    reboot_enabled: bool | None = None,
     *,
     collected_at: datetime | None = None,
     http: httpx.Client | None = None,
@@ -164,6 +167,10 @@ def submit_inventory(
         body["updates"] = updates
     if jobs_enabled is not None:  # Linux agents say whether their owner opted in to update-now jobs
         body["jobs_enabled"] = jobs_enabled
+        if job_level is not None:
+            body["job_level"] = job_level
+        if reboot_enabled is not None:
+            body["reboot_enabled"] = reboot_enabled
     owns_client = http is None
     http = http or _client()
     try:
@@ -225,7 +232,7 @@ def claim_job(
     owns_client = http is None
     http = http or _client()
     try:
-        resp = _post(http, f"{cfg.server_url.rstrip('/')}/agents/jobs/claim", {"enabled": True},
+        resp = _post(http, f"{cfg.server_url.rstrip('/')}/agents/jobs/claim", {"enabled": True, "job_level": JOB_LEVEL, "reboot_enabled": cfg.allow_reboot},
                      headers=_agent_headers(cfg), max_attempts=max_attempts, sleep=sleep or time.sleep)  # fmt: skip
     finally:
         if owns_client:

@@ -23,8 +23,17 @@ export function Layout() {
   const { me, org, selectOrg, signOut } = useAuth();
   const isAdmin = atLeast(org?.role, "admin");
   const base = isAdmin
-    ? [...NAV.slice(0, 4), { to: "/jobs", label: "Jobs" }, ...NAV.slice(4)]
-    : NAV;
+    ? [
+        ...NAV.slice(0, 4),
+        { to: "/jobs", label: "Jobs" },
+        { to: "/maintenance", label: "Maintenance" },
+        ...NAV.slice(4),
+      ]
+    : [
+        ...NAV.slice(0, 4),
+        { to: "/maintenance", label: "Maintenance" },
+        ...NAV.slice(4),
+      ];
   const nav = me?.is_platform_admin
     ? [...base, { to: "/admin", label: "Owner console" }]
     : base;

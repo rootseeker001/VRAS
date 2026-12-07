@@ -27,7 +27,7 @@ import os
 import sys
 from collections.abc import Callable
 
-from agent.shared.jobs import KB_RE, JobResult, JobSpec
+from agent.shared.jobs import KB_RE, JobResult, JobSpec, transient
 from agent.shared.proc import run_capture
 from agent.windows import winget
 
@@ -161,7 +161,11 @@ def install_updates(spec: JobSpec, *, run: Runner = run_capture, powershell: str
             text += " Could not be installed: " + "; ".join(problems)
         return JobResult("succeeded" if planned else "failed", text, packages, out)
     if problems:
-        return JobResult("failed", f"Installed {done} of {len(names)}. " + "; ".join(problems) + ".", packages, out, reboot)
+        only_downloads = all(by_kb.get(kb, {}).get("state") in ("installed", "download_failed") for kb in names) and any(
+            by_kb.get(kb, {}).get("state") == "download_failed" for kb in names
+        ) and not any(by_kb.get(kb, {}).get("state") == "installed" and by_kb[kb].get("code") not in _OK_CODES for kb in names)
+        return JobResult("failed", f"Installed {done} of {len(names)}. " + "; ".join(problems) + ".", packages, out, reboot,
+                         retryable=only_downloads)  # fmt: skip
     return JobResult("succeeded", f"Installed {done} of {len(names)} update(s)." + (" A restart is needed to finish." if reboot else ""), packages, out, reboot)
 
 
@@ -208,7 +212,8 @@ def winget_upgrade(spec: JobSpec, *, run: Runner = run_capture, find: Callable[[
             changed += 1
     note = f" No upgrade listed for: {', '.join(missing[:10])}." if missing else ""
     if failed:
-        return JobResult("failed", f"{changed} of {len(ready)} app(s) upgraded. winget failed for: {', '.join(failed)}.{note}", packages, log_out)
+        return JobResult("failed", f"{changed} of {len(ready)} app(s) upgraded. winget failed for: {', '.join(failed)}.{note}", packages, log_out,
+                         retryable=transient(log_out) and not changed)  # fmt: skip
     return JobResult("succeeded", f"Upgraded {changed} of {len(ready)} app(s).{note}", packages, log_out)
 
 
@@ -218,6 +223,21 @@ def execute(spec: JobSpec) -> JobResult:
     if spec.kind == "winget_upgrade":
         return winget_upgrade(spec)
     return JobResult("failed", f"Refused: this is a Windows machine and cannot run a {spec.kind!r} job.")
+
+
+# ---- restarting (only when the owner allowed it with 'allow-jobs --allow-reboot') ----
+
+RESTART_SECONDS = 600
+
+
+def restart(run: Runner = run_capture) -> tuple[bool, str]:
+    """Schedule a restart in ten minutes with a message on screen. `shutdown /a` cancels it."""
+    code, out = run(
+        ["shutdown.exe", "/r", "/t", str(RESTART_SECONDS), "/d", "p:2:17", "/c",
+         "VRAS: restarting to finish installing updates. Run 'shutdown /a' to cancel."],
+        timeout=30,
+    )  # fmt: skip
+    return code == 0, (out or "").strip()[-200:]
 
 
 # ---- the 5-minute timer ----

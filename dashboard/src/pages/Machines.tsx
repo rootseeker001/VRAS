@@ -507,6 +507,9 @@ function WaitingUpdates({
   const [picked, setPicked] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [sent, setSent] = useState<Job | null>(null);
+  const [restart, setRestart] = useState(false);
+  const [attempts, setAttempts] = useState(1);
+  const [runNow, setRunNow] = useState(false);
   const isLinux = machine.os_type === "linux";
   const isWindows = machine.os_type === "windows";
   const jobs = useQuery({
@@ -515,6 +518,13 @@ function WaitingUpdates({
     enabled: isAdmin && (isLinux || isWindows),
     refetchInterval: 30_000,
   });
+  const win = useQuery({
+    queryKey: ["maintenance", org?.id, "machine", machine.agent_id],
+    queryFn: () => api.maintenanceMachine(machine.agent_id),
+    enabled: isAdmin && machine.jobs_enabled && (isLinux || isWindows),
+    retry: false,
+  });
+  const held = win.data?.restricted === true && !win.data.open_now;
   const latest = jobs.data?.items[0];
   const active = latest && JOB_ACTIVE.includes(latest.status) ? latest : null;
   const ask = useMutation({
@@ -524,9 +534,21 @@ function WaitingUpdates({
         picked,
         dry,
         pickedKind ?? "upgrade_packages",
+        dry
+          ? {}
+          : {
+              ...(restart && machine.reboot_enabled
+                ? { reboot: "if_needed" as const }
+                : {}),
+              ...(attempts > 1 ? { max_attempts: attempts } : {}),
+              ...(runNow && held ? { ignore_window: true } : {}),
+            },
       ),
     onSuccess: (job) => {
       setConfirm(false);
+      setRestart(false);
+      setAttempts(1);
+      setRunNow(false);
       setSent(job);
       setPicked([]);
       void qc.invalidateQueries({ queryKey: ["jobs"] });
@@ -721,9 +743,22 @@ function WaitingUpdates({
             <>
               <p className="mt-1 text-slate-600">
                 {isWindows
-                  ? "Tick Windows updates (KB numbers) or apps to upgrade with winget, not both in one request, then ask. It only installs what you tick, never restarts the machine, and skips an update that needs someone to answer a question or accept a licence."
-                  : "Tick the updates to install, then ask. It only upgrades what you tick (plus what those need), never restarts the machine, and stops without changing anything if the update would install or remove other packages, such as a new kernel."}
+                  ? "Tick Windows updates (KB numbers) or apps to upgrade with winget, not both in one request, then ask. It only installs what you tick and skips an update that needs someone to answer a question or accept a licence."
+                  : "Tick the updates to install, then ask. It only upgrades what you tick (plus what those need), and stops without changing anything if the update would install or remove other packages, such as a new kernel."}{" "}
+                It restarts the machine only if you ask for that when you save
+                the request and the machine&rsquo;s owner allowed it.
               </p>
+              {win.data?.restricted && (
+                <p
+                  role="note"
+                  className={`mt-2 rounded px-2 py-1 text-xs ${win.data.open_now ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}
+                >
+                  {win.data.open_now
+                    ? `A maintenance window is open now${win.data.closes_at ? ` until ${new Date(win.data.closes_at).toLocaleTimeString()}` : ""}.`
+                    : `Maintenance window: approved updates wait until it opens${win.data.opens_at ? ` (${new Date(win.data.opens_at).toLocaleString()})` : ""}.`}{" "}
+                  {win.data.windows.join("; ")}
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button
                   className="btn-primary"
@@ -804,6 +839,72 @@ function WaitingUpdates({
             (someone other than you, if your organization has more than one
             admin) before anything reaches the machine.
           </p>
+          <div className="mt-3 space-y-2 rounded bg-slate-50 p-3 text-sm">
+            {machine.reboot_enabled ? (
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={restart}
+                  onChange={(e) => setRestart(e.target.checked)}
+                />
+                <span>
+                  Restart afterwards if the update needs it
+                  <span className="block text-xs text-slate-500">
+                    Ten minutes&rsquo; warning on screen first. No restart
+                    happens if none is needed.
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p className="text-xs text-slate-500">
+                This machine will not restart. To let VRAS restart it after
+                updates, run{" "}
+                <code className="font-mono">
+                  {isWindows
+                    ? ".\\install.ps1 -AllowJobs -AllowReboot"
+                    : "sudo vras-agent allow-jobs --allow-reboot"}
+                </code>{" "}
+                on it.
+              </p>
+            )}
+            <div>
+              <label htmlFor="job-attempts" className="mr-2">
+                If it fails for a temporary reason (busy package manager, no
+                network), try
+              </label>
+              <select
+                id="job-attempts"
+                className="input inline-block w-auto"
+                value={attempts}
+                onChange={(e) => setAttempts(Number(e.target.value))}
+              >
+                <option value={1}>once only</option>
+                <option value={2}>up to 2 times</option>
+                <option value={3}>up to 3 times</option>
+              </select>
+              <span className="ml-1 text-xs text-slate-500">
+                (30 minutes apart)
+              </span>
+            </div>
+            {held && (
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={runNow}
+                  onChange={(e) => setRunNow(e.target.checked)}
+                />
+                <span>
+                  Run now even outside the maintenance window
+                  <span className="block text-xs text-slate-500">
+                    The window is closed. Without this the update waits for it.
+                    Your choice is recorded in the audit log.
+                  </span>
+                </span>
+              </label>
+            )}
+          </div>
           {ask.error && (
             <div className="mt-3">
               <ErrorBox error={ask.error} />

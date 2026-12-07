@@ -40,6 +40,7 @@ const machine = (
   lifecycle: null,
   updates: u,
   jobs_enabled: false,
+  reboot_enabled: false,
 });
 
 const machineUpdates = vi.fn(async (id: string) => {

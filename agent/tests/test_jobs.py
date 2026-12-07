@@ -50,7 +50,7 @@ def test_a_good_job_is_accepted():
         ({"kind": "run_script"}, "unknown job kind"),
         ({"expires_at": (NOW - timedelta(seconds=1)).isoformat()}, "expired"),
         ({"approved_at": (NOW + timedelta(hours=1)).isoformat()}, "future"),
-        ({"approved_at": (NOW - timedelta(hours=30)).isoformat()}, "longer than"),
+        ({"approved_at": (NOW - timedelta(days=10)).isoformat()}, "longer than"),
         ({"approved_at": "yesterday"}, "not a date"),
         ({"approved_at": "2026-12-06T11:59:00"}, "no time zone"),
         ({"v": 2}, "unknown job format"),
@@ -117,7 +117,9 @@ class Server:
         assert request.headers["Authorization"] == "Bearer tok"
         if path.endswith("/agents/jobs/claim"):
             self.claims += 1
-            assert json.loads(request.content) == {"enabled": True}
+            body = json.loads(request.content)
+            assert (body["enabled"], body["job_level"]) == (True, 2)
+            assert isinstance(body["reboot_enabled"], bool)
             job, self.job = self.job, None
             return httpx.Response(200, json={"job": job})
         if "/agents/jobs/" in path and path.endswith("/result"):
@@ -358,3 +360,129 @@ def test_windows_kinds_are_accepted_with_their_own_name_rules():
 def test_windows_names_that_do_not_fit_the_kind_are_refused(kind, name):
     with pytest.raises(jobs.Refused, match="not a|not KB|KB number"):
         check(make(kind=kind, params={"packages": [name], "dry_run": False}))
+
+
+# ---------------------------------------------------------------- maintenance windows, restarts, retries (0.8.0)
+
+
+def test_a_job_that_waits_for_a_window_may_be_valid_for_days_but_not_forever():
+    approved = (NOW - timedelta(minutes=1)).isoformat()
+    ok = check(make(approved_at=approved, expires_at=(NOW + timedelta(days=6)).isoformat()))
+    assert ok.packages == ("openssl", "curl")
+    with pytest.raises(jobs.Refused, match="longer than"):
+        check(make(approved_at=approved, expires_at=(NOW + timedelta(days=12)).isoformat()))
+
+
+def test_a_restart_request_is_part_of_the_signed_parameters():
+    spec = check(make(params={"packages": ["openssl"], "dry_run": False, "reboot": "if_needed"}))
+    assert spec.reboot is True
+    assert check(make()).reboot is False
+    for bad in ("always", True, "", None, "never"):
+        with pytest.raises(jobs.Refused, match="expected shape"):
+            check(make(params={"packages": ["openssl"], "dry_run": False, "reboot": bad}))
+    with pytest.raises(jobs.Refused, match="expected shape"):
+        check(make(params={"packages": ["openssl"], "dry_run": False, "restart": "now"}))
+
+
+def reboot_support(calls, ok=True):
+    return lambda: (calls.append("restart"), (ok, "" if ok else "no permission"))[1]
+
+
+def run_poll(tmp_path, params, executor, cfg=CFG, restart=None):
+    server = Server(announce(make(params=params)))
+    out = jobs.poll(cfg, executor, http=server.http, now=NOW, state=tmp_path / "s.json", restart=restart)
+    return out, server.results[0][1]
+
+
+def needs_reboot(spec):
+    return jobs.JobResult("succeeded", "Upgraded 1 of 1.", [], "", True)
+
+
+def test_the_machine_restarts_only_when_asked_allowed_and_needed(tmp_path):
+    calls: list[str] = []
+    allowed = AgentConfig(CFG.server_url, AGENT_ID, "tok", jobs_enabled=True, job_public_key=PUB, allow_reboot=True)
+    asked = {"packages": ["openssl"], "dry_run": False, "reboot": "if_needed"}
+    out, body = run_poll(tmp_path, asked, needs_reboot, allowed, reboot_support(calls))
+    assert calls == ["restart"] and body["summary"].startswith("A restart was scheduled in 10 minutes.")
+
+
+@pytest.mark.parametrize("why", ["not asked", "owner said no", "no restart needed", "unknown", "failed run", "preview"])
+def test_every_other_case_leaves_the_machine_alone(tmp_path, why):
+    calls: list[str] = []
+    allowed = AgentConfig(CFG.server_url, AGENT_ID, "tok", jobs_enabled=True, job_public_key=PUB, allow_reboot=True)
+    params = {"packages": ["openssl"], "dry_run": False, "reboot": "if_needed"}
+    cfg, result = allowed, needs_reboot
+    if why == "not asked":
+        params = {"packages": ["openssl"], "dry_run": False}
+    elif why == "owner said no":
+        cfg = CFG  # allow_reboot is False
+    elif why == "no restart needed":
+        result = lambda s: jobs.JobResult("succeeded", "ok", [], "", False)  # noqa: E731
+    elif why == "unknown":
+        result = lambda s: jobs.JobResult("succeeded", "ok", [], "", None)  # noqa: E731
+    elif why == "failed run":
+        result = lambda s: jobs.JobResult("failed", "bad", [], "", True)  # noqa: E731
+    elif why == "preview":
+        params = {"packages": ["openssl"], "dry_run": True, "reboot": "if_needed"}
+    out, body = run_poll(tmp_path, params, result, cfg, reboot_support(calls))
+    assert calls == []
+    if why == "owner said no":
+        assert "has not allowed VRAS to restart" in body["summary"]
+    if why == "unknown":
+        assert "cannot say whether a restart is needed" in body["summary"]
+
+
+def test_a_restart_that_cannot_be_scheduled_is_reported(tmp_path):
+    allowed = AgentConfig(CFG.server_url, AGENT_ID, "tok", jobs_enabled=True, job_public_key=PUB, allow_reboot=True)
+    _, body = run_poll(tmp_path, {"packages": ["openssl"], "dry_run": False, "reboot": "if_needed"}, needs_reboot, allowed, reboot_support([], ok=False))
+    assert body["status"] == "succeeded" and "could not be scheduled (no permission)" in body["summary"]
+    boom = lambda: (_ for _ in ()).throw(OSError("no shutdown binary"))  # noqa: E731
+    _, body = run_poll(tmp_path / "b", {"packages": ["openssl"], "dry_run": False, "reboot": "if_needed"}, needs_reboot, allowed, boom)
+    assert "could not be scheduled" in body["summary"]
+
+
+def test_a_temporary_failure_is_flagged_for_retry():
+    assert jobs.JobResult("failed", "x", retryable=True).to_body()["retryable"] is True
+    assert "retryable" not in jobs.JobResult("failed", "x").to_body()
+    for text in (
+        "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 123",
+        "Temporary failure resolving 'archive.ubuntu.com'",
+        "Failed to fetch http://x/y  Connection timed out",
+        "Error: Failed to download metadata for repo 'appstream': Cannot download repomd.xml",
+        "Waiting for process with pid 1234 to finish",
+    ):
+        assert jobs.transient(text), text
+    for text in ("E: Unable to correct problems, you have held broken packages.", "dpkg: error processing package openssl (--configure)", ""):
+        assert not jobs.transient(text), text
+
+
+def test_allow_reboot_is_remembered_cleared_and_reported(tmp_path, monkeypatch):
+    monkeypatch.setenv("VRAS_CONFIG", str(tmp_path / "agent.json"))
+    config.save(AgentConfig(CFG.server_url, AGENT_ID, "tok"))
+    patch_server(monkeypatch, lambda r: httpx.Response(200, json={"public_key": PUB}) if r.url.path.endswith("/jobs/key") else httpx.Response(404))
+    withrestart = jobs.JobsSupport(ok_executor, lambda: True, lambda: None, lambda: True, restart=lambda: (True, ""))
+    assert runner.main([good], "linux", lambda: "x", ["allow-jobs", "--allow-reboot"], jobs=withrestart) == 0
+    assert config.load().allow_reboot is True
+    assert runner.main([good], "linux", lambda: "x", ["allow-jobs"], jobs=withrestart) == 0  # running it again without the flag turns it off
+    assert config.load().allow_reboot is False
+    assert runner.main([good], "linux", lambda: "x", ["allow-jobs", "--allow-reboot"], jobs=withrestart) == 0
+    assert runner.main([good], "linux", lambda: "x", ["allow-jobs", "--revoke"], jobs=withrestart) == 0
+    assert config.load().allow_reboot is False
+    # a platform with no way to restart cannot be switched into allowing it
+    norestart = jobs.JobsSupport(ok_executor, lambda: True, lambda: None, lambda: True)
+    assert runner.main([good], "linux", lambda: "x", ["allow-jobs", "--allow-reboot"], jobs=norestart) == 0
+    assert config.load().allow_reboot is False
+
+
+def test_the_inventory_says_what_the_agent_understands(tmp_path, monkeypatch):
+    monkeypatch.setenv("VRAS_CONFIG", str(tmp_path / "agent.json"))
+    config.save(AgentConfig(CFG.server_url, AGENT_ID, "tok", jobs_enabled=True, job_public_key=PUB, allow_reboot=True))
+    seen = {}
+
+    def handler(request):
+        seen.update(json.loads(request.content))
+        return httpx.Response(202, json={"snapshot_id": "s"})
+
+    patch_server(monkeypatch, handler)
+    assert runner.main([good], "linux", lambda: "x", ["run"], jobs=support([])) == 0
+    assert (seen["jobs_enabled"], seen["job_level"], seen["reboot_enabled"]) == (True, 2, True)

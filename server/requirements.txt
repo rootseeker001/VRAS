@@ -21,3 +21,4 @@ httpx==0.29.0
 pydantic==2.14.4
 pydantic-settings==2.16.4  # loads .env into the Settings class
 email-validator==2.4.0    # validates alert-rule email addresses
+tzdata>=2024.1          # time zone database for maintenance windows (Windows and slim images have none)
