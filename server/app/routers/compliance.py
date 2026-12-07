@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import get_conn
 from app.deps import OrgCtx, require_role
 from app.schemas.api import CompliancePack, ComplianceFramework
-from app.services import audit, compliance, compliance_files
+from app.services import audit, compliance, compliance_files, partners
 
 router = APIRouter(tags=["Compliance"])
 
@@ -46,7 +46,7 @@ async def _download(framework: str, kind: str, days: int, group_id: UUID | None,
     if kind == "csv":
         content, media = compliance_files.csv_bytes(pack), "text/csv; charset=utf-8"
     else:
-        content, media = compliance_files.pdf_bytes(pack), "application/pdf"
+        content, media = compliance_files.pdf_bytes(pack, await partners.branding_for_org(conn, org.org_id)), "application/pdf"
     await audit.record(
         conn, org.org_id, org.user_id, org.email, "compliance.export", framework,
         {"format": kind, "period_days": days, "group": bool(group_id), "fingerprint": pack["fingerprint"][:16]},

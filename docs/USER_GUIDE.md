@@ -97,6 +97,14 @@ Each finding has a status: **open**, **acknowledged**, **resolved** or **false p
 - A **red "Support ended"** or **amber "Support ends …"** label next to a machine's operating system means the vendor has stopped, or will soon stop, giving it security updates. Such a machine keeps collecting vulnerabilities that can never be patched, so plan its upgrade or replacement. Systems VRAS does not know show no label. On Windows, Home and Pro editions reach end of support earlier than Enterprise and Education; if the edition is not reported yet, the earlier (Home/Pro) date is used.
 - "Restart needed: Yes" means updates are installed but not active until the machine is restarted. On Red Hat family Linux systems this cannot be told and shows "cannot tell".
 
+## 3i. Managing several clients (MSP partners: Clients and Partner settings)
+This is for IT service providers who look after other companies. The VRAS owner sets up a **partner account** for you; you then add each client company as its own organization, and your staff reach all of them with one login.
+- **Clients** (sidebar, partner staff only; you land here after signing in) lists every client with its machines, open critical and high findings and when it last reported, worst first. **Open** switches into that client: from there every page works as usual. **Download CSV** gives the same list. Admins add a client with the **New client** box; invite the client's own people from that client's **Settings, Team** if they should see it themselves.
+- **One shared machine pool.** All your clients share a single machine limit, set by the VRAS owner (shown at the top of Clients, for example "4 of 10 machines used"). When it is full no client can enrol a new machine until the pool is raised. Each client's Subscription page says it is managed by you; you are billed by the VRAS owner outside the app.
+- **Your role applies everywhere.** An admin on the partner account is an admin in every client; an analyst or viewer has that role in every client. Whatever you do inside a client shows in its audit log under your e-mail.
+- **Partner settings** has three parts. **Branding**: your display name, accent colour, a small logo (PNG or JPEG under 300 KB) and a tick to remove the "Powered by VRAS" line. It is used on your clients' **Report page** (the printable security report), on the **compliance and insurer PDFs** and in **scheduled report e-mails** (name and colour, no logo). The wording about findings is never changed; the insurer pack is still signed by VRAS. **Staff**: add a person by e-mail and choose a role; the person must already have a VRAS account (ask them to sign up first), and can work for only one partner. **Activity** lists recent changes.
+- If you have no client yet, only Clients, Partner settings and Help show.
+
 ## 4c. Missing updates (Machines page)
 - The **Updates** column shows how many updates the machine's package manager says are waiting, and how many are security updates. A dash means the machine does not report updates yet (it needs **agent version 0.4.0**, on Debian, Ubuntu or Red Hat family Linux).
 - Press **Details** for the list. Security updates come first. For each update VRAS shows the open findings it is **known to fix** (your vendor's fixed version is reached) and, separately, how many other open findings on the same package it **may also fix**. Install the updates that clear the most serious findings first; the Actions page gives the commands.
@@ -180,6 +188,7 @@ Admins invite colleagues by e-mail and choose a role. The invited person signs u
 - After you cancel you keep Pro until the paid period ends, then return to Free. Data is kept. Machines above the Free limit keep reporting, but new ones cannot be added until you are under the limit.
 - If a payment fails the plan stays active while the card is retried, and admins get an e-mail.
 - Larger needs (more machines, invoicing, a custom agreement): contact the VRAS owner.
+- If a service provider manages your organization, the page says "Managed by ..." and shows your machines against their shared pool; there is no Upgrade button, ask your provider.
 
 ## 8. Organization, report, audit log
 - **Settings, Organization**: rename, plan and machine usage, weekly summary e-mail on/off, **Download my data**, **Delete this organization**.

@@ -39,6 +39,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Managing several clients (service providers)",
+    body: [
+      "If you look after other companies, the VRAS owner can set up a partner account for you. Staff of a partner account see Clients and Partner settings in the sidebar and land on Clients after signing in. Clients lists every client with its machines, open critical and high findings and when it last reported; Open switches into one, and from there every page works as usual with your partner role. Admins add a client with New client and can download the list as CSV.",
+      "All clients share one machine pool that the VRAS owner sets; the top of Clients shows how much is used, and when it is full no client can enrol a new machine until it is raised. A client's Subscription page says it is managed by you. In Partner settings, admins set a display name, accent colour and a small logo (PNG or JPEG under 300 KB), can remove the Powered by VRAS line, and add staff. Branding is used on the printable Report page, on the compliance and insurer PDFs and in scheduled report e-mails (name and colour, no logo). It changes how documents look, never what they say about findings, and the insurer pack is still signed by VRAS. A person you add as staff must already have a VRAS account.",
+    ],
+  },
+  {
     title: "Configuration checks",
     body: [
       "The Configuration page shows how each machine is set up, from settings the agent reads: firewall, disk encryption, SSH root login, automatic updates, Defender on Windows, FileVault on a Mac and about 20 more. The agent only reads these settings and never changes anything. It is separate from Risks on purpose: a setting is not a vulnerability, so it never raises an alert or lands on Actions. Machines need agent 0.14.0 or newer; the rest show Not reporting yet.",
@@ -174,7 +181,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "Plans and billing",
     body: [
       "The Subscription page in the sidebar shows your plan and how many machines you use. The Free plan covers a small number of machines; Pro raises the limit. Admins upgrade with the Upgrade to Pro button and pay by card in a secure window run by Paddle, our payment provider, which also sends the invoices and handles tax. VRAS never sees your card.",
-      "Admins use Manage billing to update the card, download invoices or cancel. After you cancel you keep Pro until the period you paid for ends, then the organization returns to Free. Your data is kept. If a payment fails the plan stays active while the card is retried and you get an e-mail. Machines above the Free limit keep reporting, but new ones cannot be added until you are back under it.",
+      "Admins use Manage billing to update the card, download invoices or cancel. After you cancel you keep Pro until the period you paid for ends, then the organization returns to Free. Your data is kept. If a payment fails the plan stays active while the card is retried and you get an e-mail. Machines above the Free limit keep reporting, but new ones cannot be added until you are back under it. If a service provider manages your organization, the page says so and shows your machines against their shared pool; ask them about your plan.",
     ],
   },
   {

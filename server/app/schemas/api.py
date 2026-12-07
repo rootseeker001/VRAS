@@ -486,6 +486,15 @@ class OrgOut(BaseModel):
     slug: str
     plan: str
     role: str
+    via_partner: bool = False  # reached as staff of the MSP partner that manages it, not as a direct member
+
+
+class PartnerRef(BaseModel):
+    id: UUID
+    name: str
+    role: str
+    machine_pool: int
+    machines_used: int
 
 
 class PendingInvite(BaseModel):
@@ -502,6 +511,7 @@ class MeResponse(BaseModel):
     orgs: list[OrgOut]
     pending_invites: list[PendingInvite] = []
     is_platform_admin: bool = False
+    partner: PartnerRef | None = None  # set when this person is staff of an MSP partner
 
 
 # ---- team, organization settings, audit ----
@@ -592,7 +602,9 @@ class BillingOut(BaseModel):
     billing_enabled: bool  # checkout is available
     can_manage: bool  # the caller is an admin
     has_subscription: bool
-    managed_by_owner: bool  # enterprise / hand-managed: no self-service checkout
+    managed_by_owner: bool  # enterprise / hand-managed / partner client: no self-service checkout
+    partner_name: str | None = None  # set when an MSP partner manages this organization
+    partner_machines: int | None = None  # machines used across the partner's whole pool (max_agents is the pool size)
     environment: str
     client_token: str | None
     prices: list[BillingPrice]
@@ -628,6 +640,8 @@ class AdminOrg(BaseModel):
     created_at: datetime
     suspended: bool
     billing_status: str | None = None
+    partner_id: UUID | None = None
+    partner_name: str | None = None
 
 
 class AdminOrgUpdate(BaseModel):
@@ -1636,3 +1650,100 @@ class ConfigMachineOut(BaseModel):
     results: list[ConfigMachineResult]
     changes: list[ConfigChangeOut]
     note: str
+
+
+# ---- MSP partners (Phase 2 item 3) ----
+
+
+class PartnerClient(BaseModel):
+    id: UUID
+    name: str
+    machine_count: int
+    open_critical: int
+    open_high: int
+    open_total: int
+    last_seen_at: datetime | None
+    created_at: datetime
+    suspended: bool
+
+
+class PartnerOverview(BaseModel):
+    partner: PartnerRef
+    clients: list[PartnerClient]
+
+
+class PartnerClientCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class PartnerStaff(BaseModel):
+    user_id: UUID
+    email: str | None
+    role: Literal["admin", "analyst", "viewer"]
+    added_at: datetime
+
+
+class PartnerStaffAdd(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    role: Literal["admin", "analyst", "viewer"] = "viewer"
+
+
+class PartnerStaffUpdate(BaseModel):
+    role: Literal["admin", "analyst", "viewer"]
+
+
+class PartnerBranding(BaseModel):
+    brand_name: str | None
+    brand_color: str | None
+    hide_vras_credit: bool
+    logo_data_url: str | None  # data:image/png;base64,... (a small image, kept inline so no extra request is needed)
+
+
+class PartnerBrandingUpdate(BaseModel):
+    brand_name: str | None = Field(default=None, max_length=60)
+    brand_color: str | None = Field(default=None, max_length=7)
+    hide_vras_credit: bool = False
+
+
+class PartnerLogItem(BaseModel):
+    id: int
+    actor_email: str | None
+    action: str
+    detail: dict
+    created_at: datetime
+
+
+class OrgBranding(BaseModel):
+    """What an organization's own documents carry. Empty when no partner manages it or the partner set nothing."""
+
+    managed_by: str | None
+    brand_name: str | None
+    brand_color: str | None
+    hide_vras_credit: bool
+    logo_data_url: str | None
+
+
+class AdminPartner(BaseModel):
+    id: UUID
+    name: str
+    machine_pool: int
+    machines_used: int
+    client_count: int
+    staff_count: int
+    admin_emails: list[str]
+    created_at: datetime
+
+
+class AdminPartnerCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    machine_pool: int = Field(default=25, ge=0, le=1_000_000)
+    admin_email: str = Field(min_length=3, max_length=254)
+
+
+class AdminPartnerUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    machine_pool: int | None = Field(default=None, ge=0, le=1_000_000)
+
+
+class AdminPartnerAttach(BaseModel):
+    org_id: UUID

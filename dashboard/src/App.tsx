@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useAuth } from "./auth/AuthProvider";
 import { MfaChallenge } from "./components/Mfa";
@@ -12,6 +12,8 @@ import { Layout } from "./components/Layout";
 import { ErrorBox, Spinner } from "./components/ui";
 import { CONFIG_OK } from "./lib/config";
 import { Alerts } from "./pages/Alerts";
+import { Clients } from "./pages/Clients";
+import { Partner } from "./pages/Partner";
 import { ForgotPassword } from "./pages/ForgotPassword";
 import { Help } from "./pages/Help";
 import { Login } from "./pages/Login";
@@ -35,9 +37,20 @@ import { ResetPassword } from "./pages/ResetPassword";
 import { Risks } from "./pages/Risks";
 import { SavedReports } from "./pages/SavedReports";
 
+const LANDED_KEY = "vras.landed";
+
 function Gate() {
   const { session, loading, me, meLoading, meError, org, refreshMe, signOut } =
     useAuth();
+  const location = useLocation();
+  // Staff of an MSP partner land on the all-clients page once per browser session.
+  const [landed, setLanded] = useState(() => {
+    try {
+      return sessionStorage.getItem(LANDED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   // "checking" until we know whether this password-only sign-in still needs a two-factor code.
   const [mfa, setMfa] = useState<"checking" | "needed" | "ok">("checking");
   const userId = session?.user.id;
@@ -78,7 +91,24 @@ function Gate() {
       </div>
     );
   }
-  if (me && !org) return <Onboarding />;
+  if (me?.partner) {
+    const onPartnerPage =
+      location.pathname === "/clients" || location.pathname === "/partner";
+    // A partner with no client yet has no organization to show: only the partner pages and Help work.
+    if (!org && !onPartnerPage && location.pathname !== "/help")
+      return <Navigate to="/clients" replace />;
+    if (!landed && location.pathname === "/") {
+      try {
+        sessionStorage.setItem(LANDED_KEY, "1");
+      } catch {
+        /* private mode: the redirect just repeats */
+      }
+      setLanded(true);
+      return <Navigate to="/clients" replace />;
+    }
+  } else if (me && !org) {
+    return <Onboarding />;
+  }
   return <Layout />;
 }
 
@@ -120,6 +150,8 @@ export default function App() {
         <Route path="machines" element={<Machines />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="saved-reports" element={<SavedReports />} />
+        <Route path="clients" element={<Clients />} />
+        <Route path="partner" element={<Partner />} />
         <Route path="help" element={<Help />} />
         <Route path="settings" element={<Settings />} />
         <Route path="report" element={<Report />} />

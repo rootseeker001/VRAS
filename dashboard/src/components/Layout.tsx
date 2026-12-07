@@ -4,7 +4,9 @@ import { useAuth } from "../auth/AuthProvider";
 import { atLeast } from "../lib/format";
 import { InviteList } from "./Invites";
 
-const NAV = [
+type NavItem = { to: string; label: string; end?: boolean };
+
+const NAV: NavItem[] = [
   { to: "/", label: "Overview", end: true },
   { to: "/risks", label: "Risks" },
   { to: "/actions", label: "Actions" },
@@ -50,9 +52,19 @@ export function Layout() {
           : [n],
       )
     : base;
+  const partnerNav: NavItem[] = me?.partner
+    ? [
+        { to: "/clients", label: "Clients" },
+        { to: "/partner", label: "Partner settings" },
+      ]
+    : [];
+  // A partner with no client yet has nothing else to show.
+  const withPartner = org
+    ? [...partnerNav.slice(0, 1), ...withCompliance, ...partnerNav.slice(1)]
+    : [...partnerNav, { to: "/help", label: "Help" }];
   const nav = me?.is_platform_admin
-    ? [...withCompliance, { to: "/admin", label: "Owner console" }]
-    : withCompliance;
+    ? [...withPartner, { to: "/admin", label: "Owner console" }]
+    : withPartner;
   return (
     <div className="min-h-screen md:flex">
       <aside className="bg-slate-900 text-slate-200 md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:self-start print:hidden">
@@ -100,16 +112,18 @@ export function Layout() {
             </select>
           ) : (
             <Link
-              to="/settings"
+              to={org ? "/settings" : "/partner"}
               className="mb-1 block truncate font-medium text-slate-100 hover:underline"
-              title="Organization settings"
+              title={org ? "Organization settings" : "Partner settings"}
             >
-              {org?.name}
+              {org?.name ?? me?.partner?.name}
             </Link>
           )}
           <div className="truncate text-slate-400">{me?.email}</div>
           <div className="mt-0.5 text-slate-500">
-            {org?.role} · {org?.plan} plan
+            {org?.role}
+            {org?.via_partner && me?.partner ? ` via ${me.partner.name}` : ""}
+            {org ? ` · ${org.plan} plan` : ""}
           </div>
           <div className="mt-2 flex gap-3">
             <Link to="/reset-password" className="text-sky-300 hover:underline">

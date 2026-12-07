@@ -45,6 +45,15 @@ class OrgCtx:
     api_key_id: UUID | None = None
 
 
+@dataclass(frozen=True)
+class PartnerCtx:
+    user_id: UUID
+    partner_id: UUID
+    partner_name: str
+    role: str
+    email: str | None = None
+
+
 # What a read-only API key may call: GET on these routes and nothing else. Everything that names people (members,
 # invitations, the audit log, recipients of saved reports), money (billing), secrets (webhooks, tokens, keys) or the
 # whole-organization export is deliberately absent. An allow-list means a route added later is closed to keys until
@@ -204,6 +213,15 @@ async def current_org(
         sql += " AND m.org_id = :o"
     row = (await conn.execute(text(sql + " ORDER BY m.joined_at LIMIT 1"), params)).first()
     if row is None:
+        # Staff of an MSP partner reach every client organization of that partner at their partner role.
+        psql = (
+            "SELECT o.id AS org_id, pm.role, o.suspended_at FROM partner_members pm"
+            " JOIN organizations o ON o.partner_id = pm.partner_id WHERE pm.user_id = :u"
+        )
+        if "o" in params:
+            psql += " AND o.id = :o"
+        row = (await conn.execute(text(psql + " ORDER BY o.name LIMIT 1"), dict(params))).first()
+    if row is None:
         raise ApiError(403, "NO_ORG", "You do not belong to an organization yet")
     if row.suspended_at is not None:
         raise ApiError(403, "ORG_SUSPENDED", "This organization is suspended. Contact the VRAS owner.")
@@ -221,6 +239,34 @@ async def platform_admin(
     if row is None:
         raise ApiError(404, "NOT_FOUND", "Not found")
     return user
+
+
+async def current_partner(
+    user: UserCtx = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
+) -> PartnerCtx:
+    """The MSP partner this person works for. Anyone else gets 404, so partner pages are not discoverable."""
+    row = (
+        await conn.execute(
+            text(
+                """SELECT pm.partner_id, pm.role, p.name FROM partner_members pm
+                   JOIN partners p ON p.id = pm.partner_id WHERE pm.user_id = :u"""
+            ),
+            {"u": user.user_id},
+        )
+    ).first()
+    if row is None:
+        raise ApiError(404, "NOT_FOUND", "Not found")
+    return PartnerCtx(user_id=user.user_id, partner_id=row.partner_id, partner_name=row.name, role=row.role, email=user.email)
+
+
+def require_partner_role(minimum: str):
+    async def _check(p: PartnerCtx = Depends(current_partner)) -> PartnerCtx:
+        if ROLE_RANK.get(p.role, 0) < ROLE_RANK[minimum]:
+            raise ApiError(403, "FORBIDDEN", f"This action needs the '{minimum}' role or higher")
+        return p
+
+    return _check
 
 
 def require_role(minimum: str):

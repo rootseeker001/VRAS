@@ -19,6 +19,14 @@ export interface Org {
   slug: string;
   plan: string;
   role: Role;
+  via_partner?: boolean; // reached as staff of the MSP partner that manages it
+}
+export interface PartnerRef {
+  id: string;
+  name: string;
+  role: Role;
+  machine_pool: number;
+  machines_used: number;
 }
 export interface PendingInvite {
   id: string;
@@ -33,6 +41,54 @@ export interface Me {
   orgs: Org[];
   pending_invites: PendingInvite[];
   is_platform_admin: boolean;
+  partner?: PartnerRef | null;
+}
+export interface PartnerClient {
+  id: string;
+  name: string;
+  machine_count: number;
+  open_critical: number;
+  open_high: number;
+  open_total: number;
+  last_seen_at: string | null;
+  created_at: string;
+  suspended: boolean;
+}
+export interface PartnerOverview {
+  partner: PartnerRef;
+  clients: PartnerClient[];
+}
+export interface PartnerStaff {
+  user_id: string;
+  email: string | null;
+  role: Role;
+  added_at: string;
+}
+export interface PartnerBranding {
+  brand_name: string | null;
+  brand_color: string | null;
+  hide_vras_credit: boolean;
+  logo_data_url: string | null;
+}
+export interface PartnerLogItem {
+  id: number;
+  actor_email: string | null;
+  action: string;
+  detail: Record<string, unknown>;
+  created_at: string;
+}
+export interface OrgBranding extends PartnerBranding {
+  managed_by: string | null;
+}
+export interface AdminPartner {
+  id: string;
+  name: string;
+  machine_pool: number;
+  machines_used: number;
+  client_count: number;
+  staff_count: number;
+  admin_emails: string[];
+  created_at: string;
 }
 export interface OrgDetail {
   id: string;
@@ -85,6 +141,8 @@ export interface AdminOrg {
   created_at: string;
   suspended: boolean;
   billing_status?: string | null;
+  partner_id?: string | null;
+  partner_name?: string | null;
 }
 export interface BillingPrice {
   interval: "month" | "year";
@@ -105,6 +163,8 @@ export interface Billing {
   can_manage: boolean;
   has_subscription: boolean;
   managed_by_owner: boolean;
+  partner_name?: string | null; // set when an MSP partner manages this organization
+  partner_machines?: number | null; // machines used across the partner's whole pool
   environment: "sandbox" | "live";
   client_token: string | null;
   prices: BillingPrice[];

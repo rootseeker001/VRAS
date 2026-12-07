@@ -14,8 +14,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.config import Settings
-from app.services import reports
+from app.services import partners, reports
 from app.services.notifier import email_configured, send_email
+from app.services.partners import Branding
 
 log = logging.getLogger(__name__)
 
@@ -47,12 +48,12 @@ async def members_among(conn: AsyncConnection, org_id: UUID, emails: list[str]) 
     return [e for e in wanted if e in known], [e for e in wanted if e not in known]
 
 
-def build_message(row, group_name: str | None, report: reports.Report, dashboard_url: str) -> tuple[str, str, str]:
-    """(subject, html, attachment name)."""
+def build_message(row, group_name: str | None, report: reports.Report, dashboard_url: str, branding: Branding | None = None) -> tuple[str, str, str]:
+    """(subject, html, attachment name). A partner's client gets the partner's name and colour; the credit line is optional."""
     label = reports.TYPES[row.report_type]
     today = datetime.now(timezone.utc).date().isoformat()
     scope = f" ({group_name})" if group_name else ""
-    subject = f"[VRAS] {row.name}: {len(report.rows)} row(s)"
+    subject = f"[{branding.display_name if branding else 'VRAS'}] {row.name}: {len(report.rows)} row(s)"
     note = (
         f"<p><b>The file holds the first {len(report.rows):,} rows only.</b> Narrow the report to a group to get the rest.</p>"
         if report.truncated
@@ -64,6 +65,10 @@ def build_message(row, group_name: str | None, report: reports.Report, dashboard
         f"<p><a href='{escape(dashboard_url)}'>Open the dashboard</a>. "
         "Admins can change or stop this report under Saved reports.</p>"
     )
+    if branding is not None:
+        head = f"<p style='font-size:16px;font-weight:bold;color:{escape(branding.accent)};margin:0 0 12px'>{escape(branding.display_name)}</p>"
+        credit = "" if branding.hide_credit else "<p style='font-size:11px;color:#64748b'>Powered by VRAS</p>"
+        html = head + html + credit
     slug = "".join(c if c.isalnum() else "-" for c in row.name.lower()).strip("-")[:40] or row.report_type
     return subject, html, f"vras-{slug}-{today}.csv"
 
@@ -83,7 +88,7 @@ async def send_report(conn: AsyncConnection, settings: Settings, row) -> tuple[b
             )
         ).scalar_one_or_none()
     report = await reports.build(conn, row.org_id, row.report_type, row.group_id, row.period_days)
-    subject, html, filename = build_message(row, group_name, report, settings.dashboard_url)
+    subject, html, filename = build_message(row, group_name, report, settings.dashboard_url, await partners.branding_for_org(conn, row.org_id))
     ok = await send_email(settings, to, subject, html, attachments=[(filename, report.csv_bytes(), "text/csv")])
     if not ok:
         return False, "The e-mail provider did not accept the message. Check the SMTP settings and the server log."

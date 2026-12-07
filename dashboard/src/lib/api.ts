@@ -46,6 +46,13 @@ import type {
   SoftwareMachine,
   SoftwarePage,
   AdminOrg,
+  AdminPartner,
+  OrgBranding,
+  PartnerBranding,
+  PartnerClient,
+  PartnerLogItem,
+  PartnerOverview,
+  PartnerStaff,
   Billing,
   Checkout,
   AdminStats,
@@ -173,12 +180,13 @@ async function request<T>(
 /** Fetches a file (a CSV report) with the user's login. Returns the file and the name the server suggests. */
 async function download(
   path: string,
+  useOrg = true,
 ): Promise<{ blob: Blob; filename: string }> {
   const { data } = await supabase.auth.getSession();
   const headers: Record<string, string> = {};
   if (data.session?.access_token)
     headers.Authorization = `Bearer ${data.session.access_token}`;
-  if (currentOrgId) headers["X-Org-Id"] = currentOrgId;
+  if (useOrg && currentOrgId) headers["X-Org-Id"] = currentOrgId;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, { headers });
@@ -206,6 +214,41 @@ async function download(
     res.headers.get("Content-Disposition") ?? "",
   );
   return { blob: await res.blob(), filename: match?.[1] ?? "vras-report.csv" };
+}
+
+/** Sends a file as the request body (the partner logo). */
+async function upload<T>(path: string, file: Blob): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": file.type || "application/octet-stream",
+  };
+  if (data.session?.access_token)
+    headers.Authorization = `Bearer ${data.session.access_token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers,
+      body: file,
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Cannot reach the server. Try again.");
+  }
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    /* not JSON */
+  }
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      (json as { code?: string } | null)?.code ?? `HTTP_${res.status}`,
+      errorMessage(json, `Request failed (${res.status})`),
+    );
+  }
+  return json as T;
 }
 
 export const api = {
@@ -480,6 +523,57 @@ export const api = {
     id: string,
     b: { plan?: string; max_agents?: number; suspended?: boolean },
   ) => request<AdminOrg>("PATCH", `/admin/orgs/${id}`, b, false),
+  partner: () => request<PartnerOverview>("GET", "/partner", undefined, false),
+  partnerClientsCsv: () => download("/partner/clients.csv", false),
+  createPartnerClient: (name: string) =>
+    request<PartnerClient>("POST", "/partner/clients", { name }, false),
+  partnerStaff: () =>
+    request<PartnerStaff[]>("GET", "/partner/staff", undefined, false),
+  addPartnerStaff: (email: string, role: string) =>
+    request<PartnerStaff>("POST", "/partner/staff", { email, role }, false),
+  setPartnerStaffRole: (id: string, role: string) =>
+    request<PartnerStaff>("PATCH", `/partner/staff/${id}`, { role }, false),
+  removePartnerStaff: (id: string) =>
+    request<void>("DELETE", `/partner/staff/${id}`, undefined, false),
+  partnerBranding: () =>
+    request<PartnerBranding>("GET", "/partner/branding", undefined, false),
+  setPartnerBranding: (b: {
+    brand_name: string | null;
+    brand_color: string | null;
+    hide_vras_credit: boolean;
+  }) => request<PartnerBranding>("PUT", "/partner/branding", b, false),
+  uploadPartnerLogo: (file: Blob) =>
+    upload<PartnerBranding>("/partner/logo", file),
+  removePartnerLogo: () =>
+    request<PartnerBranding>("DELETE", "/partner/logo", undefined, false),
+  partnerActivity: () =>
+    request<PartnerLogItem[]>("GET", "/partner/activity", undefined, false),
+  orgBranding: () => request<OrgBranding>("GET", "/branding"),
+  adminPartners: () =>
+    request<AdminPartner[]>("GET", "/admin/partners", undefined, false),
+  adminCreatePartner: (b: {
+    name: string;
+    machine_pool: number;
+    admin_email: string;
+  }) => request<AdminPartner>("POST", "/admin/partners", b, false),
+  adminUpdatePartner: (
+    id: string,
+    b: { name?: string; machine_pool?: number },
+  ) => request<AdminPartner>("PATCH", `/admin/partners/${id}`, b, false),
+  adminAttachClient: (id: string, org_id: string) =>
+    request<AdminPartner>(
+      "POST",
+      `/admin/partners/${id}/clients`,
+      { org_id },
+      false,
+    ),
+  adminDetachClient: (id: string, org_id: string) =>
+    request<AdminPartner>(
+      "DELETE",
+      `/admin/partners/${id}/clients/${org_id}`,
+      undefined,
+      false,
+    ),
   alertEvents: (limit = 50) =>
     request<AlertEvent[]>("GET", `/alerts/events${buildQuery({ limit })}`),
 };

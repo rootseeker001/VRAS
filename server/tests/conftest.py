@@ -91,7 +91,7 @@ async def db(database):
 
     engine = get_engine()
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE organizations, cves, sync_jobs, distro_fixes, kev_catalog, osv_checks, osv_vulns RESTART IDENTITY CASCADE"))
+        await conn.execute(text("TRUNCATE organizations, partners, cves, sync_jobs, distro_fixes, kev_catalog, osv_checks, osv_vulns RESTART IDENTITY CASCADE"))
     yield engine
     await dispose_engine()
 

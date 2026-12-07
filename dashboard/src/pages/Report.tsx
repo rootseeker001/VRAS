@@ -31,6 +31,12 @@ export function Report() {
     queryKey: ["machines", org?.id],
     queryFn: api.machines,
   });
+  // The partner's look, when an MSP manages this organization. A failure just means no branding.
+  const branding = useQuery({
+    queryKey: ["branding", org?.id],
+    queryFn: api.orgBranding,
+    retry: false,
+  });
   if (summary.isLoading || risks.isLoading || machines.isLoading)
     return <Spinner label="Preparing report…" />;
   const err = summary.error ?? risks.error ?? machines.error;
@@ -46,8 +52,37 @@ export function Report() {
     )
     .slice(0, 10);
 
+  const brand = branding.data;
+  const branded = Boolean(
+    brand &&
+    (brand.brand_name ||
+      brand.brand_color ||
+      brand.logo_data_url ||
+      brand.hide_vras_credit),
+  );
+  const accent = brand?.brand_color ?? undefined;
+  const brandName = brand?.brand_name ?? null;
+
   return (
     <div className="max-w-4xl">
+      {branded && (brand?.logo_data_url || brandName) && (
+        <div
+          className="mb-4 flex items-center gap-3"
+          aria-label="Report branding"
+        >
+          {brand?.logo_data_url && (
+            <img src={brand.logo_data_url} alt="" className="h-12 w-auto" />
+          )}
+          {brandName && (
+            <span
+              className="text-xl font-bold"
+              style={accent ? { color: accent } : undefined}
+            >
+              {brandName}
+            </span>
+          )}
+        </div>
+      )}
       <PageHeader
         title="Security report"
         subtitle={`${org?.name}${groupName ? ` · group: ${groupName}` : ""} · ${new Date().toLocaleDateString(undefined, { dateStyle: "long" })}`}
@@ -170,6 +205,9 @@ export function Report() {
           </tbody>
         </table>
       </section>
+      {branded && !brand?.hide_vras_credit && (
+        <p className="mt-6 text-xs text-slate-500">Powered by VRAS</p>
+      )}
     </div>
   );
 }

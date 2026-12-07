@@ -3991,6 +3991,295 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/partner:
+    get:
+      tags:
+      - MSP partner
+      summary: Overview
+      description: 'The all-clients page: every client organization with its machines and open critical
+        and high findings.'
+      operationId: overview_api_v1_partner_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerOverview'
+      security:
+      - HTTPBearer: []
+  /api/v1/partner/clients.csv:
+    get:
+      tags:
+      - MSP partner
+      summary: Clients Csv
+      operationId: clients_csv_api_v1_partner_clients_csv_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/v1/partner/clients:
+    post:
+      tags:
+      - MSP partner
+      summary: Create Client
+      description: Create a client organization under this partner. Partner staff reach it at once; invite
+        the client's own people from its Team page.
+      operationId: create_client_api_v1_partner_clients_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerClientCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerClient'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/partner/staff:
+    get:
+      tags:
+      - MSP partner
+      summary: Staff
+      operationId: staff_api_v1_partner_staff_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PartnerStaff'
+                type: array
+                title: Response Staff Api V1 Partner Staff Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - MSP partner
+      summary: Add Staff
+      description: Give an existing VRAS account access to every client. The person signs up first; there
+        are no partner invitations.
+      operationId: add_staff_api_v1_partner_staff_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerStaffAdd'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerStaff'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/partner/staff/{user_id}:
+    patch:
+      tags:
+      - MSP partner
+      summary: Change Staff Role
+      operationId: change_staff_role_api_v1_partner_staff__user_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerStaffUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerStaff'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - MSP partner
+      summary: Remove Staff
+      operationId: remove_staff_api_v1_partner_staff__user_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/partner/branding:
+    get:
+      tags:
+      - MSP partner
+      summary: Get Branding
+      operationId: get_branding_api_v1_partner_branding_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerBranding'
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - MSP partner
+      summary: Set Branding
+      description: Name, accent colour and the optional hiding of the "Powered by VRAS" credit. Empty
+        values clear a field.
+      operationId: set_branding_api_v1_partner_branding_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerBrandingUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerBranding'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/partner/logo:
+    post:
+      tags:
+      - MSP partner
+      summary: Upload Logo
+      description: The request body is the image itself (PNG or JPEG, under 300 KB). It is resized and
+        stored as a small PNG.
+      operationId: upload_logo_api_v1_partner_logo_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerBranding'
+      security:
+      - HTTPBearer: []
+    delete:
+      tags:
+      - MSP partner
+      summary: Remove Logo
+      operationId: remove_logo_api_v1_partner_logo_delete
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerBranding'
+      security:
+      - HTTPBearer: []
+  /api/v1/partner/activity:
+    get:
+      tags:
+      - MSP partner
+      summary: Activity
+      operationId: activity_api_v1_partner_activity_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PartnerLogItem'
+                type: array
+                title: Response Activity Api V1 Partner Activity Get
+      security:
+      - HTTPBearer: []
+  /api/v1/branding:
+    get:
+      tags:
+      - MSP partner
+      summary: Org Branding
+      description: The look this organization's documents carry (set by its MSP partner). Empty for everyone
+        else.
+      operationId: org_branding_api_v1_branding_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgBranding'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me:
     get:
       tags:
@@ -4671,6 +4960,160 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/partners:
+    get:
+      tags:
+      - Owner console
+      summary: List Partners
+      operationId: list_partners_api_v1_admin_partners_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/AdminPartner'
+                type: array
+                title: Response List Partners Api V1 Admin Partners Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - Owner console
+      summary: Create Partner
+      description: Create an MSP partner and make an existing VRAS account its first admin.
+      operationId: create_partner_api_v1_admin_partners_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminPartnerCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPartner'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/partners/{partner_id}:
+    patch:
+      tags:
+      - Owner console
+      summary: Update Partner
+      operationId: update_partner_api_v1_admin_partners__partner_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: partner_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Partner Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminPartnerUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPartner'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/partners/{partner_id}/clients:
+    post:
+      tags:
+      - Owner console
+      summary: Attach Client
+      description: Put an existing organization under a partner. Its own members keep their access; partner
+        staff gain access.
+      operationId: attach_client_api_v1_admin_partners__partner_id__clients_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: partner_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Partner Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminPartnerAttach'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPartner'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/partners/{partner_id}/clients/{org_id}:
+    delete:
+      tags:
+      - Owner console
+      summary: Detach Client
+      description: Take an organization out of a partner. It goes back to its own plan limits.
+      operationId: detach_client_api_v1_admin_partners__partner_id__clients__org_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: partner_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Partner Id
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Org Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPartner'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /health:
     get:
       tags:
@@ -4891,6 +5334,17 @@ components:
           - type: string
           - type: 'null'
           title: Billing Status
+        partner_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Partner Id
+        partner_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Partner Name
       type: object
       required:
       - id
@@ -4930,6 +5384,98 @@ components:
           title: Suspended
       type: object
       title: AdminOrgUpdate
+    AdminPartner:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        machine_pool:
+          type: integer
+          title: Machine Pool
+        machines_used:
+          type: integer
+          title: Machines Used
+        client_count:
+          type: integer
+          title: Client Count
+        staff_count:
+          type: integer
+          title: Staff Count
+        admin_emails:
+          items:
+            type: string
+          type: array
+          title: Admin Emails
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - name
+      - machine_pool
+      - machines_used
+      - client_count
+      - staff_count
+      - admin_emails
+      - created_at
+      title: AdminPartner
+    AdminPartnerAttach:
+      properties:
+        org_id:
+          type: string
+          format: uuid
+          title: Org Id
+      type: object
+      required:
+      - org_id
+      title: AdminPartnerAttach
+    AdminPartnerCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Name
+        machine_pool:
+          type: integer
+          maximum: 1000000.0
+          minimum: 0.0
+          title: Machine Pool
+          default: 25
+        admin_email:
+          type: string
+          maxLength: 254
+          minLength: 3
+          title: Admin Email
+      type: object
+      required:
+      - name
+      - admin_email
+      title: AdminPartnerCreate
+    AdminPartnerUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Name
+        machine_pool:
+          anyOf:
+          - type: integer
+            maximum: 1000000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Machine Pool
+      type: object
+      title: AdminPartnerUpdate
     AdminStats:
       properties:
         orgs:
@@ -5389,6 +5935,16 @@ components:
         managed_by_owner:
           type: boolean
           title: Managed By Owner
+        partner_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Partner Name
+        partner_machines:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Partner Machines
         environment:
           type: string
           title: Environment
@@ -7620,6 +8176,10 @@ components:
           type: boolean
           title: Is Platform Admin
           default: false
+        partner:
+          anyOf:
+          - $ref: '#/components/schemas/PartnerRef'
+          - type: 'null'
       type: object
       required:
       - user_id
@@ -7672,6 +8232,41 @@ components:
       required:
       - role
       title: MemberRoleUpdate
+    OrgBranding:
+      properties:
+        managed_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Managed By
+        brand_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Brand Name
+        brand_color:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Brand Color
+        hide_vras_credit:
+          type: boolean
+          title: Hide Vras Credit
+        logo_data_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Logo Data Url
+      type: object
+      required:
+      - managed_by
+      - brand_name
+      - brand_color
+      - hide_vras_credit
+      - logo_data_url
+      title: OrgBranding
+      description: What an organization's own documents carry. Empty when no partner manages it or the
+        partner set nothing.
     OrgCreate:
       properties:
         name:
@@ -7753,6 +8348,10 @@ components:
         role:
           type: string
           title: Role
+        via_partner:
+          type: boolean
+          title: Via Partner
+          default: false
       type: object
       required:
       - id
@@ -8094,6 +8693,240 @@ components:
       - machines_affected
       - by_severity
       title: PackagesSummary
+    PartnerBranding:
+      properties:
+        brand_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Brand Name
+        brand_color:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Brand Color
+        hide_vras_credit:
+          type: boolean
+          title: Hide Vras Credit
+        logo_data_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Logo Data Url
+      type: object
+      required:
+      - brand_name
+      - brand_color
+      - hide_vras_credit
+      - logo_data_url
+      title: PartnerBranding
+    PartnerBrandingUpdate:
+      properties:
+        brand_name:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Brand Name
+        brand_color:
+          anyOf:
+          - type: string
+            maxLength: 7
+          - type: 'null'
+          title: Brand Color
+        hide_vras_credit:
+          type: boolean
+          title: Hide Vras Credit
+          default: false
+      type: object
+      title: PartnerBrandingUpdate
+    PartnerClient:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        machine_count:
+          type: integer
+          title: Machine Count
+        open_critical:
+          type: integer
+          title: Open Critical
+        open_high:
+          type: integer
+          title: Open High
+        open_total:
+          type: integer
+          title: Open Total
+        last_seen_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Seen At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        suspended:
+          type: boolean
+          title: Suspended
+      type: object
+      required:
+      - id
+      - name
+      - machine_count
+      - open_critical
+      - open_high
+      - open_total
+      - last_seen_at
+      - created_at
+      - suspended
+      title: PartnerClient
+    PartnerClientCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Name
+      type: object
+      required:
+      - name
+      title: PartnerClientCreate
+    PartnerLogItem:
+      properties:
+        id:
+          type: integer
+          title: Id
+        actor_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Email
+        action:
+          type: string
+          title: Action
+        detail:
+          additionalProperties: true
+          type: object
+          title: Detail
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - actor_email
+      - action
+      - detail
+      - created_at
+      title: PartnerLogItem
+    PartnerOverview:
+      properties:
+        partner:
+          $ref: '#/components/schemas/PartnerRef'
+        clients:
+          items:
+            $ref: '#/components/schemas/PartnerClient'
+          type: array
+          title: Clients
+      type: object
+      required:
+      - partner
+      - clients
+      title: PartnerOverview
+    PartnerRef:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        role:
+          type: string
+          title: Role
+        machine_pool:
+          type: integer
+          title: Machine Pool
+        machines_used:
+          type: integer
+          title: Machines Used
+      type: object
+      required:
+      - id
+      - name
+      - role
+      - machine_pool
+      - machines_used
+      title: PartnerRef
+    PartnerStaff:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        role:
+          type: string
+          enum:
+          - admin
+          - analyst
+          - viewer
+          title: Role
+        added_at:
+          type: string
+          format: date-time
+          title: Added At
+      type: object
+      required:
+      - user_id
+      - email
+      - role
+      - added_at
+      title: PartnerStaff
+    PartnerStaffAdd:
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          minLength: 3
+          title: Email
+        role:
+          type: string
+          enum:
+          - admin
+          - analyst
+          - viewer
+          title: Role
+          default: viewer
+      type: object
+      required:
+      - email
+      title: PartnerStaffAdd
+    PartnerStaffUpdate:
+      properties:
+        role:
+          type: string
+          enum:
+          - admin
+          - analyst
+          - viewer
+          title: Role
+      type: object
+      required:
+      - role
+      title: PartnerStaffUpdate
     PendingFinding:
       properties:
         cve_id:

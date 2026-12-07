@@ -4,6 +4,8 @@ import json
 from xml.sax.saxutils import escape
 
 from app.config import get_settings
+from app.services import branding_pdf
+from app.services.partners import Branding
 
 ANSWER = {"yes": "Yes", "partly": "Partly", "no": "No", "not_evidenced": "Not evidenced by VRAS"}
 TONE = {"yes": "#15803d", "partly": "#b45309", "no": "#b91c1c", "not_evidenced": "#475569"}
@@ -22,7 +24,7 @@ def _latin(s: object) -> str:
     return str(s).encode("cp1252", "replace").decode("cp1252")
 
 
-def pdf_bytes(pack: dict, signature: dict) -> bytes:
+def pdf_bytes(pack: dict, signature: dict, branding: Branding | None = None) -> bytes:
     import io
 
     from reportlab.lib import colors
@@ -36,6 +38,8 @@ def pdf_bytes(pack: dict, signature: dict) -> bytes:
     small = ParagraphStyle("small", parent=body, fontSize=6.8, leading=8.2, textColor=colors.HexColor("#475569"))
     mono = ParagraphStyle("mono", parent=small, fontName="Courier", fontSize=6.2, leading=7.4, wordWrap="CJK")
     h1 = ParagraphStyle("h1", parent=base["Title"], fontSize=15, leading=18, alignment=0, spaceAfter=0)
+    if branding is not None and branding.color:
+        h1.textColor = colors.HexColor(branding.color)
     h2 = ParagraphStyle("h2", parent=base["Heading2"], fontSize=9, leading=11, spaceBefore=5, spaceAfter=2)
 
     def p(text: object, style=body) -> Paragraph:
@@ -43,6 +47,7 @@ def pdf_bytes(pack: dict, signature: dict) -> bytes:
 
     h = pack["headline"]
     story: list = [
+        *branding_pdf.header(branding),
         p("Cyber insurance evidence summary", h1),
         p(f"{pack['organization']}  |  {pack['scope']['label']}  |  as of {pack['generated_at']}  |  valid until {pack['valid_until']}", small),
         Spacer(1, 2 * mm),
@@ -111,13 +116,13 @@ def pdf_bytes(pack: dict, signature: dict) -> bytes:
         canvas.saveState()
         canvas.setFont("Helvetica", 6.5)
         canvas.setFillColor(colors.HexColor("#64748b"))
-        canvas.drawString(14 * mm, 8 * mm, _latin(f"VRAS insurer evidence summary, as of {pack['generated_at']}. Not an audit or a certification."))
+        canvas.drawString(14 * mm, 8 * mm, _latin(f"{branding_pdf.footer_prefix(branding, 'insurer evidence summary')}, as of {pack['generated_at']}. Not an audit or a certification.{branding_pdf.footer_credit(branding)}"))
         canvas.restoreState()
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf, pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=11 * mm, bottomMargin=13 * mm,
-        title=_latin(f"Insurer evidence summary, {pack['organization']}"), author="VRAS", creator="VRAS",
+        title=_latin(f"Insurer evidence summary, {pack['organization']}"), author=branding_pdf.author(branding), creator="VRAS",
     )
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()

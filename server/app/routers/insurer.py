@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import get_conn
 from app.deps import OrgCtx, require_role
 from app.schemas.api import EvidenceKey, EvidenceVerifyResult, InsurerPackView
-from app.services import audit, insurer, insurer_files
+from app.services import audit, insurer, insurer_files, partners
 
 router = APIRouter(tags=["Insurer evidence"])
 
@@ -47,7 +47,7 @@ async def _download(kind: str, days: int, group_id: UUID | None, org: OrgCtx, co
     if kind == "json":
         content, media = insurer_files.json_bytes(pack, signature), "application/json"
     else:
-        content, media = insurer_files.pdf_bytes(pack, signature), "application/pdf"
+        content, media = insurer_files.pdf_bytes(pack, signature, await partners.branding_for_org(conn, org.org_id)), "application/pdf"
     await audit.record(
         conn, org.org_id, org.user_id, org.email, "insurer_pack.export", "insurer_pack",
         {"format": kind, "period_days": days, "group": bool(group_id), "fingerprint": pack["fingerprint"][:16], "key_id": signature["key_id"]},

@@ -136,10 +136,19 @@ export function BillingTab() {
           Your plan
         </h2>
         <p className="mt-2 text-sm">
-          <span className="rounded bg-slate-100 px-2 py-0.5 font-medium capitalize">
-            {b.plan}
-          </span>{" "}
-          · {b.machine_count} of {b.max_agents} machines used
+          {b.partner_name ? (
+            <span className="rounded bg-slate-100 px-2 py-0.5 font-medium">
+              Managed by {b.partner_name}
+            </span>
+          ) : (
+            <span className="rounded bg-slate-100 px-2 py-0.5 font-medium capitalize">
+              {b.plan}
+            </span>
+          )}{" "}
+          ·{" "}
+          {b.partner_name
+            ? `${b.machine_count} machines here, ${b.partner_machines ?? 0} of ${b.max_agents} used in ${b.partner_name}'s shared pool`
+            : `${b.machine_count} of ${b.max_agents} machines used`}
           {b.has_subscription && b.period_end && !b.cancel_at && (
             <>
               {" "}
@@ -165,10 +174,17 @@ export function BillingTab() {
             </p>
           </div>
         )}
-        {b.managed_by_owner && (
+        {b.partner_name ? (
           <p className="mt-3 text-sm text-slate-600">
-            Your plan is arranged directly with VRAS. {contact} to change it.
+            {b.partner_name} manages this organization and pays for its machines
+            from a shared pool. Ask them about your plan.
           </p>
+        ) : (
+          b.managed_by_owner && (
+            <p className="mt-3 text-sm text-slate-600">
+              Your plan is arranged directly with VRAS. {contact} to change it.
+            </p>
+          )
         )}
       </section>
 

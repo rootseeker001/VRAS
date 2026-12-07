@@ -11,7 +11,7 @@ import {
 } from "../components/ui";
 import { api } from "../lib/api";
 import { timeAgo } from "../lib/format";
-import type { AdminOrg } from "../lib/types";
+import type { AdminOrg, AdminPartner } from "../lib/types";
 
 const PLANS = ["free", "pro", "enterprise"];
 
@@ -42,6 +42,17 @@ export function Admin() {
       setError(null);
       void qc.invalidateQueries({ queryKey: ["admin-orgs"] });
       void qc.invalidateQueries({ queryKey: ["admin-stats"] });
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : "Update failed"),
+  });
+
+  const detach = useMutation({
+    mutationFn: (v: { partnerId: string; orgId: string }) =>
+      api.adminDetachClient(v.partnerId, v.orgId),
+    onSuccess: () => {
+      setError(null);
+      void qc.invalidateQueries({ queryKey: ["admin-orgs"] });
+      void qc.invalidateQueries({ queryKey: ["admin-partners"] });
     },
     onError: (e) => setError(e instanceof Error ? e.message : "Update failed"),
   });
@@ -115,6 +126,7 @@ export function Admin() {
                 <th className="px-3 py-2">Organization</th>
                 <th className="px-3 py-2">Admins</th>
                 <th className="px-3 py-2">Plan</th>
+                <th className="px-3 py-2">Partner</th>
                 <th className="px-3 py-2">Billing</th>
                 <th className="px-3 py-2">Machines / limit</th>
                 <th className="px-3 py-2 text-right">People</th>
@@ -130,13 +142,244 @@ export function Admin() {
                   o={o}
                   busy={update.isPending}
                   onChange={(b) => update.mutate({ id: o.id, b })}
+                  onDetach={(partnerId) =>
+                    detach.mutate({ partnerId, orgId: o.id })
+                  }
                 />
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <PartnersSection orgs={orgs.data} />
     </div>
+  );
+}
+
+/** MSP partners: create one, set its shared machine pool, attach an existing organization. */
+function PartnersSection({ orgs }: { orgs: AdminOrg[] }) {
+  const qc = useQueryClient();
+  const partners = useQuery({
+    queryKey: ["admin-partners"],
+    queryFn: api.adminPartners,
+    retry: false,
+  });
+  const [name, setName] = useState("");
+  const [pool, setPool] = useState("25");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => {
+    setError(null);
+    void qc.invalidateQueries({ queryKey: ["admin-partners"] });
+    void qc.invalidateQueries({ queryKey: ["admin-orgs"] });
+  };
+  const fail = (e: unknown) =>
+    setError(e instanceof Error ? e.message : "Failed");
+  const create = useMutation({
+    mutationFn: () =>
+      api.adminCreatePartner({
+        name: name.trim(),
+        machine_pool: Number(pool),
+        admin_email: email.trim(),
+      }),
+    onSuccess: () => {
+      setName("");
+      setEmail("");
+      refresh();
+    },
+    onError: fail,
+  });
+  const update = useMutation({
+    mutationFn: (v: { id: string; machine_pool: number }) =>
+      api.adminUpdatePartner(v.id, { machine_pool: v.machine_pool }),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  const attach = useMutation({
+    mutationFn: (v: { id: string; orgId: string }) =>
+      api.adminAttachClient(v.id, v.orgId),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  const free = orgs.filter((o) => !o.partner_id);
+
+  return (
+    <section className="mt-10" aria-label="MSP partners">
+      <h2 className="text-lg font-semibold">MSP partners</h2>
+      <p className="mt-1 text-sm text-slate-600">
+        A partner looks after several client organizations from one account. Its
+        clients share one machine pool, which you set here. Billing for those
+        clients is arranged with the partner outside VRAS.
+      </p>
+      {error && (
+        <p
+          role="alert"
+          className="mt-3 rounded bg-red-50 p-2 text-sm text-red-800"
+        >
+          {error}
+        </p>
+      )}
+      <form
+        className="card mt-3 flex flex-wrap items-end gap-3 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim() && email.trim()) create.mutate();
+        }}
+      >
+        <div className="min-w-48 flex-1">
+          <label htmlFor="partner-name" className="label">
+            Partner name
+          </label>
+          <input
+            id="partner-name"
+            className="input"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div className="w-28">
+          <label htmlFor="partner-pool" className="label">
+            Machine pool
+          </label>
+          <input
+            id="partner-pool"
+            type="number"
+            min={0}
+            className="input"
+            value={pool}
+            onChange={(e) => setPool(e.target.value)}
+          />
+        </div>
+        <div className="min-w-56 flex-1">
+          <label htmlFor="partner-admin" className="label">
+            First admin (existing account e-mail)
+          </label>
+          <input
+            id="partner-admin"
+            type="email"
+            className="input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <button
+          className="btn-primary"
+          disabled={!name.trim() || !email.trim() || create.isPending}
+        >
+          Create partner
+        </button>
+      </form>
+      {partners.isLoading ? (
+        <Spinner />
+      ) : partners.error || !partners.data ? (
+        <div className="mt-3">
+          <ErrorBox error={partners.error} />
+        </div>
+      ) : partners.data.length === 0 ? (
+        <div className="mt-3">
+          <EmptyState title="No partners yet" />
+        </div>
+      ) : (
+        <div className="card mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-3 py-2">Partner</th>
+                <th className="px-3 py-2">Admins</th>
+                <th className="px-3 py-2 text-right">Clients</th>
+                <th className="px-3 py-2 text-right">Staff</th>
+                <th className="px-3 py-2">Machines / pool</th>
+                <th className="px-3 py-2">Attach an organization</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {partners.data.map((p) => (
+                <PartnerRow
+                  key={p.id}
+                  p={p}
+                  free={free}
+                  busy={update.isPending || attach.isPending}
+                  onPool={(n) => update.mutate({ id: p.id, machine_pool: n })}
+                  onAttach={(orgId) => attach.mutate({ id: p.id, orgId })}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PartnerRow({
+  p,
+  free,
+  busy,
+  onPool,
+  onAttach,
+}: {
+  p: AdminPartner;
+  free: AdminOrg[];
+  busy: boolean;
+  onPool: (n: number) => void;
+  onAttach: (orgId: string) => void;
+}) {
+  const [pool, setPool] = useState(String(p.machine_pool));
+  const [pick, setPick] = useState("");
+  return (
+    <tr>
+      <td className="px-3 py-2 font-medium">{p.name}</td>
+      <td className="px-3 py-2 text-slate-600">
+        {p.admin_emails.join(", ") || "-"}
+      </td>
+      <td className="px-3 py-2 text-right tabular-nums">{p.client_count}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{p.staff_count}</td>
+      <td className="px-3 py-2">
+        <span className="tabular-nums">{p.machines_used} / </span>
+        <input
+          aria-label={`Machine pool for ${p.name}`}
+          type="number"
+          min={0}
+          className="input inline-block w-24 py-1"
+          value={pool}
+          disabled={busy}
+          onChange={(e) => setPool(e.target.value)}
+          onBlur={() => {
+            const n = Number(pool);
+            if (Number.isInteger(n) && n >= 0 && n !== p.machine_pool)
+              onPool(n);
+          }}
+        />
+      </td>
+      <td className="px-3 py-2">
+        <div className="flex gap-2">
+          <select
+            aria-label={`Organization to attach to ${p.name}`}
+            className="input py-1"
+            value={pick}
+            onChange={(e) => setPick(e.target.value)}
+          >
+            <option value="">Choose…</option>
+            {free.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn-secondary py-1"
+            disabled={!pick || busy}
+            onClick={() => {
+              onAttach(pick);
+              setPick("");
+            }}
+          >
+            Attach
+          </button>
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -144,9 +387,11 @@ function OrgRow({
   o,
   busy,
   onChange,
+  onDetach,
 }: {
   o: AdminOrg;
   busy: boolean;
+  onDetach: (partnerId: string) => void;
   onChange: (b: {
     plan?: string;
     max_agents?: number;
@@ -177,6 +422,26 @@ function OrgRow({
             <option key={p}>{p}</option>
           ))}
         </select>
+      </td>
+      <td className="px-3 py-2 text-xs">
+        {o.partner_name && o.partner_id ? (
+          <>
+            {o.partner_name}
+            <button
+              className="ml-2 text-red-700 hover:underline"
+              disabled={busy}
+              aria-label={`Detach ${o.name} from ${o.partner_name}`}
+              onClick={() => {
+                if (window.confirm(`Take ${o.name} out of ${o.partner_name}?`))
+                  onDetach(o.partner_id as string);
+              }}
+            >
+              Detach
+            </button>
+          </>
+        ) : (
+          <span className="text-slate-400">-</span>
+        )}
       </td>
       <td className="px-3 py-2 text-xs">
         {o.billing_status ? (

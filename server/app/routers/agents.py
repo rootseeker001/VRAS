@@ -52,7 +52,7 @@ async def register_agent(
     limits = (
         await conn.execute(
             text(
-                """SELECT o.max_agents, o.suspended_at,
+                """SELECT o.max_agents, o.suspended_at, o.partner_id,
                           (SELECT count(*) FROM agents a WHERE a.org_id = o.id AND a.is_active) AS used
                    FROM organizations o WHERE o.id = :o"""
             ),
@@ -61,7 +61,26 @@ async def register_agent(
     ).one()
     if limits.suspended_at is not None:
         raise ApiError(403, "ORG_SUSPENDED", "This organization is suspended. Contact the VRAS owner.")
-    if limits.used >= limits.max_agents:
+    if limits.partner_id is not None:
+        # A client of an MSP partner draws from the partner's shared machine pool, not its own plan.
+        pool = (
+            await conn.execute(
+                text(
+                    """SELECT p.machine_pool,
+                              (SELECT count(*) FROM agents a JOIN organizations x ON x.id = a.org_id
+                               WHERE x.partner_id = p.id AND a.is_active) AS used
+                       FROM partners p WHERE p.id = :p"""
+                ),
+                {"p": limits.partner_id},
+            )
+        ).one()
+        if pool.used >= pool.machine_pool:
+            raise ApiError(
+                403,
+                "AGENT_LIMIT_REACHED",
+                f"The machine pool of this organization's service provider allows {pool.machine_pool} machines",
+            )
+    elif limits.used >= limits.max_agents:
         raise ApiError(
             403,
             "AGENT_LIMIT_REACHED",

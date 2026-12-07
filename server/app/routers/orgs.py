@@ -12,8 +12,8 @@ from app.config import get_settings
 from app.db import get_conn
 from app.deps import OrgCtx, UserCtx, current_user, require_role
 from app.errors import ApiError
-from app.schemas.api import MeResponse, OrgCreate, OrgOut, OrgTokenCreated, PendingInvite
-from app.services import audit
+from app.schemas.api import MeResponse, OrgCreate, OrgOut, OrgTokenCreated, PartnerRef, PendingInvite
+from app.services import audit, partners
 from app.security import ORG_TOKEN_PREFIX, hash_token, new_token
 
 router = APIRouter(tags=["Organization"])
@@ -29,13 +29,19 @@ def make_slug(name: str) -> str:
 async def _orgs_for(conn: AsyncConnection, user_id) -> list[OrgOut]:
     rows = await conn.execute(
         text(
-            """SELECT o.id, o.name, o.slug, o.plan, m.role
+            """SELECT o.id, o.name, o.slug, o.plan, m.role, false AS via_partner, m.joined_at AS sort_at
                FROM org_members m JOIN organizations o ON o.id = m.org_id
-               WHERE m.user_id = :u ORDER BY m.joined_at"""
+               WHERE m.user_id = :u
+               UNION ALL
+               SELECT o.id, o.name, o.slug, o.plan, pm.role, true, o.created_at
+               FROM partner_members pm JOIN organizations o ON o.partner_id = pm.partner_id
+               WHERE pm.user_id = :u
+                 AND NOT EXISTS (SELECT 1 FROM org_members x WHERE x.org_id = o.id AND x.user_id = :u)
+               ORDER BY via_partner, sort_at, name LIMIT 1000"""
         ),
         {"u": user_id},
     )
-    return [OrgOut(id=r.id, name=r.name, slug=r.slug, plan=r.plan, role=r.role) for r in rows]
+    return [OrgOut(id=r.id, name=r.name, slug=r.slug, plan=r.plan, role=r.role, via_partner=r.via_partner) for r in rows]
 
 
 @router.get("/me", response_model=MeResponse)
@@ -61,10 +67,20 @@ async def me(
     owner = (
         await conn.execute(text("SELECT 1 FROM platform_admins WHERE user_id = :u"), {"u": user.user_id})
     ).first()
+    staff = await partners.membership(conn, user.user_id)
     return MeResponse(
         user_id=user.user_id,
         email=user.email,
         orgs=await _orgs_for(conn, user.user_id),
+        partner=None
+        if staff is None
+        else PartnerRef(
+            id=staff["id"],
+            name=staff["name"],
+            role=staff["role"],
+            machine_pool=staff["machine_pool"],
+            machines_used=await partners.machines_used(conn, staff["id"]),
+        ),
         pending_invites=invites,
         is_platform_admin=owner is not None,
     )
