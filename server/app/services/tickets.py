@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote, urlsplit
 
-from app.services import webhooks
+from app.services import guidance, webhooks
 
 KINDS = ("github_link", "webhook", "github_api", "jira_api")
 MAX_DESTINATIONS = 10
@@ -66,6 +66,8 @@ def build(action: dict, org_name: str, dashboard_url: str | None, machine_limit:
         lines.append(f"**Exploited in the wild:** {_plural(action['kev_count'], 'CVE')} on CISA's known-exploited list{due}")
     if action["ransomware"]:
         lines.append("**Known to be used by ransomware groups**")
+    if target:
+        lines.append(f"**Plan for:** {guidance.RESTART_LABELS[guidance.build(action).restart]}")
     if action["findings_remaining"] and target:
         lines.append(f"**Not covered:** {_plural(action['findings_remaining'], 'other finding')} in this package has no fix yet")
     if action["cve_ids"]:

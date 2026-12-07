@@ -9,6 +9,8 @@ const curl: Action = {
   key: "a1",
   package_name: "curl",
   installed_version: "7.81.0",
+  install_source: "dpkg",
+  os_type: "linux",
   target_version: "7.81.0-1ubuntu1.99",
   fix_source: "distro",
   fix_command:

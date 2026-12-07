@@ -26,6 +26,7 @@ The **Actions** page turns the long list into a short one: each card is one upda
 - The green banner says how much risk the first few actions remove together.
 - **No fix released yet** lists packages where your vendor has not published an update. Nothing to install today; check again later or reduce exposure.
 - The same top three appear on the Overview page under **Fix this first**.
+- **How to do this safely** (under each card) opens guidance written for that update: what to do before you start, the steps (with commands you can copy), what could break, how to check it worked, and how to go back. VRAS writes it from its own rules about the kind of package (a kernel, an encryption library, a web server, a database, a browser and so on), so it can tell you when a service or the machine needs a restart. It does not know your setup: for anything important read the vendor's notes and try one machine first.
 - **Create ticket** (under each card) turns the update into a ticket: title, severity, CISA deadline, machines, CVEs and the command to run. **Copy as text** and **E-mail** work for everyone. Analysts and admins also see **Send to ...** buttons for the destinations an admin set up under Alerts (see *Ticket destinations*). VRAS does not check whether a ticket for the same update already exists.
 
 ## 3c. Find software (Software page)

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { Action } from "../lib/types";
 import { dueLabel } from "../lib/format";
 import { CopyBlock } from "./CopyBlock";
+import { GuidePanel } from "./GuidePanel";
 import { TicketMenu } from "./TicketMenu";
 import { SeverityBadge } from "./ui";
 
@@ -24,6 +25,7 @@ export function ActionCard({
   groupId?: string;
 }) {
   const [ticket, setTicket] = useState(false);
+  const [guide, setGuide] = useState(false);
   const due = a.kev_due ? dueLabel(a.kev_due) : null;
   const hidden = a.machine_count - a.machines.length;
   return (
@@ -93,12 +95,21 @@ export function ActionCard({
         <button
           type="button"
           className="text-sky-700 hover:underline"
+          aria-expanded={guide}
+          onClick={() => setGuide((v) => !v)}
+        >
+          {guide ? "Hide the guide" : "How to do this safely"}
+        </button>
+        <button
+          type="button"
+          className="text-sky-700 hover:underline"
           aria-expanded={ticket}
           onClick={() => setTicket((v) => !v)}
         >
           {ticket ? "Hide ticket options" : "Create ticket"}
         </button>
       </p>
+      {guide && <GuidePanel actionKey={a.key} groupId={groupId} />}
       {ticket && <TicketMenu actionKey={a.key} groupId={groupId} />}
     </li>
   );

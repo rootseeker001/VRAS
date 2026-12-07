@@ -12,7 +12,7 @@ from app.config import Settings, get_settings
 from app.db import get_conn
 from app.deps import OrgCtx, current_org, require_role
 from app.errors import ApiError
-from app.routers.actions import load_findings
+from app.routers.actions import find_action
 from app.schemas.api import (
     TicketDestinationCreate,
     TicketDestinationOut,
@@ -22,7 +22,6 @@ from app.schemas.api import (
     TicketTextOut,
 )
 from app.services import audit, secrets_box, tickets, webhooks
-from app.services.actions import build_actions
 
 router = APIRouter(tags=["Tickets"])
 
@@ -166,14 +165,6 @@ async def delete_destination(
 # ------------------------------------------------------------------ tickets
 
 
-async def _find_action(conn: AsyncConnection, org_id: UUID, key: str, group_id: UUID | None) -> dict:
-    built = build_actions(await load_findings(conn, org_id, group_id), limit=1_000_000)
-    for a in built["actions"] + built["no_fix"]:
-        if a["key"] == key:
-            return a
-    raise ApiError(404, "ACTION_NOT_FOUND", "This update is no longer on the list (it may have been fixed). Reload the page.")
-
-
 async def _org_name(conn: AsyncConnection, org_id: UUID) -> str:
     return (await conn.execute(text("SELECT name FROM organizations WHERE id = :o"), {"o": org_id})).scalar_one()
 
@@ -187,7 +178,7 @@ async def ticket_text(
     settings: Settings = Depends(get_settings),
 ) -> TicketTextOut:
     """The ticket text for one update, for "copy as text" and "e-mail". Nothing is sent."""
-    action = await _find_action(conn, org.org_id, key, group_id)
+    action = await find_action(conn, org.org_id, key, group_id)
     t = tickets.build(action, await _org_name(conn, org.org_id), settings.dashboard_url or None)
     return TicketTextOut(title=t.title, body=t.body, email_body=t.email_body)
 
@@ -202,7 +193,7 @@ async def create_ticket(
 ) -> TicketResult:
     """Send one update to a saved destination. A failed hand-off is an answer (ok: false), not an error."""
     dest = await _destination(conn, org.org_id, body.destination_id)
-    action = await _find_action(conn, org.org_id, key, body.group_id)
+    action = await find_action(conn, org.org_id, key, body.group_id)
     org_name = await _org_name(conn, org.org_id)
     dashboard = settings.dashboard_url or None
     detail = {"destination": dest.name, "kind": dest.kind, "package": action["package_name"], "installed": action["installed_version"]}

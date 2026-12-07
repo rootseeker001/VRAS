@@ -438,6 +438,8 @@ export interface Action {
   key: string;
   package_name: string;
   installed_version: string;
+  install_source: string;
+  os_type: string | null;
   target_version: string | null;
   fix_source: "distro" | "upstream" | null;
   fix_command: string | null;
@@ -452,6 +454,23 @@ export interface Action {
   ransomware: boolean;
   risk_removed_pct: number;
   cve_ids: string[];
+}
+export interface GuideStep {
+  text: string;
+  command: string | null;
+}
+export interface Guide {
+  headline: string;
+  risk: "low" | "medium" | "high";
+  restart: "none" | "app" | "service" | "reboot";
+  restart_text: string;
+  family: string | null;
+  before: string[];
+  steps: GuideStep[];
+  could_break: string[];
+  verify: GuideStep[];
+  rollback: string[];
+  notes: string[];
 }
 export interface ActionsResponse {
   actions: Action[];

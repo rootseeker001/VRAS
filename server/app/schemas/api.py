@@ -143,6 +143,8 @@ class ActionOut(BaseModel):
     key: str
     package_name: str
     installed_version: str
+    install_source: str  # dpkg, rpm, pip, npm, brew, app, registry, wmi, manual
+    os_type: str | None = None
     target_version: str | None  # None = nothing to update to yet (listed under "no fix")
     fix_source: Literal["distro", "upstream"] | None
     fix_command: str | None
@@ -157,6 +159,27 @@ class ActionOut(BaseModel):
     ransomware: bool
     risk_removed_pct: float
     cve_ids: list[str]
+
+
+class GuideStep(BaseModel):
+    text: str
+    command: str | None = None  # built only from names that pass strict patterns; safe to copy
+
+
+class GuideOut(BaseModel):
+    """Plain-language help for one update, from VRAS's own rules (no AI service)."""
+
+    headline: str
+    risk: Literal["low", "medium", "high"]
+    restart: Literal["none", "app", "service", "reboot"]
+    restart_text: str
+    family: str | None = None  # "Web server or proxy", "Operating system kernel" ... when the package is a known kind
+    before: list[str]
+    steps: list[GuideStep]
+    could_break: list[str]
+    verify: list[GuideStep]
+    rollback: list[str]
+    notes: list[str]
 
 
 class ActionsResponse(BaseModel):

@@ -593,6 +593,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/actions/{key}/guide:
+    get:
+      tags:
+      - Dashboard
+      summary: Action Guide
+      description: 'Plain-language guidance for one update: what to do, what could break, how to check
+        it, how to go back.'
+      operationId: action_guide_api_v1_actions__key__guide_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuideOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/groups:
     get:
       tags:
@@ -3900,6 +3947,14 @@ components:
         installed_version:
           type: string
           title: Installed Version
+        install_source:
+          type: string
+          title: Install Source
+        os_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Os Type
         target_version:
           anyOf:
           - type: string
@@ -3968,6 +4023,7 @@ components:
       - key
       - package_name
       - installed_version
+      - install_source
       - target_version
       - fix_source
       - fix_command
@@ -4994,6 +5050,92 @@ components:
       - id
       - name
       title: GroupRef
+    GuideOut:
+      properties:
+        headline:
+          type: string
+          title: Headline
+        risk:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          title: Risk
+        restart:
+          type: string
+          enum:
+          - none
+          - app
+          - service
+          - reboot
+          title: Restart
+        restart_text:
+          type: string
+          title: Restart Text
+        family:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Family
+        before:
+          items:
+            type: string
+          type: array
+          title: Before
+        steps:
+          items:
+            $ref: '#/components/schemas/GuideStep'
+          type: array
+          title: Steps
+        could_break:
+          items:
+            type: string
+          type: array
+          title: Could Break
+        verify:
+          items:
+            $ref: '#/components/schemas/GuideStep'
+          type: array
+          title: Verify
+        rollback:
+          items:
+            type: string
+          type: array
+          title: Rollback
+        notes:
+          items:
+            type: string
+          type: array
+          title: Notes
+      type: object
+      required:
+      - headline
+      - risk
+      - restart
+      - restart_text
+      - before
+      - steps
+      - could_break
+      - verify
+      - rollback
+      - notes
+      title: GuideOut
+      description: Plain-language help for one update, from VRAS's own rules (no AI service).
+    GuideStep:
+      properties:
+        text:
+          type: string
+          title: Text
+        command:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Command
+      type: object
+      required:
+      - text
+      title: GuideStep
     HTTPValidationError:
       properties:
         detail:

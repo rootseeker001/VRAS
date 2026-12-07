@@ -21,6 +21,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "The Actions page turns the long list into a short one: each card is one update, with the machines it applies to, how many findings it clears and what share of your open risk that is. Start at the top.",
       "Updates for vulnerabilities that attackers are already using (CISA's Known Exploited list) come first, earliest CISA deadline first. Packages your vendor has not fixed yet are listed separately under No fix released yet.",
+      "How to do this safely on a card opens plain-language guidance for that update: what to do in order (with the command to copy), what could break, what to do before you start, how to check that it worked, and how to go back. It is written from VRAS's own rules about the kind of package (a kernel, an encryption library, a web server, a database, a browser and so on), so it can say when a restart is needed, and it says plainly when a package is of no known kind. It does not know your setup, so read the vendor's notes for anything important and try one machine first.",
       "Create ticket on a card turns that update into a ticket with the severity, the CISA deadline, the machines, the CVEs and the command to run. Copy as text and E-mail work for everyone. Analysts and admins can also press Send to a destination an admin has set up under Alerts (GitHub, Jira or a ticket webhook). VRAS does not check whether a ticket for the same update already exists, so look before you press twice.",
     ],
   },

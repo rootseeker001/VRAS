@@ -25,6 +25,7 @@ import type {
   JobsResponse,
   MachineUpdates,
   ExploitWatchItem,
+  Guide,
   TicketDestinationInput,
   TicketDestinations,
   TicketDestination,
@@ -216,6 +217,11 @@ export const api = {
     request<ActionsResponse>(
       "GET",
       `/actions${buildQuery({ limit, group_id })}`,
+    ),
+  actionGuide: (key: string, groupId?: string) =>
+    request<Guide>(
+      "GET",
+      `/actions/${key}/guide${groupId ? `?group_id=${groupId}` : ""}`,
     ),
   software: (f: SoftwareFilters) =>
     request<SoftwarePage>(
