@@ -12,10 +12,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings, get_settings
+from app.services import config_checks
 
 
 async def prune_history(engine: AsyncEngine, settings: Settings | None = None) -> int:
-    """Delete closed findings older than HISTORY_KEEP_DAYS. Open findings are never removed."""
+    """Delete closed findings (and configuration check changes) older than HISTORY_KEEP_DAYS. Open findings and current results are never removed."""
     days = (settings or get_settings()).history_keep_days
     if days <= 0:
         return 0
@@ -27,4 +28,7 @@ async def prune_history(engine: AsyncEngine, settings: Settings | None = None) -
             ),
             {"d": days},
         )
-    return result.rowcount or 0
+        removed = result.rowcount or 0
+        # configuration check changes (9h) are history too: same retention
+        removed += await config_checks.prune(conn, days)
+    return removed

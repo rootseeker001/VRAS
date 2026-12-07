@@ -352,4 +352,4 @@ def test_the_installers_know_the_new_switch():
 def test_the_version_matches_the_job_level():
     from agent.shared.version import JOB_LEVEL, __version__
 
-    assert __version__ == "0.13.0" and JOB_LEVEL == 5
+    assert __version__ == "0.14.0" and JOB_LEVEL == 5

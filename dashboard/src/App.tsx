@@ -26,6 +26,7 @@ import { Machines } from "./pages/Machines";
 import { Compliance } from "./pages/Compliance";
 import { InsurerPack } from "./pages/InsurerPack";
 import { VerifyEvidence } from "./pages/VerifyEvidence";
+import { Configuration } from "./pages/Configuration";
 import { Packages } from "./pages/Packages";
 import { Software } from "./pages/Software";
 import { Onboarding } from "./pages/Onboarding";
@@ -115,6 +116,7 @@ export default function App() {
         <Route path="policies" element={<Policies />} />
         <Route path="software" element={<Software />} />
         <Route path="packages" element={<Packages />} />
+        <Route path="configuration" element={<Configuration />} />
         <Route path="machines" element={<Machines />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="saved-reports" element={<SavedReports />} />

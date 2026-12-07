@@ -148,6 +148,7 @@ def submit_inventory(
     job_level: int | None = None,
     reboot_enabled: bool | None = None,
     projects: dict | None = None,
+    config: dict | None = None,
     *,
     collected_at: datetime | None = None,
     http: httpx.Client | None = None,
@@ -168,6 +169,8 @@ def submit_inventory(
         body["updates"] = updates
     if projects is not None:  # the owner's dependency files (an empty answer tells the server to forget old ones)
         body["projects"] = projects
+    if config:  # configuration check results (read-only); left out when the checks did not run
+        body["config"] = config
     if jobs_enabled is not None:  # Linux agents say whether their owner opted in to update-now jobs
         body["jobs_enabled"] = jobs_enabled
         if job_level is not None:

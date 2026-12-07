@@ -63,6 +63,10 @@ import type {
   Org,
   OrgToken,
   CompliancePack,
+  ConfigCheckDetail,
+  ConfigFilters,
+  ConfigMachineDetail,
+  ConfigOverview,
   EvidenceVerifyResult,
   InsurerPackView,
   PackagesCheckResult,
@@ -362,6 +366,25 @@ export const api = {
   ) =>
     download(
       `/compliance/${framework}/${kind}${buildQuery({ days, group_id })}`,
+    ),
+  configOverview: (f: ConfigFilters) =>
+    request<ConfigOverview>(
+      "GET",
+      `/config${buildQuery({ group_id: f.group_id, os_type: f.os_type })}`,
+    ),
+  configCheck: (id: string, group_id?: string) =>
+    request<ConfigCheckDetail>(
+      "GET",
+      `/config/checks/${encodeURIComponent(id)}${buildQuery({ group_id })}`,
+    ),
+  configMachine: (agent_id: string) =>
+    request<ConfigMachineDetail>(
+      "GET",
+      `/config/machines/${encodeURIComponent(agent_id)}`,
+    ),
+  configCsv: (f: ConfigFilters) =>
+    download(
+      `/config/export.csv${buildQuery({ group_id: f.group_id, os_type: f.os_type })}`,
     ),
   insurerPack: (days: number, group_id?: string) =>
     request<InsurerPackView>(

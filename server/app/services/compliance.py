@@ -5,7 +5,7 @@ A pack is computed on request from data VRAS already keeps (nothing new is store
   coverage  how much of a control VRAS can speak to at all, fixed per control:
               evidenced    VRAS holds direct evidence for what the control asks
               partly       VRAS evidences one part (say which, and what is missing)
-              not_covered  VRAS has nothing to show (firewalls, anti-malware, training ...): listed, never hidden
+              not_covered  VRAS has nothing to show (monitoring, training ...): listed, never hidden
   result    what the current data says for the parts VRAS can see:
               ok / attention (a specific check failed) / no_data (nothing to judge yet) / not_assessed
 
@@ -28,7 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.errors import ApiError
-from app.services import lifecycle, packages, sla
+from app.services import config_checks, lifecycle, packages, sla
 from app.services.groups import add_group_filter, require_group
 
 PERIODS = (30, 90, 180, 365)
@@ -241,6 +241,7 @@ async def gather(conn: AsyncConnection, org_id: UUID, days: int, group_id: UUID 
             "library_versions_not_checked": libs["unchecked"],
             "project_folder_machines": libs["project_machines"],
         },
+        "configuration": await config_checks.facts(conn, org_id, group_id),
         "findings": findings,
         "people": people,
         "audit": audit_facts,
@@ -444,6 +445,39 @@ def c_remote_update(f):
     return INFO, f"{m['remote_update_enabled']} of {m['total']} machines allow VRAS to install approved updates; the rest are patched by other means."
 
 
+def _cfg(f, topic):
+    return f["configuration"]["by_topic"][topic]
+
+
+def _cfg_check(topic: str, what: str, bad: str, platforms: str = ""):
+    """A configuration check for one topic. `what` finishes 'checked for ...'; `bad` finishes 'N machines ...'."""
+
+    def check(f):
+        cf, t = f["configuration"], _cfg(f, topic)
+        if cf["machines"] == 0:
+            return INFO, "No machines."
+        if t["checked"] == 0:
+            return INFO, (
+                f"No machine has reported {what} yet. VRAS reads these settings with agent 0.14.0 or newer{platforms}; "
+                "a missing result is not a pass."
+            )
+        scope = f"{t['checked']} of {_plural(cf['machines'], 'machine')} checked"
+        if t["failing"]:
+            return ATTENTION, f"{scope}: {t['failing']} {bad} ({'; '.join(t['failed_titles'])})."
+        return OK, f"{scope}: all passed. Machines that do not report these checks are not covered."
+
+    return check
+
+
+c_cfg_firewall = _cfg_check("firewall", "the host firewall setting", "without an active host firewall", " (Linux, Windows and macOS)")
+c_cfg_malware = _cfg_check("malware", "malware protection settings", "with a protection setting off", " on Windows (Defender) and macOS (Gatekeeper)")
+c_cfg_hardening = _cfg_check("hardening", "system hardening settings", "with a hardening setting off")
+c_cfg_services = _cfg_check("services", "network service settings", "with an insecure network service on")
+c_cfg_accounts = _cfg_check("accounts", "account settings", "with an account setting that needs attention")
+c_cfg_remote = _cfg_check("remote_access", "remote access settings", "with a remote access setting that needs attention")
+c_cfg_encryption = _cfg_check("encryption", "disk encryption status", "without disk encryption")
+
+
 def c_period_review(f):
     fi = f["findings"]
     return INFO, f"A dated remediation report for this period is part of this pack ({fi['closed_in_period']} findings closed, {fi['open']} open)."
@@ -465,19 +499,21 @@ FRAMEWORKS = {
         "name": "Cyber Essentials",
         "version": "the five technical controls",
         "controls": [
-            C("CE-FW", "Firewalls", "Boundary firewalls or equivalent protect devices from the internet.", "not_covered",
-              "VRAS does not look at firewall rules or network settings."),
+            C("CE-FW", "Firewalls", "Boundary firewalls or equivalent protect devices from the internet.", "partly",
+              "VRAS reads whether the firewall built into each machine is switched on (agent 0.14.0 or newer). It does not see your router or network firewall, or any rules.",
+              [c_cfg_firewall]),
             C("CE-SC", "Secure configuration", "Devices and software are set up securely, with unused software removed and supported systems.", "partly",
-              "VRAS lists all installed software and flags operating systems the vendor no longer supports. It does not check settings, accounts or passwords.",
-              [c_reporting, c_software_inventory, c_supported_os]),
+              "VRAS lists all installed software, flags operating systems the vendor no longer supports and reads a short list of hardening settings on machines running agent 0.14.0 or newer (VRAS's own plain-language checks, not a full benchmark). It does not check passwords or most settings.",
+              [c_reporting, c_software_inventory, c_supported_os, c_cfg_hardening, c_cfg_services]),
             C("CE-SUM", "Security update management", "Supported software only, with critical and high-risk updates installed within 14 days.", "evidenced",
               "VRAS finds known vulnerabilities per machine, sets a deadline for each, and records when each was fixed. Time is counted from when VRAS first saw the finding, which can be later than the vendor's release.",
               [c_deadline_policy(CE_DAYS), c_no_overdue_high, c_exploited, c_fix_speed, c_supported_os, c_updates_waiting, c_restart, c_tracking]),
             C("CE-UAC", "User access control", "Accounts are limited to those needed, with admin rights restricted and strong sign-in.", "partly",
-              "VRAS shows who has access to VRAS itself and at what role. It cannot see accounts on your machines or systems.",
-              [c_roles, c_least_admin, c_api_keys, c_two_factor]),
-            C("CE-MP", "Malware protection", "Anti-malware or an application allow-list is in place.", "not_covered",
-              "VRAS does not inspect anti-malware products or their status."),
+              "VRAS shows who has access to VRAS itself and at what role, and reads a few account settings on machines running agent 0.14.0 or newer (guest and empty-password accounts, root login over SSH). It does not list your users.",
+              [c_roles, c_least_admin, c_api_keys, c_two_factor, c_cfg_accounts, c_cfg_remote]),
+            C("CE-MP", "Malware protection", "Anti-malware or an application allow-list is in place.", "partly",
+              "On Windows VRAS reads whether Microsoft Defender protection is on and its definitions are recent; on macOS whether Gatekeeper is on. It does not see other anti-malware products, and has no check on Linux.",
+              [c_cfg_malware]),
         ],
     },
     "iso27001": {
@@ -491,8 +527,8 @@ FRAMEWORKS = {
               "Known vulnerabilities are matched to every machine's software, ranked by severity, likelihood of exploitation and CISA's exploited list, with deadlines and a record of time to fix.",
               [c_no_overdue, c_exploited, c_fix_speed, c_libraries, c_period_review, c_tracking]),
             C("A.8.9", "Configuration management", "Configurations are defined, documented and monitored.", "partly",
-              "VRAS records operating system versions and flags unsupported ones. It does not check settings against a baseline.",
-              [c_hardware, c_supported_os]),
+              "VRAS records operating system versions, flags unsupported ones and reads a short list of settings (VRAS's own checks, not a baseline you define). It does not compare against your own written baseline.",
+              [c_hardware, c_supported_os, c_cfg_hardening]),
             C("A.8.15", "Logging", "Logs of activities are produced, stored and protected.", "partly",
               "VRAS keeps an audit log of what people do inside VRAS. It does not collect logs from your machines or applications.",
               [c_audit_log, c_audit_scope]),
@@ -510,23 +546,27 @@ FRAMEWORKS = {
             C("A.8.2", "Privileged access rights", "Privileged access is restricted and managed.", "partly",
               "Admin rights inside VRAS are limited by role, and changes need a second admin when there are two.",
               [c_least_admin, c_second_admin]),
-            C("A.8.7", "Protection against malware", "Protection against malware is implemented.", "not_covered",
-              "VRAS does not inspect anti-malware products."),
-            C("A.8.20", "Networks security", "Networks and devices are secured and managed.", "not_covered",
-              "VRAS does not look at network devices or configuration."),
+            C("A.8.7", "Protection against malware", "Protection against malware is implemented.", "partly",
+              "Windows Defender and macOS Gatekeeper settings are read on machines running agent 0.14.0 or newer. Other products, and Linux, are not seen.",
+              [c_cfg_malware]),
+            C("A.8.20", "Networks security", "Networks and devices are secured and managed.", "partly",
+              "VRAS reads the host firewall and a few network-service settings on each machine. It does not look at network devices.",
+              [c_cfg_firewall, c_cfg_services]),
         ],
     },
     "pci_dss": {
         "name": "PCI DSS",
         "version": "v4.0.x numbering",
         "controls": [
-            C("1.2", "Network security controls", "Network security controls are configured and maintained.", "not_covered",
-              "VRAS does not look at firewalls or network configuration."),
+            C("1.2", "Network security controls", "Network security controls are configured and maintained.", "partly",
+              "VRAS reads whether the host firewall is on for each machine. It does not see network firewalls, rules or segmentation.",
+              [c_cfg_firewall]),
             C("2.2", "System components configured securely", "Secure configuration standards are applied and managed.", "partly",
-              "VRAS flags operating systems past end of support and keeps a software inventory. It does not check against configuration standards.",
-              [c_supported_os, c_software_inventory]),
-            C("5.2", "Malicious software prevented or detected", "Anti-malware is deployed and kept current.", "not_covered",
-              "VRAS does not inspect anti-malware products."),
+              "VRAS flags operating systems past end of support, keeps a software inventory and reads a short list of hardening settings (its own checks, not your configuration standard or the CIS Benchmarks).",
+              [c_supported_os, c_software_inventory, c_cfg_hardening, c_cfg_services]),
+            C("5.2", "Malicious software prevented or detected", "Anti-malware is deployed and kept current.", "partly",
+              "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+              [c_cfg_malware]),
             C("6.3.1", "Security vulnerabilities identified and managed", "Vulnerabilities are identified, ranked by risk and managed.", "evidenced",
               "Every finding is ranked by severity (CVSS), likelihood of exploitation (EPSS), public exploits and CISA's exploited list.",
               [c_exploited, c_libraries, c_tracking]),
@@ -536,6 +576,8 @@ FRAMEWORKS = {
             C("6.3.3", "Known vulnerabilities fixed by patching", "Critical or high security patches are installed within one month of release.", "partly",
               "VRAS tracks open critical and high findings and their deadlines. Time is counted from when VRAS first saw a finding, not from the vendor's release date, so a patch released earlier may be older than VRAS shows.",
               [c_deadline_policy(PCI_DAYS), c_no_overdue_high, c_fix_speed, c_updates_waiting, c_restart]),
+            C("8.4.2", "Multi-factor authentication into the card-data environment", "MFA is required for all access into the cardholder data environment.", "not_covered",
+              "VRAS does not see how people sign in to your systems. Answer from your identity provider."),
             C("10.2", "Audit logs capture events", "Audit logs record access and activity for system components.", "partly",
               "VRAS keeps an audit log of actions inside VRAS only.",
               [c_audit_log, c_audit_scope]),
@@ -560,8 +602,11 @@ FRAMEWORKS = {
             C("164.308(a)(1)(ii)(D)", "Information system activity review", "Regularly review records of activity such as audit logs.", "partly",
               "The audit log of actions in VRAS can be reviewed and exported. Machine and application logs are not collected.",
               [c_audit_log, c_audit_scope]),
-            C("164.308(a)(5)(ii)(B)", "Protection from malicious software", "Guard against and detect malicious software.", "not_covered",
-              "VRAS does not inspect anti-malware products."),
+            C("164.308(a)(5)(ii)(B)", "Protection from malicious software", "Guard against and detect malicious software.", "partly",
+              "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+              [c_cfg_malware]),
+            C("164.308(a)(7)(i)", "Contingency plan", "Plans for backups, disaster recovery and emergency operation of systems holding health information.", "not_covered",
+              "VRAS does not see backups or recovery plans. Answer from your backup system and test records."),
             C("164.308(a)(8)", "Evaluation", "Periodically evaluate technical safeguards.", "partly",
               "This pack and the dated remediation report can be produced for any period and saved as evidence of a review.",
               [c_period_review, c_fix_speed]),
@@ -569,8 +614,8 @@ FRAMEWORKS = {
               "VRAS lists enrolled computers with make, model and serial number. It does not track removable media or disposal.",
               [c_reporting, c_hardware]),
             C("164.312(a)(1)", "Access control", "Limit access to systems holding health information to authorised people.", "partly",
-              "VRAS shows roles inside VRAS only.",
-              [c_roles, c_least_admin, c_two_factor]),
+              "VRAS shows roles inside VRAS, and reads whether disk encryption is on for each machine (agent 0.14.0 or newer).",
+              [c_roles, c_least_admin, c_two_factor, c_cfg_encryption]),
             C("164.312(b)", "Audit controls", "Record and examine activity in systems that hold health information.", "partly",
               "VRAS logs actions inside VRAS only.",
               [c_audit_log, c_audit_scope]),

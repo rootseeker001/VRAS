@@ -54,6 +54,18 @@ class ProjectsIn(BaseModel):
     skipped: int = Field(default=0, ge=0, le=1_000_000)
 
 
+class ConfigCheckIn(BaseModel):
+    """One configuration check verdict from the agent (0.14.0). The wording lives on the server; only the id travels."""
+
+    id: str = Field(pattern=r"^(lin|win|mac)\.[a-z0-9_]{2,40}$")
+    status: Literal["pass", "fail", "unknown", "na"]
+    detail: str = Field(default="", max_length=200)
+
+
+class ConfigIn(BaseModel):
+    checks: list[ConfigCheckIn] = Field(default_factory=list, max_length=60)
+
+
 class InventorySubmitRequest(BaseModel):
     packages: list[PackageIn] = Field(min_length=1, max_length=10000)
     collected_at: datetime | None = None
@@ -63,6 +75,7 @@ class InventorySubmitRequest(BaseModel):
     job_level: int | None = Field(default=None, ge=1, le=9)  # 2 = understands windows, restarts and retries (0.8.0)
     reboot_enabled: bool | None = None  # the owner allowed update jobs to restart the machine (0.8.0)
     projects: ProjectsIn | None = None  # libraries in chosen project folders; agents before 0.13.0 do not send it
+    config: ConfigIn | None = None  # read-only configuration checks; agents before 0.14.0 do not send it
 
 
 class InventorySubmitResponse(BaseModel):
@@ -1526,3 +1539,100 @@ class EvidenceVerifyResult(BaseModel):
     valid_until: str | None = None
     expired: bool | None = None
     key_id: str | None = None
+
+
+# ---- configuration checks (9h) ----
+
+ConfigStatus = Literal["pass", "fail", "unknown", "na"]
+ConfigSeverity = Literal["high", "medium", "low"]
+
+
+class ConfigCheckRow(BaseModel):
+    id: str
+    os: str
+    topic: str
+    topic_label: str
+    severity: ConfigSeverity
+    title: str
+    passed: int
+    failed: int
+    unknown: int
+    na: int
+
+
+class ConfigMachineRow(BaseModel):
+    agent_id: UUID
+    hostname: str
+    os_type: str
+    reporting: bool
+    passed: int
+    failed: int
+    unknown: int
+    worst_severity: ConfigSeverity | None = None
+    checked_at: datetime | None = None
+
+
+class ConfigSummary(BaseModel):
+    machines: int
+    reporting: int
+    failed_checks: int
+    machines_with_failures: int
+    high_failures: int
+    last_checked_at: datetime | None = None
+
+
+class ConfigOverviewOut(BaseModel):
+    summary: ConfigSummary
+    checks: list[ConfigCheckRow]
+    machines: list[ConfigMachineRow]
+    note: str
+
+
+class ConfigCheckInfo(BaseModel):
+    id: str
+    os: str
+    topic: str
+    topic_label: str
+    severity: ConfigSeverity
+    title: str
+    why: str
+    fix: str
+    cis: str | None = None
+
+
+class ConfigCheckMachine(BaseModel):
+    agent_id: UUID
+    hostname: str
+    os_type: str
+    status: ConfigStatus
+    detail: str
+    checked_at: datetime
+
+
+class ConfigCheckDetailOut(BaseModel):
+    check: ConfigCheckInfo
+    machines: list[ConfigCheckMachine]
+    note: str
+
+
+class ConfigMachineResult(ConfigCheckInfo):
+    status: ConfigStatus
+    detail: str
+    checked_at: datetime
+
+
+class ConfigChangeOut(BaseModel):
+    check_id: str
+    title: str
+    from_status: Literal["pass", "fail"]
+    to_status: Literal["pass", "fail"]
+    changed_at: datetime
+
+
+class ConfigMachineOut(BaseModel):
+    agent_id: UUID
+    hostname: str
+    os_type: str
+    results: list[ConfigMachineResult]
+    changes: list[ConfigChangeOut]
+    note: str

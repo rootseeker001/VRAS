@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.db import get_conn
 from app.deps import AgentCtx, current_agent
 from app.errors import ApiError
-from app.services import agent_jobs, audit, hardware, signing, updates
+from app.services import agent_jobs, audit, config_checks, hardware, signing, updates
 from app.schemas.api import (
     AgentRegisterRequest,
     AgentRegisterResponse,
@@ -124,6 +124,9 @@ async def submit_inventory(
         await updates.save(conn, agent.agent_id, agent.org_id, body.updates)
     if body.projects is not None:
         await save_projects(conn, agent.agent_id, body.projects)
+    if body.config is not None:
+        os_type = (await conn.execute(text("SELECT os_type FROM agents WHERE id = :a"), {"a": agent.agent_id})).scalar_one()
+        await config_checks.save(conn, agent.agent_id, os_type, body.config.checks)
     if body.jobs_enabled is not None:
         await conn.execute(
             text("UPDATE agents SET jobs_enabled = :j, job_level = :l, reboot_enabled = :r, scripts_enabled = (scripts_enabled AND :j) WHERE id = :a"),

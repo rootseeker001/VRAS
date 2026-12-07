@@ -9,7 +9,7 @@ import platform
 import sys
 
 from agent.macos import jobs as mac_jobs
-from agent.macos.collectors import apps, brew, hardware, pip, system, updates
+from agent.macos.collectors import apps, brew, config, hardware, pip, system, updates
 from agent.shared import npmglobal
 from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
@@ -31,4 +31,4 @@ def os_version() -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "macos", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS))
+    sys.exit(main(COLLECTORS, "macos", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS, config_checks=config.collect))

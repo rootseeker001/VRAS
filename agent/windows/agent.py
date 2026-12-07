@@ -12,7 +12,7 @@ from agent.shared import npmglobal
 from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
 from agent.windows import jobs as windows_jobs
-from agent.windows.collectors import hardware, registry, system, updates
+from agent.windows.collectors import config, hardware, registry, system, updates
 
 COLLECTORS = [registry.collect, npmglobal.collect, system.collect]
 JOBS = JobsSupport(
@@ -29,4 +29,4 @@ def os_version() -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "windows", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS))
+    sys.exit(main(COLLECTORS, "windows", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS, config_checks=config.collect))

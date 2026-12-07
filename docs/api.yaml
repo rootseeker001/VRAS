@@ -3216,6 +3216,193 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/config:
+    get:
+      tags:
+      - Configuration
+      summary: Overview
+      description: Pass and fail counts per check and per machine.
+      operationId: overview_api_v1_config_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: os_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - linux
+            - windows
+            - macos
+            type: string
+          - type: 'null'
+          title: Os Type
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigOverviewOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/config/export.csv:
+    get:
+      tags:
+      - Configuration
+      summary: Export
+      description: Every result, one row per machine and check, with the fix for each failure.
+      operationId: export_api_v1_config_export_csv_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: os_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - linux
+            - windows
+            - macos
+            type: string
+          - type: 'null'
+          title: Os Type
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/config/machines/{agent_id}:
+    get:
+      tags:
+      - Configuration
+      summary: Machine
+      description: One machine's results, with why each matters and how to fix it, plus recent changes.
+      operationId: machine_api_v1_config_machines__agent_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Agent Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigMachineOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/config/checks/{check_id}:
+    get:
+      tags:
+      - Configuration
+      summary: Check
+      description: 'One check: why it matters, how to fix it, and which machines pass or fail.'
+      operationId: check_api_v1_config_checks__check_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: check_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Check Id
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigCheckDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/packages:
     get:
       tags:
@@ -5532,6 +5719,425 @@ components:
       - attention
       - ok
       title: ComplianceSummary
+    ConfigChangeOut:
+      properties:
+        check_id:
+          type: string
+          title: Check Id
+        title:
+          type: string
+          title: Title
+        from_status:
+          type: string
+          enum:
+          - pass
+          - fail
+          title: From Status
+        to_status:
+          type: string
+          enum:
+          - pass
+          - fail
+          title: To Status
+        changed_at:
+          type: string
+          format: date-time
+          title: Changed At
+      type: object
+      required:
+      - check_id
+      - title
+      - from_status
+      - to_status
+      - changed_at
+      title: ConfigChangeOut
+    ConfigCheckDetailOut:
+      properties:
+        check:
+          $ref: '#/components/schemas/ConfigCheckInfo'
+        machines:
+          items:
+            $ref: '#/components/schemas/ConfigCheckMachine'
+          type: array
+          title: Machines
+        note:
+          type: string
+          title: Note
+      type: object
+      required:
+      - check
+      - machines
+      - note
+      title: ConfigCheckDetailOut
+    ConfigCheckIn:
+      properties:
+        id:
+          type: string
+          pattern: ^(lin|win|mac)\.[a-z0-9_]{2,40}$
+          title: Id
+        status:
+          type: string
+          enum:
+          - pass
+          - fail
+          - unknown
+          - na
+          title: Status
+        detail:
+          type: string
+          maxLength: 200
+          title: Detail
+          default: ''
+      type: object
+      required:
+      - id
+      - status
+      title: ConfigCheckIn
+      description: One configuration check verdict from the agent (0.14.0). The wording lives on the server;
+        only the id travels.
+    ConfigCheckInfo:
+      properties:
+        id:
+          type: string
+          title: Id
+        os:
+          type: string
+          title: Os
+        topic:
+          type: string
+          title: Topic
+        topic_label:
+          type: string
+          title: Topic Label
+        severity:
+          type: string
+          enum:
+          - high
+          - medium
+          - low
+          title: Severity
+        title:
+          type: string
+          title: Title
+        why:
+          type: string
+          title: Why
+        fix:
+          type: string
+          title: Fix
+        cis:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cis
+      type: object
+      required:
+      - id
+      - os
+      - topic
+      - topic_label
+      - severity
+      - title
+      - why
+      - fix
+      title: ConfigCheckInfo
+    ConfigCheckMachine:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+        os_type:
+          type: string
+          title: Os Type
+        status:
+          type: string
+          enum:
+          - pass
+          - fail
+          - unknown
+          - na
+          title: Status
+        detail:
+          type: string
+          title: Detail
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+      type: object
+      required:
+      - agent_id
+      - hostname
+      - os_type
+      - status
+      - detail
+      - checked_at
+      title: ConfigCheckMachine
+    ConfigCheckRow:
+      properties:
+        id:
+          type: string
+          title: Id
+        os:
+          type: string
+          title: Os
+        topic:
+          type: string
+          title: Topic
+        topic_label:
+          type: string
+          title: Topic Label
+        severity:
+          type: string
+          enum:
+          - high
+          - medium
+          - low
+          title: Severity
+        title:
+          type: string
+          title: Title
+        passed:
+          type: integer
+          title: Passed
+        failed:
+          type: integer
+          title: Failed
+        unknown:
+          type: integer
+          title: Unknown
+        na:
+          type: integer
+          title: Na
+      type: object
+      required:
+      - id
+      - os
+      - topic
+      - topic_label
+      - severity
+      - title
+      - passed
+      - failed
+      - unknown
+      - na
+      title: ConfigCheckRow
+    ConfigIn:
+      properties:
+        checks:
+          items:
+            $ref: '#/components/schemas/ConfigCheckIn'
+          type: array
+          maxItems: 60
+          title: Checks
+      type: object
+      title: ConfigIn
+    ConfigMachineOut:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+        os_type:
+          type: string
+          title: Os Type
+        results:
+          items:
+            $ref: '#/components/schemas/ConfigMachineResult'
+          type: array
+          title: Results
+        changes:
+          items:
+            $ref: '#/components/schemas/ConfigChangeOut'
+          type: array
+          title: Changes
+        note:
+          type: string
+          title: Note
+      type: object
+      required:
+      - agent_id
+      - hostname
+      - os_type
+      - results
+      - changes
+      - note
+      title: ConfigMachineOut
+    ConfigMachineResult:
+      properties:
+        id:
+          type: string
+          title: Id
+        os:
+          type: string
+          title: Os
+        topic:
+          type: string
+          title: Topic
+        topic_label:
+          type: string
+          title: Topic Label
+        severity:
+          type: string
+          enum:
+          - high
+          - medium
+          - low
+          title: Severity
+        title:
+          type: string
+          title: Title
+        why:
+          type: string
+          title: Why
+        fix:
+          type: string
+          title: Fix
+        cis:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cis
+        status:
+          type: string
+          enum:
+          - pass
+          - fail
+          - unknown
+          - na
+          title: Status
+        detail:
+          type: string
+          title: Detail
+        checked_at:
+          type: string
+          format: date-time
+          title: Checked At
+      type: object
+      required:
+      - id
+      - os
+      - topic
+      - topic_label
+      - severity
+      - title
+      - why
+      - fix
+      - status
+      - detail
+      - checked_at
+      title: ConfigMachineResult
+    ConfigMachineRow:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+        os_type:
+          type: string
+          title: Os Type
+        reporting:
+          type: boolean
+          title: Reporting
+        passed:
+          type: integer
+          title: Passed
+        failed:
+          type: integer
+          title: Failed
+        unknown:
+          type: integer
+          title: Unknown
+        worst_severity:
+          anyOf:
+          - type: string
+            enum:
+            - high
+            - medium
+            - low
+          - type: 'null'
+          title: Worst Severity
+        checked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Checked At
+      type: object
+      required:
+      - agent_id
+      - hostname
+      - os_type
+      - reporting
+      - passed
+      - failed
+      - unknown
+      title: ConfigMachineRow
+    ConfigOverviewOut:
+      properties:
+        summary:
+          $ref: '#/components/schemas/ConfigSummary'
+        checks:
+          items:
+            $ref: '#/components/schemas/ConfigCheckRow'
+          type: array
+          title: Checks
+        machines:
+          items:
+            $ref: '#/components/schemas/ConfigMachineRow'
+          type: array
+          title: Machines
+        note:
+          type: string
+          title: Note
+      type: object
+      required:
+      - summary
+      - checks
+      - machines
+      - note
+      title: ConfigOverviewOut
+    ConfigSummary:
+      properties:
+        machines:
+          type: integer
+          title: Machines
+        reporting:
+          type: integer
+          title: Reporting
+        failed_checks:
+          type: integer
+          title: Failed Checks
+        machines_with_failures:
+          type: integer
+          title: Machines With Failures
+        high_failures:
+          type: integer
+          title: High Failures
+        last_checked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Checked At
+      type: object
+      required:
+      - machines
+      - reporting
+      - failed_checks
+      - machines_with_failures
+      - high_failures
+      title: ConfigSummary
     DashboardSummary:
       properties:
         total_machines:
@@ -6233,6 +6839,10 @@ components:
         projects:
           anyOf:
           - $ref: '#/components/schemas/ProjectsIn'
+          - type: 'null'
+        config:
+          anyOf:
+          - $ref: '#/components/schemas/ConfigIn'
           - type: 'null'
       type: object
       required:

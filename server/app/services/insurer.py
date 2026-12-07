@@ -47,9 +47,9 @@ NOT_EVIDENCED = [
     ("mfa", "Is multi-factor authentication required for e-mail, remote access and administrator accounts?", "your identity provider or e-mail service"),
     ("edr", "Is anti-malware or endpoint detection and response running on every device?", "your endpoint security product"),
     ("backups", "Are backups kept offline or unchangeable, and is restoring from them tested?", "your backup system and test records"),
-    ("firewall", "Are firewalls and network segmentation in place?", "your network and firewall configuration"),
+    ("firewall", "Are network firewalls and segmentation in place?", "your network and firewall configuration"),
     ("email", "Is e-mail filtered for phishing and malicious attachments?", "your e-mail security settings"),
-    ("encryption", "Are laptops and sensitive data encrypted?", "your device management or disk-encryption records"),
+    ("encryption_data", "Is sensitive data encrypted in databases, backups, cloud storage and in transit?", "your cloud, database and backup settings"),
     ("training", "Do staff receive security awareness training?", "your training records"),
     ("incident", "Is there a written incident response plan that has been tested?", "your incident response plan"),
 ]
@@ -176,7 +176,31 @@ def answers(f: dict) -> list[dict]:
         second = "A second administrator must approve each request." if c["second_admin_required"] else "Only one administrator exists, so requests are approved by the person who made them."
         out.append(_q("changes", "Change control", q9, "yes" if c["second_admin_required"] else "partly",
                       f"{a['entries_in_period']} actions by {_plural(a['people_in_period'], 'person', 'people')} are logged; {c['requested']} update or install requests, none run without approval. {second}"))
+
+    # 10. host firewall and disk encryption, read by agent 0.14.0 or newer (configuration checks)
+    for qid, topic, question, what, bad in (
+        ("host_firewall", "firewall", "Is a firewall switched on on every computer?", "the host firewall", "have no active host firewall"),
+        ("disk_encryption", "encryption", "Is disk encryption switched on for every computer?", "disk encryption", "have no disk encryption"),
+    ):
+        out.append(_config_answer(f, qid, topic, question, what, bad))
     return out
+
+
+def _config_answer(f: dict, qid: str, topic: str, question: str, what: str, bad: str) -> dict:
+    m, cf = f["machines"], f["configuration"]
+    t = cf["by_topic"][topic]
+    group = "Settings"
+    if m["total"] == 0:
+        return _q(qid, group, question, "not_evidenced", "No machines are enrolled in VRAS yet.")
+    if t["checked"] == 0:
+        return _q(qid, group, question, "not_evidenced",
+                  f"No machine has reported {what} to VRAS (it needs agent 0.14.0 or newer, and Linux disk encryption is only seen when the system disk is readable). Answer from another source.")
+    unseen = m["total"] - t["checked"]
+    tail = f" {_plural(unseen, 'machine')} did not report this check, so {'it is' if unseen == 1 else 'they are'} not counted." if unseen else ""
+    if t["failing"]:
+        ans = "no" if t["failing"] == t["checked"] else "partly"
+        return _q(qid, group, question, ans, f"{t['failing']} of {t['checked']} machines checked {bad}: {'; '.join(t['failed_titles'])}.{tail}")
+    return _q(qid, group, question, "yes" if not unseen else "partly", f"{t['checked']} of {t['checked']} machines checked passed.{tail}")
 
 
 def not_evidenced() -> list[dict]:

@@ -1117,3 +1117,97 @@ export interface EvidenceVerifyResult {
   expired: boolean | null;
   key_id: string | null;
 }
+
+// ---- configuration checks (9h) ----
+
+export type ConfigStatus = "pass" | "fail" | "unknown" | "na";
+export type ConfigSeverity = "high" | "medium" | "low";
+export type ConfigOs = "linux" | "windows" | "macos";
+
+export interface ConfigCheckRow {
+  id: string;
+  os: ConfigOs;
+  topic: string;
+  topic_label: string;
+  severity: ConfigSeverity;
+  title: string;
+  passed: number;
+  failed: number;
+  unknown: number;
+  na: number;
+}
+
+export interface ConfigMachineRow {
+  agent_id: string;
+  hostname: string;
+  os_type: ConfigOs;
+  reporting: boolean;
+  passed: number;
+  failed: number;
+  unknown: number;
+  worst_severity: ConfigSeverity | null;
+  checked_at: string | null;
+}
+
+export interface ConfigOverview {
+  summary: {
+    machines: number;
+    reporting: number;
+    failed_checks: number;
+    machines_with_failures: number;
+    high_failures: number;
+    last_checked_at: string | null;
+  };
+  checks: ConfigCheckRow[];
+  machines: ConfigMachineRow[];
+  note: string;
+}
+
+export interface ConfigCheckInfo {
+  id: string;
+  os: ConfigOs;
+  topic: string;
+  topic_label: string;
+  severity: ConfigSeverity;
+  title: string;
+  why: string;
+  fix: string;
+  cis: string | null;
+}
+
+export interface ConfigCheckDetail {
+  check: ConfigCheckInfo;
+  machines: {
+    agent_id: string;
+    hostname: string;
+    os_type: ConfigOs;
+    status: ConfigStatus;
+    detail: string;
+    checked_at: string;
+  }[];
+  note: string;
+}
+
+export interface ConfigMachineDetail {
+  agent_id: string;
+  hostname: string;
+  os_type: ConfigOs;
+  results: (ConfigCheckInfo & {
+    status: ConfigStatus;
+    detail: string;
+    checked_at: string;
+  })[];
+  changes: {
+    check_id: string;
+    title: string;
+    from_status: "pass" | "fail";
+    to_status: "pass" | "fail";
+    changed_at: string;
+  }[];
+  note: string;
+}
+
+export interface ConfigFilters {
+  group_id: string;
+  os_type: ConfigOs | "";
+}

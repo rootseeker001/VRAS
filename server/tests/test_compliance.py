@@ -38,7 +38,7 @@ def test_every_framework_is_well_formed():
                 assert c["checks"] == [], f"{c['id']} claims no evidence but has checks"
             else:
                 assert c["checks"], f"{c['id']} claims evidence but has no checks"
-        assert any(c["coverage"] == "not_covered" for c in fw["controls"]), f"{key} must admit what VRAS cannot show"
+        assert any(c["coverage"] != "evidenced" for c in fw["controls"]), f"{key} must admit what VRAS cannot fully show"
 
 
 # ------------------------------------------------------------------ the pack as data
@@ -176,7 +176,7 @@ async def test_csv_download(client, db, framework):
     ids = {r[1] for r in rows[1:] if len(r) == 8}
     assert ids == {c["id"] for c in compliance.FRAMEWORKS[framework]["controls"]}
     assert any(r[:1] == ["fingerprint_sha256"] and len(r[1]) == 64 for r in rows)
-    assert any("Not evidenced by VRAS" in r[3] for r in rows if len(r) == 8)
+    assert any(r[3] in ("Not evidenced by VRAS", "Partly evidenced") for r in rows if len(r) == 8)
 
 
 async def test_pdf_download_and_audit_trail(client, db):

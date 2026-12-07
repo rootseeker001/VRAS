@@ -9,7 +9,7 @@ import platform
 import sys
 
 from agent.linux import jobs as linux_jobs
-from agent.linux.collectors import dpkg, hardware, pip, rpm, system, updates
+from agent.linux.collectors import config, dpkg, hardware, pip, rpm, system, updates
 from agent.shared import npmglobal
 from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
@@ -36,4 +36,4 @@ def os_version() -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "linux", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS))
+    sys.exit(main(COLLECTORS, "linux", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS, config_checks=config.collect))

@@ -32,6 +32,7 @@ log = logging.getLogger("vras")
 Collector = Callable[[], list[Package]]
 HardwareCollector = Callable[[], SystemInfo]
 UpdatesCollector = Callable[..., UpdatesInfo | None]
+ConfigCollector = Callable[[], list[dict]]
 
 
 def local_ip() -> str | None:
@@ -86,6 +87,18 @@ def run_updates(collect: UpdatesCollector | None, *, force: bool = False) -> dic
         log.exception("update collector crashed; continuing without waiting updates")
         return None
     return info.to_dict() if info is not None else None
+
+
+def run_config(collect: ConfigCollector | None) -> dict | None:
+    """Configuration checks. None means 'did not run' (the server keeps its last answer). Never allowed to stop the upload."""
+    if collect is None:
+        return None
+    try:
+        checks = collect()
+    except Exception:  # noqa: BLE001 - a bonus, like hardware
+        log.exception("configuration checks crashed; continuing without them")
+        return None
+    return {"checks": checks} if checks else None
 
 
 def run_projects(paths: Sequence[str]) -> dict:
@@ -163,6 +176,7 @@ def _run(
     hardware: HardwareCollector | None = None,
     updates: UpdatesCollector | None = None,
     jobs: jobs_mod.JobsSupport | None = None,
+    config_checks: ConfigCollector | None = None,
 ) -> int:
     packages = run_collectors(collectors)
     if not packages:
@@ -170,6 +184,7 @@ def _run(
         return 2
     system = run_hardware(hardware)
     pending = run_updates(updates, force=args.dry_run or getattr(args, "force_updates", False))
+    hardening = run_config(config_checks)
     if args.dry_run:
         paths = getattr(args, "scan_path", None)
         if paths is None:
@@ -182,6 +197,8 @@ def _run(
             out["system"] = system
         if pending is not None:
             out["updates"] = pending
+        if hardening is not None:
+            out["config"] = hardening
         if paths:
             out["projects"] = run_projects(paths)
         print(json.dumps(out, indent=2))
@@ -190,6 +207,7 @@ def _run(
     resp = client.submit_inventory(
         cfg, packages, system=system, updates=pending,
         projects=run_projects(cfg.scan_paths),
+        config=hardening,
         jobs_enabled=cfg.jobs_enabled if jobs is not None else None,
         job_level=JOB_LEVEL if jobs is not None else None,
         reboot_enabled=(cfg.allow_reboot and cfg.jobs_enabled) if jobs is not None else None,
@@ -286,7 +304,7 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None, os_type: str = "") -> i
 
 
 def _jobs(
-    args, collectors, hardware, updates, jobs: jobs_mod.JobsSupport | None
+    args, collectors, hardware, updates, jobs: jobs_mod.JobsSupport | None, config_checks=None
 ) -> int:
     if jobs is None:
         log.error("Update-now jobs are not available for this platform yet.")
@@ -302,7 +320,7 @@ def _jobs(
     log.info("Job %s: %s. %s", outcome.job_id, outcome.status, outcome.summary)
     if outcome.status != "refused" and not outcome.dry_run:
         # The machine just changed: tell the server now instead of waiting for the hourly report.
-        return _run(argparse.Namespace(dry_run=False, force_updates=True), collectors, hardware, updates, jobs)
+        return _run(argparse.Namespace(dry_run=False, force_updates=True), collectors, hardware, updates, jobs, config_checks)
     return 0
 
 
@@ -314,6 +332,7 @@ def main(
     hardware: HardwareCollector | None = None,
     updates: UpdatesCollector | None = None,
     jobs: jobs_mod.JobsSupport | None = None,
+    config_checks: ConfigCollector | None = None,
 ) -> int:
     args = _parser().parse_args(argv)
     logging.basicConfig(
@@ -329,8 +348,8 @@ def main(
         if args.command == "scan-paths":
             return _scan_paths(args)
         if args.command == "jobs":
-            return _jobs(args, collectors, hardware, updates, jobs)
-        return _run(args, collectors, hardware, updates, jobs)
+            return _jobs(args, collectors, hardware, updates, jobs, config_checks)
+        return _run(args, collectors, hardware, updates, jobs, config_checks)
     except client.AuthError as exc:
         log.error("Server rejected our credentials: %s", exc)
         return 3

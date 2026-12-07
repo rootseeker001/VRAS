@@ -433,6 +433,20 @@ async def export_org(
         ),
         {"o": org.org_id},
     )
+    config_rows = await conn.execute(
+        text(
+            """SELECT COALESCE(a.display_name, a.hostname) AS machine, r.check_id, r.status, r.detail, r.checked_at
+               FROM config_results r JOIN agents a ON a.id = r.agent_id WHERE a.org_id = :o ORDER BY 1, r.check_id"""
+        ),
+        {"o": org.org_id},
+    )
+    config_change_rows = await conn.execute(
+        text(
+            """SELECT COALESCE(a.display_name, a.hostname) AS machine, c.check_id, c.from_status, c.to_status, c.changed_at
+               FROM config_changes c JOIN agents a ON a.id = c.agent_id WHERE a.org_id = :o ORDER BY c.changed_at DESC"""
+        ),
+        {"o": org.org_id},
+    )
     await audit.record(conn, org.org_id, org.user_id, org.email, "org.export")
     return {
         "exported_at": datetime.now(UTC).isoformat(),
@@ -445,6 +459,8 @@ async def export_org(
         "webhooks": [dict(r._mapping) for r in hooks],
         "hardware": [dict(r._mapping) for r in hardware_rows],
         "pending_updates": [dict(r._mapping) for r in update_rows],
+        "config_results": [dict(r._mapping) for r in config_rows],
+        "config_changes": [dict(r._mapping) for r in config_change_rows],
         "api_keys": [dict(r._mapping) for r in key_rows],
         "maintenance_windows": [{**dict(r._mapping), "start_time": r.start_time.strftime("%H:%M")} for r in window_rows],
         "update_policies": [dict(r._mapping) for r in policy_rows],
