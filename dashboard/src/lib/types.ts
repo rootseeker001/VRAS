@@ -961,3 +961,66 @@ export interface ScriptRunInput {
   ignore_window: boolean;
   timeout_seconds: number;
 }
+
+// ---- Packages (OSV.dev) and SBOM ----
+export type AdvisorySeverity = Severity | "UNKNOWN";
+export type PackageStatus = "vulnerable" | "clean" | "unchecked" | "all";
+
+export interface PackageAdvisory {
+  id: string;
+  summary: string;
+  severity: AdvisorySeverity;
+  aliases: string[];
+  fixed_version: string | null;
+  known_exploited: boolean;
+  url: string;
+}
+
+export interface PackageItem {
+  ecosystem: "PyPI" | "npm";
+  name: string;
+  version: string;
+  checked: boolean;
+  machine_count: number;
+  machines: { agent_id: string; hostname: string }[];
+  advisories: PackageAdvisory[];
+  top_severity: AdvisorySeverity | null;
+  known_exploited: boolean;
+  fix_version: string | null;
+}
+
+export interface PackagesSummary {
+  packages: number;
+  checked: number;
+  unchecked: number;
+  vulnerable: number;
+  advisories: number;
+  exploited: number;
+  machines_affected: number;
+  by_severity: Record<string, number>;
+  last_checked_at: string | null;
+}
+
+export interface PackagesPage {
+  summary: PackagesSummary;
+  total: number;
+  items: PackageItem[];
+}
+
+export interface PackagesFilters {
+  status: PackageStatus;
+  search: string;
+  agent_id: string;
+  group_id: string;
+  page: number;
+  page_size: number;
+}
+
+export interface PackagesCheckResult {
+  asked: number;
+  recorded: number;
+  skipped: number;
+  advisories_found: number;
+  more_to_check: boolean;
+  notes: string[];
+}

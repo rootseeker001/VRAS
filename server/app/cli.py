@@ -12,6 +12,7 @@
     python -m app.cli digest               # e-mail each organization's admins their weekly summary
     python -m app.cli check-stale          # webhook alert for machines that stopped reporting (daily)
     python -m app.cli exploit-watch        # tell webhooks about CVEs that entered CISA's list or whose EPSS jumped (daily, after the sync)
+    python -m app.cli osv-sync             # ask OSV.dev about every Python package version in use, forget old answers (daily, after the sync)
     python -m app.cli send-reports         # e-mail the saved reports that are due today (daily)
 
 Needs DATABASE_URL (see server/.env.example). Scheduled daily by
@@ -57,6 +58,21 @@ async def _run(args: argparse.Namespace) -> int:
 
             found, sent = await run_exploit_watch(engine, settings)
             print(f"exploit watch: {found} event(s), {sent} message(s) delivered")
+            return 0
+        if args.command == "osv-sync":
+            from app.services import osv
+
+            async with engine.begin() as conn:
+                targets = await osv.versions_in_use(conn)
+            async with engine.begin() as conn:
+                res = await osv.check_versions(conn, targets)
+                refreshed = await osv.refresh_old_vulns(conn)
+                pruned = await osv.prune(conn)
+            print(
+                f"osv: asked about {res.asked} package version(s), {res.recorded} answered "
+                f"({res.with_advisories} with advisories), {res.skipped} left for next time; "
+                f"{res.advisories_fetched} new and {refreshed} refreshed advisory record(s); {pruned} old row(s) dropped"
+            )
             return 0
         if args.command == "rescore":
             print(f"rescored {await rescore_all(engine, settings)} machine(s)")
@@ -111,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("gen-job-key", help="make a signing key for update-now jobs (JOB_SIGNING_KEY)")
     sub.add_parser("gen-secrets-key", help="make a key that encrypts saved GitHub/Jira tokens (SECRETS_KEY)")
     sub.add_parser("exploit-watch", help="send webhook alerts for CVEs that became more dangerous")
+    sub.add_parser("osv-sync", help="check Python package versions against OSV.dev")
     sub.add_parser("check-stale", help="send webhook alerts for machines that stopped reporting")
     sub.add_parser("send-reports", help="e-mail the saved reports that are due today")
     sub.add_parser("digest", help="e-mail each organization's admins a weekly summary")

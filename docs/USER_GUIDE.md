@@ -43,6 +43,15 @@ Groups let you look at part of your fleet at a time: Production, one customer, t
 - The 30-day trend on Overview is kept for all machines together, so it is hidden while a group is chosen.
 - The drop-down only appears once at least one group exists.
 
+## 3e. Packages and the software bill of materials (Packages page)
+**Packages** lists the Python packages on your machines and, for the exact version installed, the advisories published for it on OSV.dev (a free public database that also carries the GitHub advisories). It is a separate page on purpose: library advisories are many, and keeping them out of Risks, Overview, alerts and Actions means they never push an operating-system update off your list.
+- **What you see**: a row per package version, with its worst advisory (CRITICAL to LOW, or UNRATED when the advisory does not say), a red **Exploited** tag when one of its CVEs is on CISA's list of vulnerabilities attackers are using now, how many advisories and machines, and **Upgrade to** (the smallest version that clears all of them, or "no single fix" when one advisory has no fixed version). Click a package to read each advisory, its CVE numbers (a link opens the advisory on osv.dev) and the machines that have it.
+- **Show**: *With advisories* (the default), *Checked, no advisories*, *Not checked yet*, or *All packages*. Search by package, version or advisory number; narrow by group or machine.
+- **Not checked yet** means VRAS has not asked OSV.dev about that version. It is never shown as safe. The check runs every day; an admin can press **Check now** to do it immediately. If OSV.dev could not be reached, the versions stay "not checked yet" and are tried again.
+- **Only Python packages for now.** VRAS lists the packages of each machine's system Python. npm and the dependency files of your own projects are planned for the next agent release.
+- **Download SBOM** (analysts and admins) saves a CycloneDX 1.5 file (JSON), the format customers, auditors and tools such as Dependency-Track expect. It covers the machine, group or whole organization you have chosen on the page, lists every installed program and package with its package URL, and includes the known vulnerabilities (the advisories shown here for Python packages and VRAS's open findings for everything else). Hostnames are not written into the file; it shows how many machines have each item.
+- VRAS sends only public package names and versions to OSV.dev, never machine names or anything else about you.
+
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
 

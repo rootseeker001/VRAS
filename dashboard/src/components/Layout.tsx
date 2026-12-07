@@ -11,6 +11,7 @@ const NAV = [
   { to: "/machines", label: "Machines" },
   { to: "/groups", label: "Groups" },
   { to: "/software", label: "Software" },
+  { to: "/packages", label: "Packages" },
   { to: "/alerts", label: "Alerts" },
   { to: "/report", label: "Report" },
   { to: "/saved-reports", label: "Saved reports" },

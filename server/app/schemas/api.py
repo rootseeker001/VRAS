@@ -1336,3 +1336,61 @@ class PolicyStatus(BaseModel):
     rings: list[PolicyRingStatus]
     held: list[PolicyHeldItem]
     jobs_configured: bool
+
+
+# ------------------------------------------------------------------ language packages (OSV) and SBOM
+
+
+class PackageAdvisory(BaseModel):
+    id: str
+    summary: str
+    severity: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
+    aliases: list[str]
+    fixed_version: str | None = None
+    known_exploited: bool
+    url: str
+
+
+class PackageMachine(BaseModel):
+    agent_id: UUID
+    hostname: str
+
+
+class PackageItem(BaseModel):
+    ecosystem: Literal["PyPI", "npm"]
+    name: str
+    version: str
+    checked: bool
+    machine_count: int
+    machines: list[PackageMachine]  # the first few; machine_count is the full number
+    advisories: list[PackageAdvisory]
+    top_severity: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"] | None = None
+    known_exploited: bool
+    fix_version: str | None = None  # one version that clears every advisory, when each has a fix
+
+
+class PackagesSummary(BaseModel):
+    packages: int
+    checked: int
+    unchecked: int
+    vulnerable: int
+    advisories: int
+    exploited: int
+    machines_affected: int
+    by_severity: dict[str, int]  # packages by their worst advisory
+    last_checked_at: datetime | None = None
+
+
+class PackagesOut(BaseModel):
+    summary: PackagesSummary
+    total: int
+    items: list[PackageItem]
+
+
+class PackagesCheckOut(BaseModel):
+    asked: int
+    recorded: int
+    skipped: int
+    advisories_found: int
+    more_to_check: bool
+    notes: list[str]

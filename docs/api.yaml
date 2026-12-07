@@ -3216,6 +3216,176 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/packages:
+    get:
+      tags:
+      - Packages
+      summary: List Packages
+      description: Python packages on your machines, with the OSV.dev advisories that affect the installed
+        version.
+      operationId: list_packages_api_v1_packages_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          enum:
+          - vulnerable
+          - clean
+          - unchecked
+          - all
+          type: string
+          default: vulnerable
+          title: Status
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Search
+      - name: agent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Agent Id
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagesOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/packages/check:
+    post:
+      tags:
+      - Packages
+      summary: Check Now
+      description: Ask OSV.dev now about package versions that have not been checked yet (the daily job
+        does it too).
+      operationId: check_now_api_v1_packages_check_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackagesCheckOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sbom:
+    get:
+      tags:
+      - Packages
+      summary: Download Sbom
+      description: A CycloneDX 1.5 software bill of materials (JSON) for one machine, one group or the
+        whole organization.
+      operationId: download_sbom_api_v1_sbom_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: agent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Agent Id
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me:
     get:
       tags:
@@ -6229,6 +6399,48 @@ components:
           title: Weekly Digest
       type: object
       title: OrgUpdate
+    PackageAdvisory:
+      properties:
+        id:
+          type: string
+          title: Id
+        summary:
+          type: string
+          title: Summary
+        severity:
+          type: string
+          enum:
+          - CRITICAL
+          - HIGH
+          - MEDIUM
+          - LOW
+          - UNKNOWN
+          title: Severity
+        aliases:
+          items:
+            type: string
+          type: array
+          title: Aliases
+        fixed_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fixed Version
+        known_exploited:
+          type: boolean
+          title: Known Exploited
+        url:
+          type: string
+          title: Url
+      type: object
+      required:
+      - id
+      - summary
+      - severity
+      - aliases
+      - known_exploited
+      - url
+      title: PackageAdvisory
     PackageIn:
       properties:
         name:
@@ -6278,6 +6490,174 @@ components:
       - name
       - version
       title: PackageIn
+    PackageItem:
+      properties:
+        ecosystem:
+          type: string
+          enum:
+          - PyPI
+          - npm
+          title: Ecosystem
+        name:
+          type: string
+          title: Name
+        version:
+          type: string
+          title: Version
+        checked:
+          type: boolean
+          title: Checked
+        machine_count:
+          type: integer
+          title: Machine Count
+        machines:
+          items:
+            $ref: '#/components/schemas/PackageMachine'
+          type: array
+          title: Machines
+        advisories:
+          items:
+            $ref: '#/components/schemas/PackageAdvisory'
+          type: array
+          title: Advisories
+        top_severity:
+          anyOf:
+          - type: string
+            enum:
+            - CRITICAL
+            - HIGH
+            - MEDIUM
+            - LOW
+            - UNKNOWN
+          - type: 'null'
+          title: Top Severity
+        known_exploited:
+          type: boolean
+          title: Known Exploited
+        fix_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fix Version
+      type: object
+      required:
+      - ecosystem
+      - name
+      - version
+      - checked
+      - machine_count
+      - machines
+      - advisories
+      - known_exploited
+      title: PackageItem
+    PackageMachine:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+      type: object
+      required:
+      - agent_id
+      - hostname
+      title: PackageMachine
+    PackagesCheckOut:
+      properties:
+        asked:
+          type: integer
+          title: Asked
+        recorded:
+          type: integer
+          title: Recorded
+        skipped:
+          type: integer
+          title: Skipped
+        advisories_found:
+          type: integer
+          title: Advisories Found
+        more_to_check:
+          type: boolean
+          title: More To Check
+        notes:
+          items:
+            type: string
+          type: array
+          title: Notes
+      type: object
+      required:
+      - asked
+      - recorded
+      - skipped
+      - advisories_found
+      - more_to_check
+      - notes
+      title: PackagesCheckOut
+    PackagesOut:
+      properties:
+        summary:
+          $ref: '#/components/schemas/PackagesSummary'
+        total:
+          type: integer
+          title: Total
+        items:
+          items:
+            $ref: '#/components/schemas/PackageItem'
+          type: array
+          title: Items
+      type: object
+      required:
+      - summary
+      - total
+      - items
+      title: PackagesOut
+    PackagesSummary:
+      properties:
+        packages:
+          type: integer
+          title: Packages
+        checked:
+          type: integer
+          title: Checked
+        unchecked:
+          type: integer
+          title: Unchecked
+        vulnerable:
+          type: integer
+          title: Vulnerable
+        advisories:
+          type: integer
+          title: Advisories
+        exploited:
+          type: integer
+          title: Exploited
+        machines_affected:
+          type: integer
+          title: Machines Affected
+        by_severity:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Severity
+        last_checked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Checked At
+      type: object
+      required:
+      - packages
+      - checked
+      - unchecked
+      - vulnerable
+      - advisories
+      - exploited
+      - machines_affected
+      - by_severity
+      title: PackagesSummary
     PendingFinding:
       properties:
         cve_id:

@@ -97,3 +97,9 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://vras-dashboard.onrender.com' }}
         run: python -m app.cli exploit-watch
+      - name: Check Python packages against OSV.dev (Packages page)
+        if: always()
+        working-directory: server
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m app.cli osv-sync

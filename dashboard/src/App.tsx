@@ -23,6 +23,7 @@ import { Scripts } from "./pages/Scripts";
 import { Maintenance } from "./pages/Maintenance";
 import { Policies } from "./pages/Policies";
 import { Machines } from "./pages/Machines";
+import { Packages } from "./pages/Packages";
 import { Software } from "./pages/Software";
 import { Onboarding } from "./pages/Onboarding";
 import { Overview } from "./pages/Overview";
@@ -109,6 +110,7 @@ export default function App() {
         <Route path="scripts" element={<Scripts />} />
         <Route path="policies" element={<Policies />} />
         <Route path="software" element={<Software />} />
+        <Route path="packages" element={<Packages />} />
         <Route path="machines" element={<Machines />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="saved-reports" element={<SavedReports />} />

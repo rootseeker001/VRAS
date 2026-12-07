@@ -62,6 +62,9 @@ import type {
   MachinesResponse,
   Org,
   OrgToken,
+  PackagesCheckResult,
+  PackagesFilters,
+  PackagesPage,
   Risk,
   RiskFilters,
   RiskStatus,
@@ -334,6 +337,15 @@ export const api = {
   revokeApiKey: (id: string) => request<void>("DELETE", `/api-keys/${id}`),
   webhooks: () => request<Webhook[]>("GET", "/webhooks"),
   exploitWatch: () => request<ExploitWatchItem[]>("GET", "/exploit-watch"),
+  packages: (f: PackagesFilters) =>
+    request<PackagesPage>(
+      "GET",
+      `/packages${buildQuery({ status: f.status, search: f.search, agent_id: f.agent_id, group_id: f.group_id, limit: f.page_size, offset: (f.page - 1) * f.page_size })}`,
+    ),
+  checkPackages: () =>
+    request<PackagesCheckResult>("POST", "/packages/check", {}),
+  sbom: (agent_id?: string, group_id?: string) =>
+    download(`/sbom${buildQuery({ agent_id, group_id })}`),
   createWebhook: (b: WebhookInput) => request<Webhook>("POST", "/webhooks", b),
   setWebhookActive: (id: string, is_active: boolean) =>
     request<Webhook>("PATCH", `/webhooks/${id}`, { is_active }),

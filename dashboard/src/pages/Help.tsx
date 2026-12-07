@@ -32,6 +32,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Packages and the software bill of materials",
+    body: [
+      "The Packages page lists the Python packages on your machines and the advisories OSV.dev (a free public database) has for the exact version installed. It is separate from Risks on purpose, so library advisories never push an operating-system update off your list. Each package shows its worst advisory, a red Exploited tag when a CVE is on CISA's list, and the version to upgrade to. Click a package to read each advisory.",
+      "Not checked yet means VRAS has not asked OSV.dev about that version; it is never shown as safe. The check runs every day, and an admin can press Check now. Download SBOM (analysts and admins) saves a CycloneDX 1.5 file for the machine, group or organization you have chosen: every installed program and package with its package URL, plus the known vulnerabilities. Only public package names and versions are sent to OSV.dev. Python packages only for now.",
+    ],
+  },
+  {
     title: "Groups",
     body: [
       "Groups let you look at part of your fleet: Production, a customer, the laptops, a test lab. Admins create them on the Groups page and choose which machines belong to each; a machine can be in several. Then pick a group in the Group drop-down on Overview, Risks, Actions, Machines, Software and Report, and the page shows only those machines. The choice is kept in the address, so you can bookmark or share a filtered view.",
