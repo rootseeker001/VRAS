@@ -22,6 +22,7 @@ AGENT = """#!/bin/sh
 case "$1" in
   --version) echo "vras-agent 0.11.0" ;;
   register) echo "register $*" >> "$FAKE_LOG"; echo "token-seen=${VRAS_ORG_TOKEN:-none}" >> "$FAKE_LOG" ;;
+  allow-jobs) echo "allow-jobs $*" >> "$FAKE_LOG"; [ -z "${FAKE_JOBS_FAIL:-}" ] ;;
 esac
 """
 
@@ -151,13 +152,44 @@ def test_uninstall_removes_everything(mac):
     assert not installed(mac).exists() and not (mac["root"] / "etc" / "vras").exists()
     assert not (mac["root"] / "Library" / "LaunchDaemons" / "com.vras.agent.plist").exists()
     assert "launchctl bootout system/com.vras.agent" in mac["log"].read_text()
+    assert "launchctl bootout system/com.vras.agent.jobs" in mac["log"].read_text()
 
 
-def test_job_options_are_not_there_yet(mac):
+def test_scripts_are_not_there_yet_and_unknown_options_are_refused(mac):
     publish(mac)
-    r = run(mac, "--allow-jobs")
+    r = run(mac, "--allow-scripts")
     assert r.returncode != 0 and "not available on macOS yet" in r.stderr
     assert run(mac, "--nonsense").returncode != 0
+    assert not installed(mac).exists()
+
+
+def test_allow_jobs_switches_update_now_on_after_installing(mac):
+    publish(mac)
+    r = run(mac, "--allow-jobs")
+    assert r.returncode == 0, r.stderr
+    log = mac["log"].read_text()
+    assert "allow-jobs allow-jobs" in log and "--allow-reboot" not in log
+    assert log.index("register register") < log.index("allow-jobs allow-jobs")
+
+
+def test_allow_reboot_is_passed_on_and_needs_allow_jobs(mac):
+    publish(mac)
+    assert run(mac, "--allow-reboot").returncode != 0 and not installed(mac).exists()
+    r = run(mac, "--allow-jobs", "--allow-reboot")
+    assert r.returncode == 0, r.stderr
+    assert "allow-jobs allow-jobs --allow-reboot" in mac["log"].read_text()
+
+
+def test_a_failed_allow_jobs_is_reported_not_hidden(mac):
+    publish(mac)
+    r = run(mac, "--allow-jobs", env={"FAKE_JOBS_FAIL": "1"})
+    assert r.returncode != 0 and "switching on update-now failed" in r.stderr
+
+
+def test_without_the_option_update_now_stays_off(mac):
+    publish(mac)
+    assert run(mac).returncode == 0
+    assert "allow-jobs" not in mac["log"].read_text()
 
 
 def test_a_specific_version_is_fetched_from_its_own_release(mac):

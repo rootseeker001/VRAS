@@ -4987,7 +4987,7 @@ components:
         packages:
           items:
             type: string
-            pattern: ^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$
+            pattern: ^[A-Za-z0-9][A-Za-z0-9 +._@()\-]{0,99}$
           type: array
           maxItems: 20
           minItems: 1
@@ -5002,6 +5002,8 @@ components:
           - upgrade_packages
           - install_windows_updates
           - winget_upgrade
+          - brew_upgrade
+          - install_apple_updates
           title: Kind
           default: upgrade_packages
         reboot:
@@ -5075,6 +5077,8 @@ components:
           - install_software
           - remove_software
           - run_script
+          - brew_upgrade
+          - install_apple_updates
           title: Kind
         packages:
           items:

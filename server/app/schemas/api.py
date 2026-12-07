@@ -852,17 +852,25 @@ PACKAGE_NAME_RE = r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$"
 MAX_JOB_PACKAGES = 20
 
 
-UpdateJobKind = Literal["upgrade_packages", "install_windows_updates", "winget_upgrade"]  # what POST /jobs accepts
+UpdateJobKind = Literal[
+    "upgrade_packages", "install_windows_updates", "winget_upgrade", "brew_upgrade", "install_apple_updates"
+]  # what POST /jobs accepts
 JobKind = Literal[
-    "upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software", "run_script"
+    "upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software", "run_script",
+    "brew_upgrade", "install_apple_updates",
 ]
 KB_NAME_RE = r"^KB\d{4,9}$"
+BREW_NAME_RE = r"^[A-Za-z0-9][A-Za-z0-9+._@\-]{0,99}$"  # Homebrew names: openssl@3, python@3.12, gcc@13
+# Apple Software Update labels, passed to `softwareupdate -i` as one argument: "macOS Sequoia 15.2-24C101",
+# "Safari18.2SequoiaAuto-18.2", "Command Line Tools for Xcode-16.1". Spaces and brackets are allowed, a leading dash is not.
+APPLE_LABEL_RE = r"^[A-Za-z0-9][A-Za-z0-9 ._+()@\-]{0,99}$"
+_ANY_JOB_NAME_RE = r"^[A-Za-z0-9][A-Za-z0-9 +._@()\-]{0,99}$"
 
 
 class JobCreate(BaseModel):
     agent_id: UUID
     # What to act on: package names (Linux), KB numbers (Windows updates) or winget package ids (Windows apps).
-    packages: list[Annotated[str, StringConstraints(pattern=PACKAGE_NAME_RE)]] = Field(min_length=1, max_length=MAX_JOB_PACKAGES)
+    packages: list[Annotated[str, StringConstraints(pattern=_ANY_JOB_NAME_RE)]] = Field(min_length=1, max_length=MAX_JOB_PACKAGES)
     dry_run: bool = False  # preview only: the machine works out what it would do and changes nothing
     kind: UpdateJobKind = "upgrade_packages"
     reboot: Literal["never", "if_needed"] = "never"  # restart (after a 10 minute warning) when the update says it must
@@ -882,6 +890,14 @@ class JobCreate(BaseModel):
             bad = [p for p in self.packages if not re.match(KB_NAME_RE, p)]
             if bad:
                 raise ValueError("Windows updates are named by KB number, for example KB5037771")
+        elif self.kind == "brew_upgrade":
+            if [p for p in self.packages if not re.match(BREW_NAME_RE, p)]:
+                raise ValueError("Homebrew packages are named like wget or openssl@3")
+        elif self.kind == "install_apple_updates":
+            if [p for p in self.packages if not re.match(APPLE_LABEL_RE, p)]:
+                raise ValueError("Apple updates are named by their Software Update label")
+        elif [p for p in self.packages if not re.match(PACKAGE_NAME_RE, p)]:
+            raise ValueError("Package names may contain only letters, digits and + . _ -")
         return self
 
 

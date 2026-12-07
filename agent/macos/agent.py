@@ -8,12 +8,20 @@ from __future__ import annotations
 import platform
 import sys
 
+from agent.macos import jobs as mac_jobs
 from agent.macos.collectors import apps, brew, hardware, pip, system, updates
+from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
 
 # Order matters: brew runs first because it records which apps the casks installed, so apps can skip them.
 COLLECTORS = [brew.collect, apps.collect, pip.collect]
-JOBS = None  # Mac jobs arrive in agent 0.12.0
+JOBS = JobsSupport(
+    executor=mac_jobs.execute,
+    install_timer=mac_jobs.install_timer,
+    remove_timer=mac_jobs.remove_timer,
+    is_privileged=mac_jobs.is_root,
+    restart=mac_jobs.restart,
+)
 
 
 def os_version() -> str:

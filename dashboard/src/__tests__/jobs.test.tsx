@@ -452,6 +452,24 @@ describe("Jobs page", () => {
     expect(within(dlg).getByText(/accept a licence/)).toBeTruthy();
   });
 
+  it("labels Mac requests and says what they will do", async () => {
+    jobList = [
+      job({ id: "a", kind: "brew_upgrade", packages: ["wget"] }),
+      job({
+        id: "b",
+        kind: "install_apple_updates",
+        packages: ["Safari18.2SequoiaAuto-18.2"],
+      }),
+    ];
+    renderPage("jobs");
+    expect(await screen.findByText("Homebrew upgrade")).toBeTruthy();
+    expect(await screen.findByText("Apple updates")).toBeTruthy();
+    fireEvent.click((await screen.findAllByText("Approve"))[1]!);
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByText(/will install/)).toBeTruthy();
+    expect(within(dlg).getByText(/administrator's password/)).toBeTruthy();
+  });
+
   it("tells the admin when the server has no signing key", async () => {
     const { api } = await import("../lib/api");
     vi.mocked(api.jobs).mockResolvedValueOnce({

@@ -366,6 +366,7 @@ export function Jobs() {
                 {action.job.dry_run
                   ? "work out (and change nothing)"
                   : action.job.kind === "install_windows_updates" ||
+                      action.job.kind === "install_apple_updates" ||
                       action.job.kind === "install_software"
                     ? "install"
                     : action.job.kind === "remove_software"
@@ -385,11 +386,15 @@ export function Jobs() {
                   ? "It stops without changing anything if the update would install or remove other packages."
                   : action.job.kind === "install_windows_updates"
                     ? "It skips any update that needs someone to answer a question or accept a licence."
-                    : action.job.kind === "install_software"
-                      ? "A copy that is already installed is left alone. It stops if installing would remove or downgrade anything else, and accepts winget's package agreement on Windows."
-                      : action.job.kind === "remove_software"
-                        ? "It removes only this program. If that would also remove any other package, it stops and changes nothing."
-                        : "It only upgrades apps that are already installed, and accepts winget's package agreements for them."}
+                    : action.job.kind === "install_apple_updates"
+                      ? "It installs only the Apple updates you named, one at a time, and never restarts the Mac itself. macOS system updates may need an administrator's password and can fail on Apple silicon."
+                      : action.job.kind === "brew_upgrade"
+                        ? "It upgrades only the Homebrew packages you named (formulae and casks), leaves old versions in place, and stops if the plan is too large."
+                        : action.job.kind === "install_software"
+                          ? "A copy that is already installed is left alone. It stops if installing would remove or downgrade anything else, and accepts winget's package agreement on Windows."
+                          : action.job.kind === "remove_software"
+                            ? "It removes only this program. If that would also remove any other package, it stops and changes nothing."
+                            : "It only upgrades apps that are already installed, and accepts winget's package agreements for them."}
                 {action.job.requested_by_email && (
                   <> Requested by {action.job.requested_by_email}.</>
                 )}

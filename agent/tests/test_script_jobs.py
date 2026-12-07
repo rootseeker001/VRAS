@@ -14,6 +14,7 @@ cryptography = pytest.importorskip("cryptography")
 from agent.linux import jobs as linux_jobs  # noqa: E402
 from agent.shared import config, jobs, masking, runner, scriptrun  # noqa: E402
 from agent.shared.config import AgentConfig  # noqa: E402
+from agent.shared.version import JOB_LEVEL  # noqa: E402
 from agent.tests.test_jobs import AGENT_ID, CFG, PUB, Server, announce, check, make  # noqa: E402
 from agent.windows import jobs as windows_jobs  # noqa: E402
 
@@ -304,7 +305,7 @@ def test_the_claim_tells_the_server_whether_scripts_are_on(tmp_path):
 
     http = httpx.Client(transport=httpx.MockTransport(handler))
     client.claim_job(SCFG, http=http)
-    assert seen["scripts_enabled"] is True and seen["job_level"] == 4
+    assert seen["scripts_enabled"] is True and seen["job_level"] == JOB_LEVEL
     client.claim_job(CFG, http=http)
     assert seen["scripts_enabled"] is False
 
@@ -351,4 +352,4 @@ def test_the_installers_know_the_new_switch():
 def test_the_version_matches_the_job_level():
     from agent.shared.version import JOB_LEVEL, __version__
 
-    assert __version__ == "0.11.0" and JOB_LEVEL == 4
+    assert __version__ == "0.12.0" and JOB_LEVEL == 5

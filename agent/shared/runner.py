@@ -3,7 +3,7 @@
     vras-agent register --server https://api.example.com/api/v1   (token via VRAS_ORG_TOKEN)
     vras-agent run                  collect + upload (what the timer/task calls)
     vras-agent run --dry-run        collect and print JSON, upload nothing
-    vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows); --allow-reboot also allows restarts, --allow-scripts also allows saved scripts
+    vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows, Mac); --allow-reboot also allows restarts, --allow-scripts also allows saved scripts
     vras-agent jobs                 ask the server for an approved job and run it (what the 5-minute timer calls)
 
 Exit codes: 0 ok | 1 error | 2 nothing collected | 3 server rejected credentials
@@ -170,7 +170,7 @@ def _run(
     return 0
 
 
-def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
+def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None, os_type: str = "") -> int:
     if jobs is None:
         log.error("Update-now jobs are not available for this platform yet.")
         return 1
@@ -187,6 +187,9 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
         jobs.remove_timer()
         log.info("Update-now jobs are switched off on this machine. The dashboard will notice at the next report.")
         return 0
+    if args.allow_scripts and os_type == "macos":
+        log.error("Saved scripts are not available on Macs yet, so --allow-scripts was not accepted. Run allow-jobs without it.")
+        return 1
     key = client.fetch_job_key(cfg)
     cfg.job_public_key = key
     cfg.jobs_enabled = True
@@ -251,7 +254,7 @@ def main(
         if args.command == "register":
             return _register(args, os_type, os_version_fn)
         if args.command == "allow-jobs":
-            return _allow_jobs(args, jobs)
+            return _allow_jobs(args, jobs, os_type)
         if args.command == "jobs":
             return _jobs(args, collectors, hardware, updates, jobs)
         return _run(args, collectors, hardware, updates, jobs)

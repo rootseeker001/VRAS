@@ -45,6 +45,7 @@ def owner_of(path: str) -> str | None:
 def command(
     args: Sequence[str],
     *,
+    extra_env: dict[str, str] | None = None,
     brew: str | None = None,
     euid: int | None = None,
     owner_fn: Callable[[str], str | None] = owner_of,
@@ -54,13 +55,14 @@ def command(
     if not brew:
         return None
     euid = os.geteuid() if euid is None else euid
+    env = {**BREW_ENV, **(extra_env or {})}
     if euid != 0:
-        return [brew, *args], dict(BREW_ENV)
+        return [brew, *args], env
     owner = owner_fn(brew)
     if not owner or owner == "root":
         log.warning("Homebrew at %s is not owned by an ordinary account; skipping it", brew)
         return None
-    env_args = [f"{k}={v}" for k, v in BREW_ENV.items()]
+    env_args = [f"{k}={v}" for k, v in env.items()]
     return [SUDO, "-n", "-u", owner, "-H", ENV, *env_args, brew, *args], {}
 
 
@@ -71,3 +73,14 @@ def run(args: Sequence[str], timeout: int = 300) -> str | None:
         return None
     argv, env = cmd
     return run_command(argv, timeout=timeout, env=env or None)
+
+
+def capture(args: Sequence[str], timeout: int = 1800, extra_env: dict[str, str] | None = None) -> tuple[int | None, str]:
+    """(exit code, output) of `brew <args>` for commands that may change things. Code None = could not run at all."""
+    from agent.shared.proc import run_capture
+
+    cmd = command(args, extra_env=extra_env)
+    if cmd is None:
+        return None, "Homebrew was not found, or it is owned by root (Homebrew refuses to run as root)."
+    argv, env = cmd
+    return run_capture(argv, timeout=timeout, env=env or None)

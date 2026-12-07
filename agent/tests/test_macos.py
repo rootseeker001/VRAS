@@ -304,10 +304,10 @@ def test_an_empty_list_from_apple_still_carries_homebrew(monkeypatch, tmp_path):
 # ------------------------------------------------------------------ the entry point
 
 
-def test_the_mac_agent_reports_as_macos_and_has_no_jobs_yet():
+def test_the_mac_agent_reports_as_macos_and_has_update_now():
     from agent.macos import agent as mac_agent
 
-    assert mac_agent.JOBS is None
+    assert mac_agent.JOBS is not None and mac_agent.JOBS.restart is not None
     assert Package("x", "1", "app") in clean([Package("x", "1", "app")])
     assert mac_agent.COLLECTORS[0] is brew.collect and mac_agent.COLLECTORS[1] is apps.collect
 

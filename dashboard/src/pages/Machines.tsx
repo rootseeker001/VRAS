@@ -406,8 +406,10 @@ function AddMachine({ onClose }: { onClose: () => void }) {
               checks the download&apos;s SHA-256). The agent is not signed with
               an Apple certificate, so run it with this installer rather than
               opening a browser download. It only reads: Homebrew packages,
-              apps, hardware and waiting updates. &quot;Update now&quot; for
-              Macs comes later.
+              apps, hardware and waiting updates unless you switch on
+              &quot;Update now&quot; (add <code>--allow-jobs</code> to the
+              installer, or run{" "}
+              <code>sudo /usr/local/bin/vras-agent allow-jobs</code> later).
             </p>
           )}
           {token && <CopyBlock label="Token only" text={token} />}
@@ -528,16 +530,18 @@ function WaitingUpdates({
   const [runNow, setRunNow] = useState(false);
   const isLinux = machine.os_type === "linux";
   const isWindows = machine.os_type === "windows";
+  const isMac = machine.os_type === "macos";
+  const canJobs = isLinux || isWindows || isMac;
   const jobs = useQuery({
     queryKey: ["jobs", org?.id, machine.agent_id],
     queryFn: () => api.jobs(machine.agent_id),
-    enabled: isAdmin && (isLinux || isWindows),
+    enabled: isAdmin && canJobs,
     refetchInterval: 30_000,
   });
   const win = useQuery({
     queryKey: ["maintenance", org?.id, "machine", machine.agent_id],
     queryFn: () => api.maintenanceMachine(machine.agent_id),
-    enabled: isAdmin && machine.jobs_enabled && (isLinux || isWindows),
+    enabled: isAdmin && machine.jobs_enabled && canJobs,
     retry: false,
   });
   const held = win.data?.restricted === true && !win.data.open_now;
@@ -594,16 +598,23 @@ function WaitingUpdates({
   const items = all ? u.items : u.items.slice(0, SHOWN_UPDATES);
   const windows = u.manager === "wua";
   const mac = u.manager === "softwareupdate";
-  // Linux: every item is a package. Windows: a KB number is a Windows update, repo "winget" is an app; one request
-  // can hold only one of the two, because they are installed by different tools.
+  // Linux: every item is a package. Windows: a KB number is a Windows update, repo "winget" is an app. Mac: repo
+  // "brew" is a Homebrew package, repo "softwareupdate" an Apple update. One request can hold only one of the
+  // two kinds, because they are installed by different tools.
   const kindOf = (i: PendingUpdate): JobKind | null =>
-    !windows
-      ? "upgrade_packages"
-      : i.repo === "winget"
-        ? "winget_upgrade"
-        : /^KB\d{4,9}$/.test(i.name)
-          ? "install_windows_updates"
-          : null;
+    mac
+      ? i.repo === "brew"
+        ? "brew_upgrade"
+        : i.repo === "softwareupdate"
+          ? "install_apple_updates"
+          : null
+      : !windows
+        ? "upgrade_packages"
+        : i.repo === "winget"
+          ? "winget_upgrade"
+          : /^KB\d{4,9}$/.test(i.name)
+            ? "install_windows_updates"
+            : null;
   const kindByName = new Map(u.items.map((i) => [i.name, kindOf(i)]));
   const pickedKinds = new Set(picked.map((n) => kindByName.get(n)));
   const pickedKind =
@@ -613,9 +624,10 @@ function WaitingUpdates({
   const mixed = pickedKinds.size > 1;
   const canAsk =
     isAdmin &&
-    (isLinux || isWindows) &&
+    canJobs &&
     machine.jobs_enabled &&
-    windows === isWindows;
+    windows === isWindows &&
+    mac === isMac;
   const toggle = (name: string) =>
     setPicked((p) =>
       p.includes(name) ? p.filter((x) => x !== name) : [...p, name],
@@ -744,7 +756,7 @@ function WaitingUpdates({
           Only the first {u.items.length} of {u.total} are listed.
         </p>
       )}
-      {isAdmin && (isLinux || isWindows) && windows === isWindows && (
+      {isAdmin && canJobs && windows === isWindows && mac === isMac && (
         <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm">
           <h4 className="font-semibold">Update now</h4>
           {!machine.jobs_enabled ? (
@@ -754,11 +766,13 @@ function WaitingUpdates({
               <code className="rounded bg-white px-1 font-mono text-xs">
                 {isWindows
                   ? ".\\install.ps1 -AllowJobs"
-                  : "sudo vras-agent allow-jobs"}
+                  : isMac
+                    ? "sudo /usr/local/bin/vras-agent allow-jobs"
+                    : "sudo vras-agent allow-jobs"}
               </code>{" "}
               on it
               {isWindows ? " as administrator" : ""} (agent 0.6.0 or newer on
-              Linux, 0.7.0 on Windows). It is off unless you do.
+              Linux, 0.7.0 on Windows, 0.12.0 on Macs). It is off unless you do.
             </p>
           ) : active ? (
             <p className="mt-1 text-slate-700">
@@ -772,9 +786,11 @@ function WaitingUpdates({
           ) : (
             <>
               <p className="mt-1 text-slate-600">
-                {isWindows
-                  ? "Tick Windows updates (KB numbers) or apps to upgrade with winget, not both in one request, then ask. It only installs what you tick and skips an update that needs someone to answer a question or accept a licence."
-                  : "Tick the updates to install, then ask. It only upgrades what you tick (plus what those need), and stops without changing anything if the update would install or remove other packages, such as a new kernel."}{" "}
+                {isMac
+                  ? "Tick Homebrew packages or Apple updates, not both in one request, then ask. Use Preview only first: it shows what would change and changes nothing. Apple updates that need no restart (Safari, Command Line Tools) are reliable; macOS system updates are best effort and often need an administrator's password, which a background job does not have."
+                  : isWindows
+                    ? "Tick Windows updates (KB numbers) or apps to upgrade with winget, not both in one request, then ask. It only installs what you tick and skips an update that needs someone to answer a question or accept a licence."
+                    : "Tick the updates to install, then ask. It only upgrades what you tick (plus what those need), and stops without changing anything if the update would install or remove other packages, such as a new kernel."}{" "}
                 It restarts the machine only if you ask for that when you save
                 the request and the machine&rsquo;s owner allowed it.
               </p>
@@ -813,8 +829,9 @@ function WaitingUpdates({
                 </button>
                 {mixed && (
                   <span role="alert" className="text-xs text-amber-800">
-                    Windows updates and apps are installed by different tools:
-                    tick one kind per request.
+                    {isMac
+                      ? "Homebrew packages and Apple updates are installed by different tools: tick one kind per request."
+                      : "Windows updates and apps are installed by different tools: tick one kind per request."}
                   </span>
                 )}
                 {picked.length >= MAX_PICKED && (
@@ -849,9 +866,13 @@ function WaitingUpdates({
           title={
             pickedKind === "install_windows_updates"
               ? "Install these Windows updates now?"
-              : pickedKind === "winget_upgrade"
-                ? "Upgrade these apps now?"
-                : "Update these packages now?"
+              : pickedKind === "install_apple_updates"
+                ? "Install these Apple updates now?"
+                : pickedKind === "winget_upgrade"
+                  ? "Upgrade these apps now?"
+                  : pickedKind === "brew_upgrade"
+                    ? "Upgrade these Homebrew packages now?"
+                    : "Update these packages now?"
           }
           onClose={() => {
             setConfirm(false);
@@ -861,7 +882,11 @@ function WaitingUpdates({
           <p className="text-sm text-slate-700">
             <strong>{machine.display_name ?? machine.hostname}</strong> will be
             asked to{" "}
-            {pickedKind === "install_windows_updates" ? "install" : "upgrade"}:
+            {pickedKind === "install_windows_updates" ||
+            pickedKind === "install_apple_updates"
+              ? "install"
+              : "upgrade"}
+            :
           </p>
           <p className="mt-1 font-mono text-xs">{picked.join(" ")}</p>
           <p className="mt-2 text-sm text-slate-700">
@@ -893,7 +918,9 @@ function WaitingUpdates({
                 <code className="font-mono">
                   {isWindows
                     ? ".\\install.ps1 -AllowJobs -AllowReboot"
-                    : "sudo vras-agent allow-jobs --allow-reboot"}
+                    : isMac
+                      ? "sudo /usr/local/bin/vras-agent allow-jobs --allow-reboot"
+                      : "sudo vras-agent allow-jobs --allow-reboot"}
                 </code>{" "}
                 on it.
               </p>

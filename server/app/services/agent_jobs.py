@@ -33,7 +33,12 @@ from app.services import audit, maintenance, masking, signing
 
 MAX_PENDING_PER_ORG = 50
 # Which operating system each kind of job is for.
-KIND_OS = {"upgrade_packages": "linux", "install_windows_updates": "windows", "winget_upgrade": "windows"}
+KIND_OS = {
+    "upgrade_packages": "linux", "install_windows_updates": "windows", "winget_upgrade": "windows",
+    "brew_upgrade": "macos", "install_apple_updates": "macos",
+}  # fmt: skip
+# Which entries of a machine's waiting-updates list each kind may name (the repo column the agent reported).
+MAC_REPO = {"brew_upgrade": "brew", "install_apple_updates": "softwareupdate"}
 SCRIPT_KIND = "run_script"  # item 18
 SOFTWARE_KINDS = ("install_software", "remove_software")  # item 17: any supported OS; the catalog decides the package name
 OUTPUT_TAIL = 4000
@@ -43,6 +48,7 @@ RETRY_DELAY_MINUTES = 30
 LEVEL_WINDOWS = 2  # agent 0.8.0: understands long-lived signed jobs, restarts and retries
 LEVEL_SOFTWARE = 3  # agent 0.9.0: installs and removes catalog software
 LEVEL_SCRIPTS = 4  # agent 0.10.0: runs saved scripts
+LEVEL_MAC = 5  # agent 0.12.0: Mac update-now (Homebrew and Apple Software Update)
 
 _COLUMNS = """j.id, j.agent_id, a.hostname, j.kind, j.params, j.status, j.requested_by, j.requested_by_email,
               j.approved_by_email, j.created_at, j.approved_at, j.started_at, j.finished_at, j.expires_at, j.result,
@@ -180,10 +186,17 @@ async def create_job(
         raise ApiError(404, "MACHINE_NOT_FOUND", "Machine not found")
     if not m.is_active:
         raise ApiError(409, "MACHINE_INACTIVE", "This machine is no longer active")
-    if m.os_type not in ("linux", "windows"):
-        raise ApiError(409, "JOBS_UNSUPPORTED_OS", "Update now is available for Linux and Windows machines in this version")
+    if m.os_type not in ("linux", "windows", "macos"):
+        raise ApiError(409, "JOBS_UNSUPPORTED_OS", "Update now is available for Linux, Windows and Mac machines")
+    if m.os_type == "macos" and (software or script):
+        raise ApiError(409, "JOBS_UNSUPPORTED_OS", "Installing software and running scripts are not available for Macs yet")
     if not (software or script) and KIND_OS[kind] != m.os_type:
         raise ApiError(409, "JOBS_WRONG_KIND", f"That kind of request is for {KIND_OS[kind].title()} machines, not this one")
+    if m.os_type == "macos" and m.job_level < LEVEL_MAC:
+        raise ApiError(
+            409, "AGENT_TOO_OLD",
+            "Updating a Mac needs agent 0.12.0 or newer on this machine. Update the agent first.",
+        )  # fmt: skip
     if script and m.job_level < LEVEL_SCRIPTS:
         raise ApiError(
             409, "AGENT_TOO_OLD",
@@ -198,13 +211,13 @@ async def create_job(
             "Installing and removing software needs agent 0.9.0 or newer on this machine. Update the agent first.",
         )  # fmt: skip
     if not m.jobs_enabled:
-        how = "Run 'vras-agent.exe allow-jobs' (or install.ps1 -AllowJobs) as administrator" if m.os_type == "windows" else "Run 'sudo vras-agent allow-jobs'"
+        how = "Run 'vras-agent.exe allow-jobs' (or install.ps1 -AllowJobs) as administrator" if m.os_type == "windows" else "Run 'sudo vras-agent allow-jobs' (on a Mac: 'sudo /usr/local/bin/vras-agent allow-jobs')"
         raise ApiError(409, "JOBS_NOT_ENABLED", f"This machine's owner has not allowed remote updates. {how} on it.")
     if not m.fresh:
         raise ApiError(409, "MACHINE_STALE", "This machine has not reported for two days; it may be off")
     reboot = "never" if (dry_run or script) else reboot  # a script never restarts the machine through VRAS  # a preview never restarts anything
     if reboot == "if_needed" and not m.reboot_enabled:
-        how = "'vras-agent.exe allow-jobs --allow-reboot' (or install.ps1 -AllowJobs -AllowReboot)" if m.os_type == "windows" else "'sudo vras-agent allow-jobs --allow-reboot'"
+        how = "'vras-agent.exe allow-jobs --allow-reboot' (or install.ps1 -AllowJobs -AllowReboot)" if m.os_type == "windows" else "'sudo vras-agent allow-jobs --allow-reboot' (on a Mac: 'sudo /usr/local/bin/vras-agent allow-jobs --allow-reboot')"
         raise ApiError(409, "REBOOT_NOT_ENABLED", f"This machine's owner has not allowed restarts. Run {how} on it (agent 0.8.0 or newer).")
     ignore_window = ignore_window and not dry_run
     attempts = 1 if (dry_run or script) else max_attempts  # a script is never run twice by itself
@@ -232,15 +245,18 @@ async def create_job(
     if active is not None:
         raise ApiError(409, "JOB_ACTIVE", "This machine already has a request in progress. Wait for it or cancel it.")
     if not (software or script):
-        # Windows reports two kinds of waiting items in one list: Windows Update entries and winget apps (repo = 'winget').
+        # Windows reports two kinds of waiting items in one list (Windows Update entries and winget apps), and a Mac
+        # two as well (Apple Software Update labels and Homebrew packages); each kind may only name its own.
         pending = {
             r.name
             for r in await conn.execute(
                 text(
                     """SELECT name FROM pending_updates WHERE agent_id = :a
-                       AND (:k = 'upgrade_packages' OR (COALESCE(repo, '') = 'winget') = (:k = 'winget_upgrade'))"""
+                       AND CASE WHEN :k = 'upgrade_packages' THEN TRUE
+                                WHEN :mac <> '' THEN COALESCE(repo, '') = :mac
+                                ELSE (COALESCE(repo, '') = 'winget') = (:k = 'winget_upgrade') END"""
                 ),
-                {"a": agent_id, "k": kind},
+                {"a": agent_id, "k": kind, "mac": MAC_REPO.get(kind, "")},
             )
         }
         unknown = [p for p in packages if p not in pending]

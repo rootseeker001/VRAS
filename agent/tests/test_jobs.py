@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey 
 
 from agent.shared import client, config, jobs, runner  # noqa: E402
 from agent.shared.config import AgentConfig  # noqa: E402
+from agent.shared.version import JOB_LEVEL  # noqa: E402
 
 AGENT_ID = "11111111-2222-3333-4444-555555555555"
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -118,7 +119,7 @@ class Server:
         if path.endswith("/agents/jobs/claim"):
             self.claims += 1
             body = json.loads(request.content)
-            assert (body["enabled"], body["job_level"]) == (True, 4)
+            assert (body["enabled"], body["job_level"]) == (True, JOB_LEVEL)
             assert isinstance(body["reboot_enabled"], bool)
             job, self.job = self.job, None
             return httpx.Response(200, json={"job": job})
@@ -485,4 +486,4 @@ def test_the_inventory_says_what_the_agent_understands(tmp_path, monkeypatch):
 
     patch_server(monkeypatch, handler)
     assert runner.main([good], "linux", lambda: "x", ["run"], jobs=support([])) == 0
-    assert (seen["jobs_enabled"], seen["job_level"], seen["reboot_enabled"]) == (True, 4, True)
+    assert (seen["jobs_enabled"], seen["job_level"], seen["reboot_enabled"]) == (True, JOB_LEVEL, True)

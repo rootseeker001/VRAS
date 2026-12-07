@@ -652,6 +652,8 @@ export type JobKind =
   | "upgrade_packages"
   | "install_windows_updates"
   | "winget_upgrade"
+  | "brew_upgrade"
+  | "install_apple_updates"
   | "install_software"
   | "remove_software"
   | "run_script";
@@ -659,6 +661,8 @@ export const JOB_KIND_LABEL: Record<JobKind, string> = {
   upgrade_packages: "Package upgrade",
   install_windows_updates: "Windows updates",
   winget_upgrade: "App upgrade (winget)",
+  brew_upgrade: "Homebrew upgrade",
+  install_apple_updates: "Apple updates",
   install_software: "Install software",
   remove_software: "Remove software",
   run_script: "Run script",

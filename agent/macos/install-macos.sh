@@ -14,11 +14,15 @@
 #                        (delete the machine in the VRAS dashboard too, so its token stops working)
 #   --version X.Y.Z      install that release instead of the latest
 #   --binary PATH        install this file instead of downloading (offline Macs, or a build you made yourself)
+#   --allow-jobs         also switch on "update now" for this Mac (the same as running `vras-agent allow-jobs`
+#                        afterwards): an admin can then order approved Homebrew and Apple updates from the dashboard
+#   --allow-reboot       with --allow-jobs: also let such a job restart this Mac, after a 10 minute warning
+#   (saved scripts are not available on Macs yet, so there is no --allow-scripts here)
 #
 # The agent is not signed with an Apple Developer certificate (that costs money), so macOS Gatekeeper would stop it if
 # a web browser had downloaded it. This script downloads with curl (which sets no quarantine mark) and clears the mark
-# anyway. It only READS this Mac: installed Homebrew packages, apps, hardware, waiting updates. Mac "update now" jobs
-# come in a later version.
+# anyway. By default it only READS this Mac: installed Homebrew packages, apps, hardware, waiting updates. Update-now
+# is a separate, opt-in switch (--allow-jobs).
 set -euo pipefail
 
 RELEASE_BASE="${VRAS_RELEASE_BASE:-https://github.com/rootseeker001/VRAS/releases}"
@@ -28,22 +32,32 @@ PLIST="$ROOT/Library/LaunchDaemons/com.vras.agent.plist"
 LOG="$ROOT/var/log/vras-agent.log"
 CONFIG_DIR="$ROOT/etc/vras"
 LABEL="com.vras.agent"
+JOBS_LABEL="com.vras.agent.jobs"   # the 5-minute job poller that `vras-agent allow-jobs` creates
+JOBS_PLIST="$ROOT/Library/LaunchDaemons/$JOBS_LABEL.plist"
 
 MODE=install
 VERSION=latest
 SRC=""
+ALLOW_JOBS=0
+ALLOW_REBOOT=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --update-only) MODE=update ;;
     --uninstall) MODE=uninstall ;;
     --version) [ $# -ge 2 ] || { echo "--version needs a number, e.g. 0.11.0" >&2; exit 1; }; VERSION="$2"; shift ;;
     --binary) [ $# -ge 2 ] || { echo "--binary needs a file path" >&2; exit 1; }; SRC="$2"; shift ;;
-    --allow-jobs|--allow-reboot|--allow-scripts)
-      echo "Update-now jobs are not available on macOS yet (they come in a later agent version)." >&2; exit 1 ;;
+    --allow-jobs) ALLOW_JOBS=1 ;;
+    --allow-reboot) ALLOW_REBOOT=1 ;;
+    --allow-scripts)
+      echo "Saved scripts are not available on macOS yet (--allow-jobs and --allow-reboot are)." >&2; exit 1 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
   shift
 done
+
+if [ "$ALLOW_REBOOT" = 1 ] && [ "$ALLOW_JOBS" = 0 ]; then
+  echo "--allow-reboot only works together with --allow-jobs." >&2; exit 1
+fi
 
 [ "$(uname -s)" = "Darwin" ] || { echo "This installer is for macOS. On Linux use install.sh." >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "Please run as root (sudo)." >&2; exit 1; }
@@ -54,7 +68,8 @@ stop_agent() {
 
 if [ "$MODE" = uninstall ]; then
   stop_agent
-  rm -f "$PLIST" "$BIN" "$LOG"
+  launchctl bootout "system/$JOBS_LABEL" >/dev/null 2>&1 || true
+  rm -f "$PLIST" "$JOBS_PLIST" "$BIN" "$LOG"
   rm -rf "$CONFIG_DIR"
   echo "VRAS agent removed from this Mac. Delete the machine in the VRAS dashboard too, so its token stops working."
   exit 0
@@ -143,6 +158,14 @@ if command -v plutil >/dev/null 2>&1; then
 fi
 
 launchctl bootstrap system "$PLIST" || echo "Could not start the schedule; try: sudo launchctl bootstrap system /Library/LaunchDaemons/$LABEL.plist" >&2
+
+if [ "$ALLOW_JOBS" = 1 ]; then
+  if [ "$ALLOW_REBOOT" = 1 ]; then
+    "$BIN" allow-jobs --allow-reboot || { echo "Installed, but switching on update-now failed. Fix the message above, then run: sudo $BIN allow-jobs" >&2; exit 1; }
+  else
+    "$BIN" allow-jobs || { echo "Installed, but switching on update-now failed. Fix the message above, then run: sudo $BIN allow-jobs" >&2; exit 1; }
+  fi
+fi
 
 echo "Done. The first report is being sent now, then every hour."
 echo "Log: /var/log/vras-agent.log"

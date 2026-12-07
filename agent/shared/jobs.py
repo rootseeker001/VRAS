@@ -28,17 +28,25 @@ from agent.shared.config import AgentConfig
 log = logging.getLogger(__name__)
 
 SCRIPT_KIND = "run_script"
-ALLOWED_KINDS = frozenset({"upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software", SCRIPT_KIND})
+MAC_KINDS = frozenset({"brew_upgrade", "install_apple_updates"})
+ALLOWED_KINDS = frozenset(
+    {"upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software", SCRIPT_KIND} | MAC_KINDS
+)
 MAX_SCRIPT_CHARS = 8000
 SCRIPT_SHELLS = frozenset({"bash", "powershell"})
 SCRIPT_TIMEOUT = (10, 900)  # seconds
 MAX_PACKAGES = 20
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$")
 KB_RE = re.compile(r"^KB\d{4,9}$")
+BREW_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._@\-]{0,99}$")  # openssl@3, python@3.12
+# An Apple Software Update label, handed to `softwareupdate -i` as ONE argument (no shell): spaces are fine, a leading
+# dash (an option) is not.
+APPLE_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._+()@\-]{0,99}$")
 # What each kind of job may name. A Windows update is named by KB number only; everything else by a plain package name.
 NAME_RULES = {
     "upgrade_packages": NAME_RE, "install_windows_updates": KB_RE, "winget_upgrade": NAME_RE,
     "install_software": NAME_RE, "remove_software": NAME_RE,
+    "brew_upgrade": BREW_RE, "install_apple_updates": APPLE_LABEL_RE,
 }  # fmt: skip
 # Normally a job is valid for two hours. One that waits for a maintenance window is signed until the end of the next
 # window, which can be most of a week away; nothing legitimate is valid for longer than that.
@@ -169,7 +177,11 @@ def verify(cfg: AgentConfig, payload: str, signature: str, *, now: datetime | No
     name_rule = NAME_RULES[kind]
     for name in packages:
         if not isinstance(name, str) or not name_rule.match(name):
-            what = "a KB number such as KB5037771" if kind == "install_windows_updates" else "a plain package name"
+            what = {
+                "install_windows_updates": "a KB number such as KB5037771",
+                "brew_upgrade": "a Homebrew package name",
+                "install_apple_updates": "an Apple Software Update label",
+            }.get(kind, "a plain package name")
             raise Refused(f"{str(name)[:40]!r} is not {what}")
     if len(set(packages)) != len(packages):
         raise Refused("a package is named twice")
@@ -205,7 +217,9 @@ _TRANSIENT = re.compile(
     r"could not get lock|unable to (?:acquire|lock) (?:the )?dpkg|dpkg frontend lock|another process is using|"
     r"temporary failure resolving|could not resolve host|failed to fetch|cannot download|connection (?:timed out|reset|refused)|"
     r"network is unreachable|temporary failure in name resolution|download failed|"
-    r"waiting for process with pid|metadata timer|is locked by another",
+    r"waiting for process with pid|metadata timer|is locked by another|"
+    r"another [`']?brew[`']? process is already|curl: \(\d+\)|failed to download|operation timed out|"
+    r"can.t connect to the update server|software update (?:server|catalog)",
     re.IGNORECASE,
 )
 

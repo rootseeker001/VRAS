@@ -87,7 +87,7 @@ async def test_a_machine_must_have_opted_in_and_be_linux_and_recent(client, db):
     await db_exec(db, "UPDATE agents SET last_seen_at = now() - interval '3 days' WHERE id = :a", a=old["agent_id"])
     assert (await ask(client, admin, old, expect=409))["code"] == "MACHINE_STALE"
     mac = await register_machine(client, admin, "mbp", os_type="macos", os_version="macOS 14")
-    assert (await ask(client, admin, mac, expect=409))["code"] == "JOBS_UNSUPPORTED_OS"
+    assert (await ask(client, admin, mac, expect=409))["code"] == "JOBS_WRONG_KIND"  # the default kind is the Linux one
     gone = {"agent_id": "00000000-0000-0000-0000-000000000000"}
     await call(client, admin, "POST", "/jobs", 404, json={**gone, "packages": ["openssl"]})
 
