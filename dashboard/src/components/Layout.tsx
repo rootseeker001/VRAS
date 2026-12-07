@@ -42,8 +42,8 @@ export function Layout() {
     : base;
   return (
     <div className="min-h-screen md:flex">
-      <aside className="relative bg-slate-900 text-slate-200 md:min-h-screen md:w-56 md:shrink-0 print:hidden">
-        <div className="flex items-center gap-2 px-4 py-4">
+      <aside className="bg-slate-900 text-slate-200 md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:self-start print:hidden">
+        <div className="flex shrink-0 items-center gap-2 px-4 py-4">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
           <span className="text-lg font-semibold tracking-tight text-white">
             VRAS
@@ -51,7 +51,7 @@ export function Layout() {
         </div>
         <nav
           aria-label="Main"
-          className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:pb-0"
+          className="flex gap-1 overflow-x-auto px-2 pb-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:pb-2"
         >
           {nav.map((n) => (
             <NavLink
@@ -60,7 +60,7 @@ export function Layout() {
               end={n.end}
               className={({ isActive }) =>
                 clsx(
-                  "rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap",
+                  "rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap md:py-1.5",
                   isActive
                     ? "bg-slate-700 text-white"
                     : "text-slate-300 hover:bg-slate-800 hover:text-white",
@@ -71,7 +71,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-slate-800 px-4 py-3 text-xs md:mt-auto md:absolute md:bottom-0 md:w-56">
+        <div className="border-t border-slate-800 px-4 py-3 text-xs md:shrink-0">
           {me && me.orgs.length > 1 ? (
             <select
               aria-label="Organization"
