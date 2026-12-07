@@ -46,7 +46,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "Alerts",
     body: [
       'On the Alerts page create a rule such as "email me when a CRITICAL appears". Emails are sent only when the operator has configured email delivery; alerts are always recorded in the log.',
-      "Below the rules, admins can add a chat or webhook alert: a message in Slack, Microsoft Teams, Discord, or any address that accepts JSON. Choose what to be told about (new findings at or above a severity, new findings CISA says are being exploited, a machine that stopped reporting), then press Send test. The webhook address is a secret: VRAS shows only its end after you save. Webhook alerts need no e-mail setup. Only https addresses on public servers are allowed.",
+      "Below the rules, admins can add a chat or webhook alert: a message in Slack, Microsoft Teams, Discord, or any address that accepts JSON. Choose what to be told about (new findings at or above a severity, new findings CISA says are being exploited, a machine that stopped reporting, or exploit watch: a vulnerability you already have open that newly appears on CISA's exploited list or whose chance of being exploited jumps), then press Send test. The webhook address is a secret: VRAS shows only its end after you save. Webhook alerts need no e-mail setup. Only https addresses on public servers are allowed.",
     ],
   },
   {

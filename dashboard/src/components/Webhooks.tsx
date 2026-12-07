@@ -30,6 +30,8 @@ function conditions(w: Webhook): string {
     parts.push(`new findings, ${w.severity_threshold} and above`);
   if (w.on_new_kev) parts.push("new findings CISA says are being exploited");
   if (w.on_machine_stale) parts.push("a machine stops reporting");
+  if (w.on_exploit_watch)
+    parts.push("an open vulnerability becomes more likely to be exploited");
   return parts.join("; ");
 }
 
@@ -51,6 +53,7 @@ export function Webhooks() {
   const [sev, setSev] = useState<Severity>("CRITICAL");
   const [onKev, setOnKev] = useState(true);
   const [onStale, setOnStale] = useState(false);
+  const [onWatch, setOnWatch] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<
     Record<string, { ok: boolean; detail: string }>
@@ -82,7 +85,7 @@ export function Webhooks() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!onFinding && !onKev && !onStale)
+    if (!onFinding && !onKev && !onStale && !onWatch)
       return setFormError("Choose at least one thing to be told about.");
     setFormError(null);
     create.mutate({
@@ -93,6 +96,7 @@ export function Webhooks() {
       severity_threshold: sev,
       on_new_kev: onKev,
       on_machine_stale: onStale,
+      on_exploit_watch: onWatch,
     });
   }
 
@@ -200,6 +204,15 @@ export function Webhooks() {
                 onChange={(e) => setOnStale(e.target.checked)}
               />
               a machine has not reported for 2 days (checked once a day)
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={onWatch}
+                onChange={(e) => setOnWatch(e.target.checked)}
+              />
+              a vulnerability you have open newly appears on CISA’s list or its
+              exploit probability jumps (exploit watch, checked once a day)
             </label>
           </fieldset>
           <div className="flex items-center gap-3">

@@ -11,6 +11,7 @@
     python -m app.cli rescore              # re-run matching for every machine
     python -m app.cli digest               # e-mail each organization's admins their weekly summary
     python -m app.cli check-stale          # webhook alert for machines that stopped reporting (daily)
+    python -m app.cli exploit-watch        # tell webhooks about CVEs that entered CISA's list or whose EPSS jumped (daily, after the sync)
     python -m app.cli send-reports         # e-mail the saved reports that are due today (daily)
 
 Needs DATABASE_URL (see server/.env.example). Scheduled daily by
@@ -50,6 +51,12 @@ async def _run(args: argparse.Namespace) -> int:
             from app.services.webhooks import notify_stale_machines
 
             print(f"announced {await notify_stale_machines(engine, settings)} silent machine(s)")
+            return 0
+        if args.command == "exploit-watch":
+            from app.services.exploit_watch import run as run_exploit_watch
+
+            found, sent = await run_exploit_watch(engine, settings)
+            print(f"exploit watch: {found} event(s), {sent} message(s) delivered")
             return 0
         if args.command == "rescore":
             print(f"rescored {await rescore_all(engine, settings)} machine(s)")
@@ -102,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--full", action="store_true", help="re-download all CVEs, not just changes")
     sub.add_parser("rescore", help="recompute findings for every machine")
     sub.add_parser("gen-job-key", help="make a signing key for update-now jobs (JOB_SIGNING_KEY)")
+    sub.add_parser("exploit-watch", help="send webhook alerts for CVEs that became more dangerous")
     sub.add_parser("check-stale", help="send webhook alerts for machines that stopped reporting")
     sub.add_parser("send-reports", help="e-mail the saved reports that are due today")
     sub.add_parser("digest", help="e-mail each organization's admins a weekly summary")

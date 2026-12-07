@@ -24,6 +24,7 @@ import type {
   PolicyStatus,
   JobsResponse,
   MachineUpdates,
+  ExploitWatchItem,
   Webhook,
   WebhookInput,
   RemediationExport,
@@ -321,6 +322,7 @@ export const api = {
     request<ApiKeyCreated>("POST", "/api-keys", { name, expires_in_days }),
   revokeApiKey: (id: string) => request<void>("DELETE", `/api-keys/${id}`),
   webhooks: () => request<Webhook[]>("GET", "/webhooks"),
+  exploitWatch: () => request<ExploitWatchItem[]>("GET", "/exploit-watch"),
   createWebhook: (b: WebhookInput) => request<Webhook>("POST", "/webhooks", b),
   setWebhookActive: (id: string, is_active: boolean) =>
     request<Webhook>("PATCH", `/webhooks/${id}`, { is_active }),

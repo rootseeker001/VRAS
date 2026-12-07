@@ -117,7 +117,7 @@ Under the rules on the **Alerts** page, admins can add a **webhook**: VRAS posts
 1. Create the webhook in your chat tool and copy its address (Slack: Incoming Webhooks; Teams: the "Post to a channel when a webhook request is received" workflow; Discord: channel settings, Integrations, Webhooks).
 2. On the Alerts page choose *Send to*, paste the address, pick what to be told about, and press **Add webhook**.
 3. Press **Send test**: a message should appear in the channel within seconds. If not, the reason is shown (for example "the receiver answered HTTP 404").
-- You can be told about: a new finding at or above a severity you choose; a new finding that CISA says is being exploited in the wild (any severity); a machine that has not reported for 2 days (checked once a day).
+- You can be told about: a new finding at or above a severity you choose; a new finding that CISA says is being exploited in the wild (any severity); a machine that has not reported for 2 days (checked once a day); and **exploit watch**: a vulnerability you already have open that newly appears on CISA's exploited list, or whose chance of being exploited (EPSS) jumps by at least 10 points to at least 20% (checked once a day, using a reference value about a week old). The same events appear on Overview under **Exploit watch, last 30 days**, whether or not you set up a webhook.
 - One message is sent per machine report, listing the worst findings first (up to 10, with a count of the rest).
 - The address is a secret. After you save it VRAS shows only its last few characters. To change it, delete the webhook and add it again. **Pause** stops messages without deleting.
 - Only `https` addresses on public servers are accepted; addresses that point inside a private network are refused.

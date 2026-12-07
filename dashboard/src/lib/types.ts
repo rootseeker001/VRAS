@@ -299,6 +299,7 @@ export interface Webhook {
   severity_threshold: Severity;
   on_new_kev: boolean;
   on_machine_stale: boolean;
+  on_exploit_watch: boolean;
   is_active: boolean;
   created_at: string;
   last_attempt_at: string | null;
@@ -314,6 +315,18 @@ export interface WebhookInput {
   severity_threshold: Severity;
   on_new_kev: boolean;
   on_machine_stale: boolean;
+  on_exploit_watch: boolean;
+}
+
+export interface ExploitWatchItem {
+  cve_id: string;
+  kind: "kev" | "epss";
+  created_at: string;
+  epss_before: number | null;
+  epss_after: number | null;
+  due_date: string | null;
+  machines: number;
+  package: string | null;
 }
 
 export interface AlertRule {

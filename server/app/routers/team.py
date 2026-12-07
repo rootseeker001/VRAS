@@ -410,7 +410,7 @@ async def export_org(
     )  # never the hash
     hooks = await conn.execute(
         text(
-            """SELECT name, kind, on_new_finding, severity_threshold, on_new_kev, on_machine_stale, is_active
+            """SELECT name, kind, on_new_finding, severity_threshold, on_new_kev, on_machine_stale, on_exploit_watch, is_active
                FROM webhook_endpoints WHERE org_id = :o ORDER BY created_at"""
         ),
         {"o": org.org_id},

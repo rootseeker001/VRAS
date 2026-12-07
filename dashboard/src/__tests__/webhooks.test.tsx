@@ -15,6 +15,7 @@ const hook = (over: Partial<Webhook> = {}): Webhook => ({
   severity_threshold: "HIGH",
   on_new_kev: true,
   on_machine_stale: false,
+  on_exploit_watch: false,
   is_active: true,
   created_at: new Date().toISOString(),
   last_attempt_at: null,
@@ -102,6 +103,26 @@ describe("Webhooks section", () => {
       severity_threshold: "CRITICAL",
       on_new_kev: true,
       on_machine_stale: true,
+      on_exploit_watch: false,
+    });
+  });
+
+  it("can be set up for exploit watch alone", async () => {
+    show();
+    await screen.findByText("Ops channel");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "w" } });
+    fireEvent.change(screen.getByLabelText("Webhook address"), {
+      target: { value: "https://example.com/h" },
+    });
+    fireEvent.click(screen.getByLabelText(/a new finding appears/));
+    fireEvent.click(screen.getByLabelText(/exploited in the wild/));
+    fireEvent.click(screen.getByLabelText(/exploit watch/));
+    fireEvent.click(screen.getByRole("button", { name: "Add webhook" }));
+    await waitFor(() => expect(createWebhook).toHaveBeenCalled());
+    expect(createWebhook.mock.calls[0][0]).toMatchObject({
+      on_new_finding: false,
+      on_new_kev: false,
+      on_exploit_watch: true,
     });
   });
 

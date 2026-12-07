@@ -32,6 +32,14 @@
 - **Render free plan:** webhooks work (they are HTTPS, not SMTP). The API may be asleep, so alerts for a report are sent when that report is processed.
 Check: `select name, kind, is_active, last_ok_at, last_error, failures from webhook_endpoints order by created_at;`
 
+## Exploit watch (Phase 2 item 5, migration 031)
+Tells people when a vulnerability that is open on their machines becomes more dangerous. `python -m app.cli exploit-watch` runs as the last step of the daily *Sync vulnerability feeds* workflow (`if: always()`), after the sync and the rescore. Code: `app/services/exploit_watch.py`; API `GET /exploit-watch` (everyone in the organization, not reachable with API keys).
+- **What counts**: (1) *KEV*: a CVE open on at least one machine that is in `kev_catalog` with `date_added` within the last 14 days and has no `exploit_events` row of kind `kev` yet (a unique index makes it once ever); (2) *EPSS*: `epss_watch` holds one reference value per open CVE (EPSS history is kept for one day only, `EPSS_KEEP_DAYS=1`, so this table is what makes a jump visible); a jump is latest minus reference of at least 0.10 with the latest at least 0.20. After an announcement the reference moves up to the new value; references older than 7 days move to the current value without announcing (slow drift is not a jump). The first sighting of a CVE only records a reference, so nothing is announced on the first run and a brand-new finding is left to the new-finding alerts.
+- **Delivery**: events are global. For each active webhook with `on_exploit_watch`, the message lists the events whose CVE that organization has open (counting machines and one example package); organizations with none get nothing. A failed delivery is recorded on the webhook (`failures`, `last_error`) and is **not retried** (the event is already recorded). `exploit_events` older than 120 days are deleted by the same run; `epss_watch` rows for CVEs nobody has open are deleted.
+- **Size**: both tables are a few thousand rows at most; no change to the 480 MB guard.
+- **Check**: `select cve_id, kind, epss_before, epss_after, created_at from exploit_events order by created_at desc limit 20;` and `select count(*) from epss_watch;`. Re-run by hand: workflow *Run workflow*, or `cd server && DATABASE_URL=... python -m app.cli exploit-watch`. To force a test alert: `update epss_watch set epss = 0 where cve_id = '...';` then run it (the CVE needs an EPSS score today of at least 0.20).
+- **Known limits**: KEV announcements depend on `kev_catalog.date_added` (CISA's date); a CVE that was listed more than 14 days before it first appeared on a machine is never announced as an exploit-watch event (the new-finding alert flags it instead). Not proven against live feeds yet.
+
 ## Remediation deadlines and evidence report
 `sla_policies` (migration 016) holds one row per organization with the days allowed to fix a finding by severity and for CISA-listed ones (defaults 7 / 30 / 90 / 180 and 14; each 1 to 730; critical <= high <= medium <= low). No row means the defaults. Everyone in the organization can read it; admins change it (`PUT /sla`, audited as `sla.update`; `DELETE /sla` goes back to the defaults).
 - **The report** (`GET /reports/remediation?days=&group_id=`, code in `app/services/sla.py`) reads `finding_history` only; it is computed on request, nothing is stored. A finding's deadline is its first-seen time plus the days for its severity, or the CISA days if shorter. For open findings the CISA status is read live; for closed ones it is the status recorded when they closed.
@@ -146,7 +154,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..030). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-030.
+Files in `server/migrations/` run in order (001..031). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-031.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.

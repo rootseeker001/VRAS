@@ -16,7 +16,7 @@ from app.services import audit, webhooks
 router = APIRouter(prefix="/webhooks", tags=["Alerts"])
 
 _COLUMNS = """id, name, kind, url, on_new_finding, severity_threshold, on_new_kev, on_machine_stale,
-              is_active, created_at, last_attempt_at, last_ok_at, last_error, failures"""
+              on_exploit_watch, is_active, created_at, last_attempt_at, last_ok_at, last_error, failures"""
 
 
 def _masked(url: str) -> str:
@@ -35,6 +35,7 @@ def _out(r) -> WebhookOut:
         severity_threshold=r.severity_threshold,
         on_new_kev=r.on_new_kev,
         on_machine_stale=r.on_machine_stale,
+        on_exploit_watch=r.on_exploit_watch,
         is_active=r.is_active,
         created_at=r.created_at,
         last_attempt_at=r.last_attempt_at,
@@ -73,7 +74,7 @@ async def create_webhook(
     org: OrgCtx = Depends(require_role("admin")),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> WebhookOut:
-    if not (body.on_new_finding or body.on_new_kev or body.on_machine_stale):
+    if not (body.on_new_finding or body.on_new_kev or body.on_machine_stale or body.on_exploit_watch):
         raise ApiError(422, "NO_EVENTS", "Choose at least one thing to be told about")
     try:  # syntax and a live look-up, so a typo or a private address is caught now, not at 3 a.m.
         host, _ = webhooks.check_url(body.url)
@@ -89,12 +90,12 @@ async def create_webhook(
         await conn.execute(
             text(
                 f"""INSERT INTO webhook_endpoints (org_id, name, kind, url, on_new_finding, severity_threshold,
-                                                   on_new_kev, on_machine_stale, created_by)
-                    VALUES (:o, :n, :k, :u, :f, :s, :kev, :st, :by) RETURNING {_COLUMNS}"""
+                                                   on_new_kev, on_machine_stale, on_exploit_watch, created_by)
+                    VALUES (:o, :n, :k, :u, :f, :s, :kev, :st, :ew, :by) RETURNING {_COLUMNS}"""
             ),
             {
                 "o": org.org_id, "n": body.name, "k": body.kind, "u": body.url, "f": body.on_new_finding,
-                "s": body.severity_threshold, "kev": body.on_new_kev, "st": body.on_machine_stale, "by": org.user_id,
+                "s": body.severity_threshold, "kev": body.on_new_kev, "st": body.on_machine_stale, "ew": body.on_exploit_watch, "by": org.user_id,
             },
         )  # fmt: skip
     ).one()

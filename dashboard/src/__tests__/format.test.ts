@@ -203,3 +203,25 @@ describe("auditLabel", () => {
     ).toBe("something.new");
   });
 });
+
+describe("watchText", () => {
+  it("describes a CISA listing and an EPSS jump", async () => {
+    const { watchText } = await import("../lib/format");
+    expect(
+      watchText({
+        kind: "kev",
+        epss_before: null,
+        epss_after: null,
+        due_date: "2027-01-05",
+      }),
+    ).toBe("now on CISA’s exploited list (due 2027-01-05)");
+    expect(
+      watchText({
+        kind: "epss",
+        epss_before: 0.04,
+        epss_after: 0.4567,
+        due_date: null,
+      }),
+    ).toBe("chance of exploitation rose from 4% to 46%");
+  });
+});

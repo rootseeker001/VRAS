@@ -2947,6 +2947,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/exploit-watch:
+    get:
+      tags:
+      - Alerts
+      summary: Recent Events
+      description: 'The last 30 days: CVEs you have open that newly entered CISA''s exploited list or
+        whose EPSS jumped.'
+      operationId: recent_events_api_v1_exploit_watch_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExploitWatchItem'
+                title: Response Recent Events Api V1 Exploit Watch Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me:
     get:
       tags:
@@ -4670,6 +4705,52 @@ components:
       - total_gb
       - free_gb
       title: DiskOut
+    ExploitWatchItem:
+      properties:
+        cve_id:
+          type: string
+          title: Cve Id
+        kind:
+          type: string
+          enum:
+          - kev
+          - epss
+          title: Kind
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        epss_before:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Epss Before
+        epss_after:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Epss After
+        due_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Due Date
+        machines:
+          type: integer
+          title: Machines
+        package:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Package
+      type: object
+      required:
+      - cve_id
+      - kind
+      - created_at
+      - machines
+      title: ExploitWatchItem
     GroupCreate:
       properties:
         name:
@@ -7698,6 +7779,10 @@ components:
           type: boolean
           title: On Machine Stale
           default: false
+        on_exploit_watch:
+          type: boolean
+          title: On Exploit Watch
+          default: false
       type: object
       required:
       - name
@@ -7741,6 +7826,9 @@ components:
         on_machine_stale:
           type: boolean
           title: On Machine Stale
+        on_exploit_watch:
+          type: boolean
+          title: On Exploit Watch
         is_active:
           type: boolean
           title: Is Active
@@ -7779,6 +7867,7 @@ components:
       - severity_threshold
       - on_new_kev
       - on_machine_stale
+      - on_exploit_watch
       - is_active
       - created_at
       title: WebhookOut

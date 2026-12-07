@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: **items 1 to 19, which completes Phase 1** (item 19, macOS, was built in two pushes: read-only in 8u, update now in 8v). Items 11, 14, 15, 16, 17, 18 and 19 still need their first test on a real Windows machine, item 12 its first daily sync, and item 13 its first run on a real Linux machine (see LAUNCH).
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: **items 1 to 19, which completes Phase 1**, and Phase 2 item 5 (exploit watch, 9a) (item 19, macOS, was built in two pushes: read-only in 8u, update now in 8v). Items 11, 14, 15, 16, 17, 18 and 19 still need their first test on a real Windows machine, item 12 its first daily sync, and item 13 its first run on a real Linux machine (see LAUNCH).
 
 ## Build rules (locked)
 
@@ -68,11 +68,14 @@ Notes:
 
 ## Phase 2: market differentiators (after Phase 1)
 
+Build order decided with Nadia (2026-12-07): item 5 (9a, done), 6 ticket hand-off (9b), 1 guided remediation (9c), then 4 language-package scanning with OSV and SBOM (9d, last because it stores the most data and the free database is near its limit). Items 2, 3, 7 and 8 come after those four.
+
+
 1. **Guided remediation:** plain-language "what to do and what could break" per action, built from our own data and rules (no paid AI service). A bring-your-own-key option for any language model can come later, paid by the customer.
 2. **Compliance audit packs:** evidence bundles (Cyber Essentials, ISO 27001, HIPAA, PCI) built from history, SLAs, coverage and the audit log; PDF and CSV.
 3. **MSP all-clients page, pooled billing and white-label reports.**
 4. **Language-package scanning with OSV.dev** (pip, npm, and more) and **SBOM export** (CycloneDX).
-5. **Exploit watch:** alert when EPSS jumps or a CVE we track newly enters CISA KEV.
+5. **Exploit watch** **(done, phase 9a)**: webhook alert (new switch on a webhook, Overview list) when a CVE that is open on your machines newly enters CISA KEV (added within 14 days, announced once) or its EPSS rises by at least 10 points to at least 20% against a reference that is about a week old (announced again only after another jump). A tiny table of references (`epss_watch`, one row per open CVE) stands in for EPSS history, which is kept for one day only; events are global and pruned after 120 days. Daily step `python -m app.cli exploit-watch` in the sync workflow. Migration 031. No agent change.
 6. **Ticket hand-off:** one-click GitHub, Jira or e-mail ticket per action (webhooks).
 7. **Configuration checks:** read-only CIS-style checks from the agent (SSH settings, firewall, disk encryption).
 8. **Insurer evidence pack:** a one-page, dated, signed-by-VRAS summary a cyber-insurance questionnaire accepts.

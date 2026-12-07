@@ -298,6 +298,7 @@ class WebhookCreate(BaseModel):
     severity_threshold: Severity = "CRITICAL"
     on_new_kev: bool = False
     on_machine_stale: bool = False
+    on_exploit_watch: bool = False
 
 
 class WebhookUpdate(BaseModel):
@@ -342,12 +343,24 @@ class WebhookOut(BaseModel):
     severity_threshold: Severity
     on_new_kev: bool
     on_machine_stale: bool
+    on_exploit_watch: bool
     is_active: bool
     created_at: datetime
     last_attempt_at: datetime | None = None
     last_ok_at: datetime | None = None
     last_error: str | None = None
     failures: int = 0
+
+
+class ExploitWatchItem(BaseModel):
+    cve_id: str
+    kind: Literal["kev", "epss"]
+    created_at: datetime
+    epss_before: float | None = None
+    epss_after: float | None = None
+    due_date: date | None = None
+    machines: int  # machines in your organization that have it open now
+    package: str | None = None
 
 
 class WebhookTestResult(BaseModel):

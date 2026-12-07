@@ -21,7 +21,7 @@ import {
   StatCard,
 } from "../components/ui";
 import { api } from "../lib/api";
-import { nvdUrl } from "../lib/format";
+import { nvdUrl, watchText } from "../lib/format";
 import { actionTitle } from "../components/ActionCard";
 import { GroupSelect, useGroupParam } from "../components/GroupSelect";
 
@@ -41,6 +41,13 @@ export function Overview() {
     queryFn: () => api.actions(3, group),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+    retry: false,
+  });
+
+  // Another bonus card: vulnerabilities that became more dangerous recently.
+  const watch = useQuery({
+    queryKey: ["exploit-watch", org?.id],
+    queryFn: api.exploitWatch,
     retry: false,
   });
 
@@ -151,6 +158,31 @@ export function Overview() {
               </li>
             ))}
           </ol>
+        </section>
+      )}
+
+      {watch.data && watch.data.length > 0 && (
+        <section className="card mt-6 p-4" aria-labelledby="watch-h">
+          <h2 id="watch-h" className="text-sm font-semibold text-slate-700">
+            Exploit watch, last 30 days
+          </h2>
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {watch.data.slice(0, 8).map((e) => (
+              <li
+                key={`${e.cve_id}/${e.kind}/${e.created_at}`}
+                className="flex flex-wrap items-center gap-2 py-2"
+              >
+                <span className="font-mono font-medium text-slate-900">
+                  {e.cve_id}
+                </span>
+                <span className="text-slate-700">{watchText(e)}</span>
+                <span className="text-slate-500">
+                  {e.package ? `${e.package} · ` : ""}on {e.machines} machine
+                  {e.machines === 1 ? "" : "s"}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

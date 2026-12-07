@@ -334,3 +334,16 @@ export function updatesText(u: UpdateSummary | null): string {
     ? `${u.total} waiting (${u.security} security)`
     : `${u.total} waiting`;
 }
+
+const percent = (x: number | null) => `${Math.round((x ?? 0) * 100)}%`;
+/** One short sentence about an exploit-watch event. */
+export function watchText(e: {
+  kind: "kev" | "epss";
+  epss_before: number | null;
+  epss_after: number | null;
+  due_date: string | null;
+}): string {
+  return e.kind === "kev"
+    ? `now on CISA’s exploited list${e.due_date ? ` (due ${e.due_date})` : ""}`
+    : `chance of exploitation rose from ${percent(e.epss_before)} to ${percent(e.epss_after)}`;
+}

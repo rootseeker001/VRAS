@@ -90,3 +90,10 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://vras-dashboard.onrender.com' }}
         run: python -m app.cli check-stale
+      - name: Tell webhooks about CVEs that became more dangerous (exploit watch)
+        if: always()
+        working-directory: server
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://vras-dashboard.onrender.com' }}
+        run: python -m app.cli exploit-watch
