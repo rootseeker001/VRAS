@@ -3,7 +3,7 @@
     vras-agent register --server https://api.example.com/api/v1   (token via VRAS_ORG_TOKEN)
     vras-agent run                  collect + upload (what the timer/task calls)
     vras-agent run --dry-run        collect and print JSON, upload nothing
-    vras-agent allow-jobs [--revoke]  let the VRAS server order approved package upgrades on this machine (Linux)
+    vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows)
     vras-agent jobs                 ask the server for an approved job and run it (what the 5-minute timer calls)
 
 Exit codes: 0 ok | 1 error | 2 nothing collected | 3 server rejected credentials
@@ -142,7 +142,7 @@ def _run(
         log.error("No packages collected; nothing to upload.")
         return 2
     system = run_hardware(hardware)
-    pending = run_updates(updates, force=args.dry_run)
+    pending = run_updates(updates, force=args.dry_run or getattr(args, "force_updates", False))
     if args.dry_run:
         out: dict = {"packages": [p.to_dict() for p in packages]}
         if system:
@@ -165,7 +165,7 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
         log.error("Update-now jobs are not available for this platform yet.")
         return 1
     if not jobs.is_privileged():
-        log.error("Run this as root (sudo): it changes the agent's configuration and installs the polling timer.")
+        log.error("Run this as root (sudo) or from an elevated Administrator prompt: it changes the agent's configuration and installs the polling timer.")
         return 1
     cfg = config.load()
     if args.revoke:
@@ -181,11 +181,11 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
     config.save(cfg)
     started = jobs.install_timer()
     log.info("Update-now jobs are switched on. Pinned server key fingerprint: %s", jobs_mod.fingerprint(key))
-    log.info("This machine will only run jobs signed by that key, for this machine, for named package upgrades.")
+    log.info("This machine will only run jobs signed by that key, for this machine, for the named updates it lists.")
     if started:
         log.info("It checks for approved jobs every 5 minutes; the dashboard will show it as ready shortly.")
     else:
-        log.warning("Could not start the systemd timer. Run 'vras-agent jobs' every 5 minutes (cron) to receive jobs.")
+        log.warning("Could not start the polling timer. Run 'vras-agent jobs' every 5 minutes (cron or Task Scheduler) to receive jobs.")
     return 0
 
 
@@ -206,7 +206,7 @@ def _jobs(
     log.info("Job %s: %s. %s", outcome.job_id, outcome.status, outcome.summary)
     if outcome.status != "refused" and not outcome.dry_run:
         # The machine just changed: tell the server now instead of waiting for the hourly report.
-        return _run(argparse.Namespace(dry_run=False), collectors, hardware, updates, jobs)
+        return _run(argparse.Namespace(dry_run=False, force_updates=True), collectors, hardware, updates, jobs)
     return 0
 
 

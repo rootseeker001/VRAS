@@ -12,7 +12,7 @@ import {
 } from "../components/ui";
 import { api } from "../lib/api";
 import { atLeast, timeAgo } from "../lib/format";
-import { JOB_ACTIVE, type Job } from "../lib/types";
+import { JOB_ACTIVE, JOB_KIND_LABEL, type Job } from "../lib/types";
 
 type Action = { kind: "approve" | "reject" | "cancel"; job: Job };
 
@@ -57,7 +57,7 @@ function JobDetails({ job }: { job: Job }) {
           {r.output && (
             <details>
               <summary className="cursor-pointer text-sky-700">
-                Show the package manager&rsquo;s output (last part)
+                Show the output (last part)
               </summary>
               <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white p-2 font-mono">
                 {r.output}
@@ -131,12 +131,12 @@ export function Jobs() {
         <Link to="/machines" className="text-sky-700 hover:underline">
           Machines
         </Link>
-        , choose <strong>Details</strong> on a Linux machine that has been set
-        up for it, tick the updates and press{" "}
+        , choose <strong>Details</strong> on a Linux or Windows machine that has
+        been set up for it, tick the updates and press{" "}
         <strong>Update selected now</strong>. Each request must be approved
         here; with more than one admin, someone other than the person who asked
-        has to approve it. Machines only run approved requests, only upgrade the
-        packages named, and never restart.
+        has to approve it. Machines only run approved requests, only touch the
+        updates named, and never restart.
       </p>
       {q.isLoading ? (
         <Spinner />
@@ -153,6 +153,9 @@ export function Jobs() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{j.hostname}</span>
                     <JobBadge status={j.status} />
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+                      {JOB_KIND_LABEL[j.kind]}
+                    </span>
                     {j.dry_run && (
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
                         preview only
@@ -218,13 +221,21 @@ export function Jobs() {
           <p className="text-sm text-slate-700">
             {action.kind === "approve" ? (
               <>
-                <strong>{action.job.hostname}</strong> will upgrade{" "}
+                <strong>{action.job.hostname}</strong> will{" "}
+                {action.job.dry_run
+                  ? "work out (and change nothing)"
+                  : action.job.kind === "install_windows_updates"
+                    ? "install"
+                    : "upgrade"}{" "}
                 <span className="font-mono">
                   {action.job.packages.join(" ")}
                 </span>{" "}
-                within about 5 minutes. It will not restart, and it stops
-                without changing anything if the update would install or remove
-                other packages.
+                within about 5 minutes. It will not restart.{" "}
+                {action.job.kind === "upgrade_packages"
+                  ? "It stops without changing anything if the update would install or remove other packages."
+                  : action.job.kind === "install_windows_updates"
+                    ? "It skips any update that needs someone to answer a question or accept a licence."
+                    : "It only upgrades apps that are already installed, and accepts winget's package agreements for them."}
                 {action.job.requested_by_email && (
                   <> Requested by {action.job.requested_by_email}.</>
                 )}

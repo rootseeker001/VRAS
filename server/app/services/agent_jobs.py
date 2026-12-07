@@ -1,8 +1,9 @@
 """Update-now jobs: request, approve, hand to the agent, record what happened.
 
 Rules, stated plainly:
-  * Only an admin asks, approves, rejects or cancels. A job can only name packages that are on the machine's waiting
-    list, at most MAX_JOB_PACKAGES of them, and only for a Linux machine whose owner opted in.
+  * Only an admin asks, approves, rejects or cancels. A job can only name items that are on the machine's waiting
+    list (packages, KB numbers or winget ids), at most MAX_JOB_PACKAGES of them, and only for a Linux or Windows
+    machine whose owner opted in, with a kind that fits the machine's operating system.
   * A real (not preview) job waits for approval. When the organization has two or more admins, someone other than the
     requester must approve it; with a single admin that admin approves their own request (the dashboard asks twice).
   * A preview (dry_run) changes nothing on the machine, so it is approved at once. It is still signed and audited.
@@ -24,6 +25,8 @@ from app.schemas.api import JobCreate, JobOut, JobResultIn
 from app.services import audit, signing
 
 MAX_PENDING_PER_ORG = 50
+# Which operating system each kind of job is for.
+KIND_OS = {"upgrade_packages": "linux", "install_windows_updates": "windows", "winget_upgrade": "windows"}
 OUTPUT_TAIL = 4000
 STUCK_RUNNING_HOURS = 3  # the agent's own limit is 30 minutes; beyond this it has surely died
 MACHINE_FRESH_HOURS = 48
@@ -125,13 +128,13 @@ async def create(conn: AsyncConnection, org: OrgCtx, body: JobCreate) -> JobOut:
         raise ApiError(404, "MACHINE_NOT_FOUND", "Machine not found")
     if not m.is_active:
         raise ApiError(409, "MACHINE_INACTIVE", "This machine is no longer active")
-    if m.os_type != "linux":
-        raise ApiError(409, "JOBS_UNSUPPORTED_OS", "Update now is available for Linux machines in this version")
+    if m.os_type not in ("linux", "windows"):
+        raise ApiError(409, "JOBS_UNSUPPORTED_OS", "Update now is available for Linux and Windows machines in this version")
+    if KIND_OS[body.kind] != m.os_type:
+        raise ApiError(409, "JOBS_WRONG_KIND", f"That kind of request is for {KIND_OS[body.kind].title()} machines, not this one")
     if not m.jobs_enabled:
-        raise ApiError(
-            409, "JOBS_NOT_ENABLED",
-            "This machine's owner has not allowed remote updates. Run 'sudo vras-agent allow-jobs' on it.",
-        )  # fmt: skip
+        how = "Run 'vras-agent.exe allow-jobs' (or install.ps1 -AllowJobs) as administrator" if m.os_type == "windows" else "Run 'sudo vras-agent allow-jobs'"
+        raise ApiError(409, "JOBS_NOT_ENABLED", f"This machine's owner has not allowed remote updates. {how} on it.")
     if not m.fresh:
         raise ApiError(409, "MACHINE_STALE", "This machine has not reported for two days; it may be off")
     waiting = (
@@ -149,9 +152,16 @@ async def create(conn: AsyncConnection, org: OrgCtx, body: JobCreate) -> JobOut:
     ).first()
     if active is not None:
         raise ApiError(409, "JOB_ACTIVE", "This machine already has a request in progress. Wait for it or cancel it.")
+    # Windows reports two kinds of waiting items in one list: Windows Update entries and winget apps (repo = 'winget').
     pending = {
         r.name
-        for r in await conn.execute(text("SELECT name FROM pending_updates WHERE agent_id = :a"), {"a": body.agent_id})
+        for r in await conn.execute(
+            text(
+                """SELECT name FROM pending_updates WHERE agent_id = :a
+                   AND (:k = 'upgrade_packages' OR (COALESCE(repo, '') = 'winget') = (:k = 'winget_upgrade'))"""
+            ),
+            {"a": body.agent_id, "k": body.kind},
+        )
     }
     unknown = [p for p in body.packages if p not in pending]
     if unknown:
@@ -164,14 +174,14 @@ async def create(conn: AsyncConnection, org: OrgCtx, body: JobCreate) -> JobOut:
         await conn.execute(
             text(
                 """INSERT INTO jobs (org_id, agent_id, kind, params, requested_by, requested_by_email)
-                   VALUES (:o, :a, 'upgrade_packages', CAST(:p AS jsonb), :u, :e) RETURNING id"""
+                   VALUES (:o, :a, :kind, CAST(:p AS jsonb), :u, :e) RETURNING id"""
             ),
-            {"o": org.org_id, "a": body.agent_id, "p": json.dumps(params), "u": org.user_id, "e": org.email},
+            {"o": org.org_id, "a": body.agent_id, "kind": body.kind, "p": json.dumps(params), "u": org.user_id, "e": org.email},
         )
     ).scalar_one()
     await audit.record(
         conn, org.org_id, org.user_id, org.email, "job.request", str(job_id),
-        {"hostname": m.hostname, "packages": body.packages, "dry_run": body.dry_run},
+        {"hostname": m.hostname, "kind": body.kind, "packages": body.packages, "dry_run": body.dry_run},
     )  # fmt: skip
     if body.dry_run:
         await _approve(conn, org, job_id, auto=True)

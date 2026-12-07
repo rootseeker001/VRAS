@@ -6,7 +6,12 @@
   Install : downloads the latest released vras-agent.exe (checks its SHA-256), registers this machine with your
             VRAS server, locks down the config folder and schedules an hourly inventory run as SYSTEM.
   Update  : -UpdateOnly replaces the program with a newer release and keeps the registration and schedule.
-  Remove  : -Uninstall deletes the scheduled task, the program and the saved credentials from this machine.
+  Jobs    : -AllowJobs opts this machine in to "Update now" from the dashboard (approved Windows updates and winget app
+            upgrades, signed by your VRAS server). It runs `vras-agent allow-jobs`: pins the server's signing key and
+            adds a second scheduled task, "VRAS Agent Jobs", that asks for approved jobs every 5 minutes as SYSTEM.
+            Running it means you accept winget's package and source agreements for the upgrades it will be asked
+            to do. Use -RevokeJobs to opt out again.
+  Remove  : -Uninstall deletes the scheduled tasks, the program and the saved credentials from this machine.
             (Delete the machine in the VRAS dashboard too, so its token stops working.)
 
   Run in an elevated (Administrator) PowerShell.
@@ -20,6 +25,11 @@
   .\install.ps1 -Server https://... -OrgToken vras_org_xxx -Binary .\vras-agent.exe
 
 .EXAMPLE
+  # Opt in to "Update now" (after installing, or on a machine that already has the agent)
+  .\install.ps1 -AllowJobs
+  .\install.ps1 -RevokeJobs
+
+.EXAMPLE
   .\install.ps1 -UpdateOnly            # newest release
   .\install.ps1 -UpdateOnly -Version 0.3.0
   .\install.ps1 -Uninstall
@@ -31,7 +41,9 @@ param(
     [string]$Version = "latest",
     [string]$ReleaseBase = "https://github.com/rootseeker001/VRAS/releases",
     [switch]$UpdateOnly,
-    [switch]$Uninstall
+    [switch]$Uninstall,
+    [switch]$AllowJobs,
+    [switch]$RevokeJobs
 )
 $ErrorActionPreference = "Stop"
 # Windows PowerShell 5.1 negotiates old TLS versions unless told otherwise; GitHub needs 1.2.
@@ -39,6 +51,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 $ProgressPreference = "SilentlyContinue"   # 5.1 downloads are very slow with the progress bar
 
 $taskName   = "VRAS Agent"
+$jobsTask   = "VRAS Agent Jobs"
 $installDir = Join-Path $env:ProgramFiles "VRAS"
 $exe        = Join-Path $installDir "vras-agent.exe"
 $configDir  = Join-Path $env:ProgramData "vras"
@@ -73,10 +86,19 @@ function Get-VerifiedAgent {
     return $file
 }
 
+if ($AllowJobs -or $RevokeJobs) {
+    if (-not (Test-Path $exe)) { throw "The agent is not installed here; run the installer first." }
+    if ($RevokeJobs) { & $exe allow-jobs --revoke } else { & $exe allow-jobs }
+    if ($LASTEXITCODE -ne 0) { throw "allow-jobs failed (exit code $LASTEXITCODE)." }
+    return
+}
+
 if ($Uninstall) {
-    if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
-        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+    foreach ($name in @($taskName, $jobsTask)) {
+        if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+            Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+            Unregister-ScheduledTask -TaskName $name -Confirm:$false
+        }
     }
     foreach ($dir in @($installDir, $configDir)) {
         if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
@@ -89,7 +111,9 @@ if ($Uninstall) {
 if ($UpdateOnly) {
     if (-not (Test-Path $exe)) { throw "The agent is not installed here; run the installer without -UpdateOnly first." }
     $new = Get-VerifiedAgent
-    if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue }
+    foreach ($name in @($taskName, $jobsTask)) {
+        if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue }
+    }
     Copy-Item $new $exe -Force
     Write-Host ("Updated: " + (& $exe --version))
     return

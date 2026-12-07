@@ -331,3 +331,30 @@ def test_config_round_trips_the_new_fields_and_old_files_still_load(tmp_path):
     path.write_text(json.dumps({"server_url": "https://x/api/v1", "agent_id": "a", "agent_token": "t"}))
     old = config.load(path)
     assert old.jobs_enabled is False and old.job_public_key == ""
+
+
+# ---- Windows kinds (item 14) ----
+
+
+def test_windows_kinds_are_accepted_with_their_own_name_rules():
+    kb = check(make(kind="install_windows_updates", params={"packages": ["KB5037771"], "dry_run": True}))
+    assert kb.kind == "install_windows_updates" and kb.packages == ("KB5037771",)
+    wg = check(make(kind="winget_upgrade", params={"packages": ["Mozilla.Firefox", "7zip.7zip"], "dry_run": False}))
+    assert wg.kind == "winget_upgrade"
+
+
+@pytest.mark.parametrize(
+    "kind, name",
+    [
+        ("install_windows_updates", "5037771"),
+        ("install_windows_updates", "Mozilla.Firefox"),
+        ("install_windows_updates", "KB12"),
+        ("install_windows_updates", "KB5037771; calc"),
+        ("winget_upgrade", "--force"),
+        ("winget_upgrade", "a b"),
+        ("winget_upgrade", "evil&calc"),
+    ],
+)
+def test_windows_names_that_do_not_fit_the_kind_are_refused(kind, name):
+    with pytest.raises(jobs.Refused, match="not a|not KB|KB number"):
+        check(make(kind=kind, params={"packages": [name], "dry_run": False}))

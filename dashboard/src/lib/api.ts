@@ -7,6 +7,7 @@ import type {
   Group,
   Hardware,
   Job,
+  JobKind,
   JobsResponse,
   MachineUpdates,
   Webhook,
@@ -223,8 +224,12 @@ export const api = {
     request<MachineUpdates | null>("GET", `/machines/${id}/updates`),
   jobs: (agent_id?: string) =>
     request<JobsResponse>("GET", `/jobs${buildQuery({ agent_id })}`),
-  createJob: (agent_id: string, packages: string[], dry_run: boolean) =>
-    request<Job>("POST", "/jobs", { agent_id, packages, dry_run }),
+  createJob: (
+    agent_id: string,
+    packages: string[],
+    dry_run: boolean,
+    kind: JobKind = "upgrade_packages",
+  ) => request<Job>("POST", "/jobs", { agent_id, packages, dry_run, kind }),
   approveJob: (id: string) => request<Job>("POST", `/jobs/${id}/approve`),
   rejectJob: (id: string) => request<Job>("POST", `/jobs/${id}/reject`),
   cancelJob: (id: string) => request<Job>("POST", `/jobs/${id}/cancel`),

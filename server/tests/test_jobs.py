@@ -86,8 +86,8 @@ async def test_a_machine_must_have_opted_in_and_be_linux_and_recent(client, db):
     old = await linux_machine(client, admin, "old")
     await db_exec(db, "UPDATE agents SET last_seen_at = now() - interval '3 days' WHERE id = :a", a=old["agent_id"])
     assert (await ask(client, admin, old, expect=409))["code"] == "MACHINE_STALE"
-    win = await register_machine(client, admin, "desk", os_type="windows", os_version="Windows 11")
-    assert (await ask(client, admin, win, expect=409))["code"] == "JOBS_UNSUPPORTED_OS"
+    mac = await register_machine(client, admin, "mbp", os_type="macos", os_version="macOS 14")
+    assert (await ask(client, admin, mac, expect=409))["code"] == "JOBS_UNSUPPORTED_OS"
     gone = {"agent_id": "00000000-0000-0000-0000-000000000000"}
     await call(client, admin, "POST", "/jobs", 404, json={**gone, "packages": ["openssl"]})
 
@@ -415,3 +415,88 @@ def test_a_malformed_key_is_reported_not_crashed(monkeypatch):
     with pytest.raises(ApiError) as e:
         signing.sign("x")
     assert e.value.code == "JOBS_NOT_CONFIGURED"
+
+
+# ------------------------------------------------------------------ Windows (item 14)
+
+WIN_ITEMS = [
+    {"name": "KB5037771", "available_version": "KB5037771", "security": True, "title": "2024-05 Cumulative Update"},
+    {"name": "KB5039999", "available_version": "KB5039999", "security": False},
+    {"name": "Mozilla.Firefox", "installed_version": "120.0", "available_version": "121.0", "security": False, "repo": "winget", "title": "Mozilla Firefox"},
+]  # fmt: skip
+
+
+async def windows_machine(client, admin, name="desk-01", enabled=True):
+    agent = await register_machine(client, admin, name, os_type="windows", os_version="Windows 11")
+    body = {"packages": [pkg("7-Zip", "22.01")], "updates": {"manager": "wua", "items": WIN_ITEMS}}
+    if enabled is not None:
+        body["jobs_enabled"] = enabled
+    r = await client.post(f"{API}/inventory", json=body, headers=agent["h"])
+    assert r.status_code == 202, r.text
+    return agent
+
+
+async def ask_kind(client, user, agent, kind, packages, dry_run=False, expect=201):
+    return await call(client, user, "POST", "/jobs", expect,
+                      json={"agent_id": agent["agent_id"], "kind": kind, "packages": list(packages), "dry_run": dry_run})  # fmt: skip
+
+
+async def test_a_windows_machine_gets_kb_and_winget_jobs_signed_with_their_kind(client, db):
+    admin = await onboard(client)
+    win = await windows_machine(client, admin)
+    job = await ask_kind(client, admin, win, "install_windows_updates", ["KB5037771", "KB5039999"])
+    assert job["kind"] == "install_windows_updates" and job["packages"] == ["KB5037771", "KB5039999"]
+    await call(client, admin, "POST", f"/jobs/{job['id']}/approve", 200)
+    handed = await claim(client, win)
+    (await public_key(client, win)).verify(base64.b64decode(handed["signature"]), handed["payload"].encode())
+    body = json.loads(handed["payload"])
+    assert body["kind"] == "install_windows_updates"
+    assert body["params"] == {"dry_run": False, "packages": ["KB5037771", "KB5039999"]}
+    done = await client.post(f"{API}/agents/jobs/{handed['id']}/result", json={"status": "succeeded", "summary": "ok"}, headers=win["h"])
+    assert done.status_code == 204, done.text
+    wg = await ask_kind(client, admin, win, "winget_upgrade", ["Mozilla.Firefox"], dry_run=True)
+    assert wg["kind"] == "winget_upgrade" and wg["status"] == "approved"
+
+
+async def test_kinds_must_fit_the_machines_operating_system(client, db):
+    admin = await onboard(client)
+    win = await windows_machine(client, admin)
+    lin = await linux_machine(client, admin)
+    assert (await ask(client, admin, win, expect=409))["code"] == "JOBS_WRONG_KIND"  # default kind is the Linux one
+    assert (await ask_kind(client, admin, lin, "winget_upgrade", ["Mozilla.Firefox"], expect=409))["code"] == "JOBS_WRONG_KIND"
+    assert (await ask_kind(client, admin, lin, "install_windows_updates", ["KB5037771"], expect=409))["code"] == "JOBS_WRONG_KIND"
+
+
+async def test_windows_names_must_belong_to_the_right_list(client, db):
+    admin = await onboard(client)
+    win = await windows_machine(client, admin)
+    # a winget id is not a Windows update, and a KB number is not a winget app
+    r = await ask_kind(client, admin, win, "winget_upgrade", ["KB5037771"], expect=422)
+    assert r["code"] == "PACKAGE_NOT_PENDING"
+    r = await ask_kind(client, admin, win, "install_windows_updates", ["KB5037771", "KB4040404"], expect=422)
+    assert r["code"] == "PACKAGE_NOT_PENDING" and "KB4040404" in r["detail"]
+    await ask_kind(client, admin, win, "install_windows_updates", ["KB5037771"])
+
+
+async def test_a_windows_update_must_be_named_by_kb_number(client, db):
+    admin = await onboard(client)
+    win = await windows_machine(client, admin)
+    for bad in ("Mozilla.Firefox", "5037771", "KB12", "kb5037771"):
+        await ask_kind(client, admin, win, "install_windows_updates", [bad], expect=422)
+    await ask_kind(client, admin, win, "no_such_kind", ["KB5037771"], expect=422)
+
+
+async def test_a_windows_machine_must_opt_in_too(client, db):
+    admin = await onboard(client)
+    win = await windows_machine(client, admin, enabled=False)
+    r = await ask_kind(client, admin, win, "install_windows_updates", ["KB5037771"], expect=409)
+    assert r["code"] == "JOBS_NOT_ENABLED" and "install.ps1 -AllowJobs" in r["detail"]
+
+
+async def test_the_audit_log_records_the_kind(client, db):
+    admin = await onboard(client)
+    win = await windows_machine(client, admin)
+    await ask_kind(client, admin, win, "winget_upgrade", ["Mozilla.Firefox"])
+    log = await call(client, admin, "GET", "/org/audit", 200)
+    hit = [e for e in log["items"] if e["action"] == "job.request"]
+    assert hit and "winget_upgrade" in json.dumps(hit[0])

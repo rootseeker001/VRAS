@@ -8,10 +8,18 @@ from __future__ import annotations
 import platform
 import sys
 
+from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
+from agent.windows import jobs as windows_jobs
 from agent.windows.collectors import hardware, registry, system, updates
 
 COLLECTORS = [registry.collect, system.collect]
+JOBS = JobsSupport(
+    executor=windows_jobs.execute,
+    install_timer=windows_jobs.install_timer,
+    remove_timer=windows_jobs.remove_timer,
+    is_privileged=windows_jobs.is_admin,
+)
 
 
 def os_version() -> str:
@@ -19,4 +27,4 @@ def os_version() -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(COLLECTORS, "windows", os_version, hardware=hardware.collect, updates=updates.collect))
+    sys.exit(main(COLLECTORS, "windows", os_version, hardware=hardware.collect, updates=updates.collect, jobs=JOBS))

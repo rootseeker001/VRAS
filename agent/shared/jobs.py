@@ -4,8 +4,8 @@ The agent obeys nothing it has not verified. Before a job runs it must:
   1. be signed by the key this machine's owner pinned with 'allow-jobs' (Ed25519, checked here in plain Python),
   2. name THIS machine (a job approved for another machine is refused even though its signature is good),
   3. not be expired, and not be approved in the future (a few minutes of clock difference are tolerated),
-  4. be a kind we know, with parameters of exactly the expected shape: at most 20 package names, each a plain package
-     name (so nothing can smuggle in an option such as `--allow-downgrades`),
+  4. be a kind we know, with parameters of exactly the expected shape: at most 20 names, each a plain package name
+     (or a KB number for Windows updates), so nothing can smuggle in an option such as `--allow-downgrades`,
   5. never have been run before on this machine (the ids already handled are remembered).
 Anything else is refused and the refusal is reported to the server, so the dashboard shows why nothing happened.
 """
@@ -26,9 +26,12 @@ from agent.shared.config import AgentConfig
 
 log = logging.getLogger(__name__)
 
-ALLOWED_KINDS = frozenset({"upgrade_packages"})
+ALLOWED_KINDS = frozenset({"upgrade_packages", "install_windows_updates", "winget_upgrade"})
 MAX_PACKAGES = 20
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$")
+KB_RE = re.compile(r"^KB\d{4,9}$")
+# What each kind of job may name. A Windows update is named by KB number only; everything else by a plain package name.
+NAME_RULES = {"upgrade_packages": NAME_RE, "install_windows_updates": KB_RE, "winget_upgrade": NAME_RE}
 MAX_LIFETIME = timedelta(hours=24)
 CLOCK_SKEW = timedelta(minutes=5)
 SEEN_KEEP = 200
@@ -135,9 +138,11 @@ def verify(cfg: AgentConfig, payload: str, signature: str, *, now: datetime | No
     packages = params["packages"]
     if not isinstance(packages, list) or not packages or len(packages) > MAX_PACKAGES:
         raise Refused(f"a job must name between 1 and {MAX_PACKAGES} packages")
+    name_rule = NAME_RULES[kind]
     for name in packages:
-        if not isinstance(name, str) or not NAME_RE.match(name):
-            raise Refused(f"{str(name)[:40]!r} is not a plain package name")
+        if not isinstance(name, str) or not name_rule.match(name):
+            what = "a KB number such as KB5037771" if kind == "install_windows_updates" else "a plain package name"
+            raise Refused(f"{str(name)[:40]!r} is not {what}")
     if len(set(packages)) != len(packages):
         raise Refused("a package is named twice")
     job_id = body.get("job_id")

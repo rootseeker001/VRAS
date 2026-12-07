@@ -634,6 +634,13 @@ export const JOB_ACTIVE: JobStatus[] = [
   "approved",
   "running",
 ];
+export type JobKind =
+  "upgrade_packages" | "install_windows_updates" | "winget_upgrade";
+export const JOB_KIND_LABEL: Record<JobKind, string> = {
+  upgrade_packages: "Package upgrade",
+  install_windows_updates: "Windows updates",
+  winget_upgrade: "App upgrade (winget)",
+};
 export interface JobResult {
   summary: string;
   packages: { name: string; before: string | null; after: string | null }[];
@@ -644,7 +651,7 @@ export interface Job {
   id: string;
   agent_id: string;
   hostname: string;
-  kind: "upgrade_packages";
+  kind: JobKind;
   packages: string[];
   dry_run: boolean;
   status: JobStatus;

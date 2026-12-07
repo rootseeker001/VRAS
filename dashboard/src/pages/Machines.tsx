@@ -37,9 +37,11 @@ import {
   OS_FAMILY_LABELS,
   JOB_ACTIVE,
   type Job,
+  type JobKind,
   type Machine,
   type MachineUpdates,
   type OsFamily,
+  type PendingUpdate,
 } from "../lib/types";
 
 export function Machines() {
@@ -506,16 +508,23 @@ function WaitingUpdates({
   const [confirm, setConfirm] = useState(false);
   const [sent, setSent] = useState<Job | null>(null);
   const isLinux = machine.os_type === "linux";
+  const isWindows = machine.os_type === "windows";
   const jobs = useQuery({
     queryKey: ["jobs", org?.id, machine.agent_id],
     queryFn: () => api.jobs(machine.agent_id),
-    enabled: isAdmin && isLinux,
+    enabled: isAdmin && (isLinux || isWindows),
     refetchInterval: 30_000,
   });
   const latest = jobs.data?.items[0];
   const active = latest && JOB_ACTIVE.includes(latest.status) ? latest : null;
   const ask = useMutation({
-    mutationFn: (dry: boolean) => api.createJob(machine.agent_id, picked, dry),
+    mutationFn: (dry: boolean) =>
+      api.createJob(
+        machine.agent_id,
+        picked,
+        dry,
+        pickedKind ?? "upgrade_packages",
+      ),
     onSuccess: (job) => {
       setConfirm(false);
       setSent(job);
@@ -546,7 +555,28 @@ function WaitingUpdates({
   }
   const items = all ? u.items : u.items.slice(0, SHOWN_UPDATES);
   const windows = u.manager === "wua";
-  const canAsk = isAdmin && isLinux && machine.jobs_enabled && !windows;
+  // Linux: every item is a package. Windows: a KB number is a Windows update, repo "winget" is an app; one request
+  // can hold only one of the two, because they are installed by different tools.
+  const kindOf = (i: PendingUpdate): JobKind | null =>
+    !windows
+      ? "upgrade_packages"
+      : i.repo === "winget"
+        ? "winget_upgrade"
+        : /^KB\d{4,9}$/.test(i.name)
+          ? "install_windows_updates"
+          : null;
+  const kindByName = new Map(u.items.map((i) => [i.name, kindOf(i)]));
+  const pickedKinds = new Set(picked.map((n) => kindByName.get(n)));
+  const pickedKind =
+    picked.length > 0 && pickedKinds.size === 1
+      ? ([...pickedKinds][0] ?? null)
+      : null;
+  const mixed = pickedKinds.size > 1;
+  const canAsk =
+    isAdmin &&
+    (isLinux || isWindows) &&
+    machine.jobs_enabled &&
+    windows === isWindows;
   const toggle = (name: string) =>
     setPicked((p) =>
       p.includes(name) ? p.filter((x) => x !== name) : [...p, name],
@@ -568,7 +598,7 @@ function WaitingUpdates({
         <ul className="mt-2 divide-y divide-slate-100 text-sm">
           {items.map((i) => (
             <li key={`${i.name}/${i.arch ?? ""}`} className="py-1.5">
-              {canAsk && !active && (
+              {canAsk && !active && kindOf(i) !== null && (
                 <input
                   type="checkbox"
                   className="mr-2 align-middle"
@@ -598,7 +628,14 @@ function WaitingUpdates({
                   restart needed
                 </span>
               )}
-              {windows ? (
+              {windows && i.repo === "winget" ? (
+                <div className="text-xs text-slate-600">
+                  <span className="font-mono">{i.name}</span> ·{" "}
+                  {i.installed_version ? `${i.installed_version} → ` : "to "}
+                  <span className="font-mono">{i.available_version}</span> · app
+                  upgrade (winget)
+                </div>
+              ) : windows ? (
                 <div className="text-xs text-slate-600">
                   {i.title && i.name !== i.title && (
                     <span className="font-mono">{i.name}</span>
@@ -655,7 +692,7 @@ function WaitingUpdates({
           Only the first {u.items.length} of {u.total} are listed.
         </p>
       )}
-      {isAdmin && isLinux && !windows && (
+      {isAdmin && (isLinux || isWindows) && windows === isWindows && (
         <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm">
           <h4 className="font-semibold">Update now</h4>
           {!machine.jobs_enabled ? (
@@ -663,9 +700,13 @@ function WaitingUpdates({
               This machine has not been set up to take updates from VRAS. To
               allow it, run{" "}
               <code className="rounded bg-white px-1 font-mono text-xs">
-                sudo vras-agent allow-jobs
+                {isWindows
+                  ? ".\\install.ps1 -AllowJobs"
+                  : "sudo vras-agent allow-jobs"}
               </code>{" "}
-              on it (agent 0.6.0 or newer). It is off unless you do.
+              on it
+              {isWindows ? " as administrator" : ""} (agent 0.6.0 or newer on
+              Linux, 0.7.0 on Windows). It is off unless you do.
             </p>
           ) : active ? (
             <p className="mt-1 text-slate-700">
@@ -679,15 +720,14 @@ function WaitingUpdates({
           ) : (
             <>
               <p className="mt-1 text-slate-600">
-                Tick the updates to install, then ask. It only upgrades what you
-                tick (plus what those need), never restarts the machine, and
-                stops without changing anything if the update would install or
-                remove other packages, such as a new kernel.
+                {isWindows
+                  ? "Tick Windows updates (KB numbers) or apps to upgrade with winget, not both in one request, then ask. It only installs what you tick, never restarts the machine, and skips an update that needs someone to answer a question or accept a licence."
+                  : "Tick the updates to install, then ask. It only upgrades what you tick (plus what those need), never restarts the machine, and stops without changing anything if the update would install or remove other packages, such as a new kernel."}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button
                   className="btn-primary"
-                  disabled={picked.length === 0 || ask.isPending}
+                  disabled={picked.length === 0 || mixed || ask.isPending}
                   onClick={() => {
                     setSent(null);
                     setConfirm(true);
@@ -698,7 +738,7 @@ function WaitingUpdates({
                 </button>
                 <button
                   className="btn-secondary"
-                  disabled={picked.length === 0 || ask.isPending}
+                  disabled={picked.length === 0 || mixed || ask.isPending}
                   onClick={() => {
                     setSent(null);
                     ask.mutate(true);
@@ -706,6 +746,12 @@ function WaitingUpdates({
                 >
                   Preview only
                 </button>
+                {mixed && (
+                  <span role="alert" className="text-xs text-amber-800">
+                    Windows updates and apps are installed by different tools:
+                    tick one kind per request.
+                  </span>
+                )}
                 {picked.length >= MAX_PICKED && (
                   <span className="text-xs text-slate-500">
                     At most {MAX_PICKED} at a time.
@@ -735,7 +781,13 @@ function WaitingUpdates({
       )}
       {confirm && (
         <Modal
-          title="Update these packages now?"
+          title={
+            pickedKind === "install_windows_updates"
+              ? "Install these Windows updates now?"
+              : pickedKind === "winget_upgrade"
+                ? "Upgrade these apps now?"
+                : "Update these packages now?"
+          }
           onClose={() => {
             setConfirm(false);
             ask.reset();
@@ -743,7 +795,8 @@ function WaitingUpdates({
         >
           <p className="text-sm text-slate-700">
             <strong>{machine.display_name ?? machine.hostname}</strong> will be
-            asked to upgrade:
+            asked to{" "}
+            {pickedKind === "install_windows_updates" ? "install" : "upgrade"}:
           </p>
           <p className="mt-1 font-mono text-xs">{picked.join(" ")}</p>
           <p className="mt-2 text-sm text-slate-700">

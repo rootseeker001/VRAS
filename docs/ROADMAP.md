@@ -1,6 +1,6 @@
 # VRAS roadmap and build rules
 
-Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 13. Item 11 still needs its first test on a real Windows machine, item 12 its first daily sync, and item 13 its first run on a real Linux machine (see LAUNCH).
+Written 2026-12-06. Status: Phase 1 list **approved 2026-12-06**; built one item at a time, in order. Done so far: items 1 to 14. Items 11 and 14 still need their first test on a real Windows machine, item 12 its first daily sync, and item 13 its first run on a real Linux machine (see LAUNCH).
 
 ## Build rules (locked)
 
@@ -47,7 +47,7 @@ Effort is working days for one person, including tests and docs. "Agent" = needs
 | 11 | **Windows missing updates** **(done, phase 8m; needs a real-PC test)** | Agent queries the built-in Windows Update Agent (`Microsoft.Update.Session`, read-only) for uninstalled updates: KB, title, severity, CVE ids. Must be proven on a real Windows machine first | 5-7 | yes |
 | 12 | **Red Hat family fix data** **(done, phase 8n; needs a first sync)** | Distro errata for RHEL, Alma, Rocky (public feeds); follow the `distro_fixes` pattern so backported fixes stop showing as vulnerable. Store only CVEs we track. SUSE after | 7-10 | no |
 | 13 | **Job channel and Linux "update now"** **(done, phase 8o; needs a real-machine test)** | Agent polls the API (outbound only, no open ports). Signed jobs (Ed25519), allow-listed actions reusing the `remediation` name rules, opt-in per machine (set on the machine at install), admin-only, approval step, dry-run, result report, audit log | 7-10 | yes |
-| 14 | **Windows patch install** | Same channel: Windows Update Agent install, and `winget upgrade` for third-party apps (winget is free; behaviour as SYSTEM must be tested) | 7-10 | yes |
+| 14 | **Windows patch install** **(done, phase 8p; needs a real-PC test)** | Same channel, two new job kinds: `install_windows_updates` (named KB numbers, through the Windows Update Agent) and `winget_upgrade` (named winget ids, already-installed apps only). Same signing, opt-in (`install.ps1 -AllowJobs`), approval and expiry rules; a "VRAS Agent Jobs" scheduled task polls every 5 minutes as SYSTEM. Updates that need a user answer or an unaccepted licence are refused; never restarts. Also fixed: the 0.5.0/0.6.0 Windows .exe did not report waiting updates | 7-10 | yes |
 | 15 | **Maintenance windows, schedules, reboot control, retries** | Per group schedule evaluated by the API; the agent only receives jobs inside the window | 5 | yes |
 | 16 | **Policies, auto-approval and update rings** | Rings = groups (item 3). Roll out ring by ring; advance when the success rate is above a threshold | 7-10 | no |
 | 17 | **Software deployment and uninstall** | Job types for install or remove by package id (apt, dnf, winget, brew), from an allow-list the admin controls | 5 | yes |

@@ -75,9 +75,55 @@ const UPDATES: MachineUpdates = {
   })),
 };
 
+const WINDOWS_UPDATES: MachineUpdates = {
+  ...UPDATES,
+  manager: "wua",
+  total: 3,
+  items: [
+    {
+      name: "KB5037771",
+      arch: null,
+      installed_version: null,
+      available_version: "KB5037771",
+      security: true,
+      repo: null,
+      title: "2024-05 Cumulative Update",
+      clears: [],
+      related: 0,
+    },
+    {
+      name: "KB5039999",
+      arch: null,
+      installed_version: null,
+      available_version: "KB5039999",
+      security: false,
+      repo: null,
+      clears: [],
+      related: 0,
+    },
+    {
+      name: "Mozilla.Firefox",
+      arch: null,
+      installed_version: "120.0",
+      available_version: "121.0",
+      security: false,
+      repo: "winget",
+      title: "Mozilla Firefox",
+      clears: [],
+      related: 0,
+    },
+  ],
+};
+
 const createJob = vi.fn(
-  async (agent: string, pkgs: string[], dry: boolean): Promise<Job> =>
+  async (
+    agent: string,
+    pkgs: string[],
+    dry: boolean,
+    kind: Job["kind"] = "upgrade_packages",
+  ): Promise<Job> =>
     job({
+      kind,
       agent_id: agent,
       packages: pkgs,
       dry_run: dry,
@@ -97,10 +143,12 @@ vi.mock("../lib/api", () => ({
     groups: vi.fn(async () => []),
     machines: vi.fn(async () => ({ items: [machine()], total: 1 })),
     machineHardware: vi.fn(async () => null),
-    machineUpdates: vi.fn(async () => UPDATES),
+    machineUpdates: vi.fn(async () =>
+      osType === "windows" ? WINDOWS_UPDATES : UPDATES,
+    ),
     jobs: vi.fn(async () => ({ items: jobList, jobs_configured: true })),
     createJob: (...a: unknown[]) =>
-      createJob(...(a as [string, string[], boolean])),
+      createJob(...(a as [string, string[], boolean, Job["kind"]])),
     approveJob: (...a: unknown[]) => approveJob(...(a as [string])),
     rejectJob: (...a: unknown[]) => rejectJob(...(a as [string])),
     cancelJob: (...a: unknown[]) => cancelJob(...(a as [string])),
@@ -145,7 +193,12 @@ describe("asking for an update from Details", () => {
     expect(createJob).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByText("Save the request"));
     await waitFor(() =>
-      expect(createJob).toHaveBeenCalledWith("m1", ["openssl"], false),
+      expect(createJob).toHaveBeenCalledWith(
+        "m1",
+        ["openssl"],
+        false,
+        "upgrade_packages",
+      ),
     );
     expect(
       await within(dlg).findByText(/Approve it on the Jobs page/),
@@ -169,7 +222,12 @@ describe("asking for an update from Details", () => {
     fireEvent.click(await within(dlg).findByLabelText("Select vim"));
     fireEvent.click(within(dlg).getByText("Preview only"));
     await waitFor(() =>
-      expect(createJob).toHaveBeenCalledWith("m1", ["vim"], true),
+      expect(createJob).toHaveBeenCalledWith(
+        "m1",
+        ["vim"],
+        true,
+        "upgrade_packages",
+      ),
     );
     expect(await within(dlg).findByText(/Preview requested/)).toBeTruthy();
   });
@@ -190,18 +248,81 @@ describe("asking for an update from Details", () => {
     expect(within(dlg).queryByLabelText("Select openssl")).toBeNull();
   });
 
-  it("is not offered to viewers or on Windows", async () => {
+  it("is not offered to viewers", async () => {
     role = "viewer";
-    let dlg = await openDetails();
+    const dlg = await openDetails();
     await within(dlg).findByText("openssl");
     expect(within(dlg).queryByText("Update now")).toBeNull();
     expect(within(dlg).queryByLabelText("Select openssl")).toBeNull();
     cleanup();
-    role = "admin";
     osType = "windows";
-    dlg = await openDetails();
-    await within(dlg).findByText("openssl");
-    expect(within(dlg).queryByText("Update now")).toBeNull();
+    const win = await openDetails();
+    await within(win).findByText("2024-05 Cumulative Update");
+    expect(within(win).queryByText("Update now")).toBeNull();
+    expect(within(win).queryByLabelText("Select KB5037771")).toBeNull();
+  });
+});
+
+describe("Windows machines", () => {
+  beforeEach(() => {
+    osType = "windows";
+  });
+
+  it("asks for Windows updates by KB number", async () => {
+    const dlg = await openDetails();
+    fireEvent.click(await within(dlg).findByLabelText("Select KB5037771"));
+    fireEvent.click(within(dlg).getByLabelText("Select KB5039999"));
+    fireEvent.click(within(dlg).getByText(/Update selected now \(2\)/));
+    const confirm = (await screen.findAllByRole("dialog")).at(-1)!;
+    expect(
+      within(confirm).getByText(/Install these Windows updates/),
+    ).toBeTruthy();
+    fireEvent.click(within(confirm).getByText("Save the request"));
+    await waitFor(() =>
+      expect(createJob).toHaveBeenCalledWith(
+        "m1",
+        ["KB5037771", "KB5039999"],
+        false,
+        "install_windows_updates",
+      ),
+    );
+  });
+
+  it("asks for app upgrades through winget, showing versions", async () => {
+    const dlg = await openDetails();
+    expect(await within(dlg).findByText(/120\.0 → /)).toBeTruthy();
+    fireEvent.click(within(dlg).getByLabelText("Select Mozilla.Firefox"));
+    fireEvent.click(within(dlg).getByText("Preview only"));
+    await waitFor(() =>
+      expect(createJob).toHaveBeenCalledWith(
+        "m1",
+        ["Mozilla.Firefox"],
+        true,
+        "winget_upgrade",
+      ),
+    );
+  });
+
+  it("will not mix Windows updates and apps in one request", async () => {
+    const dlg = await openDetails();
+    fireEvent.click(await within(dlg).findByLabelText("Select KB5037771"));
+    fireEvent.click(within(dlg).getByLabelText("Select Mozilla.Firefox"));
+    expect(await within(dlg).findByRole("alert")).toBeTruthy();
+    expect(
+      (within(dlg).getByText(/Update selected now/) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (within(dlg).getByText("Preview only") as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("explains the Windows way to switch it on", async () => {
+    enabled = false;
+    const dlg = await openDetails();
+    expect(
+      await within(dlg).findByText(/install\.ps1 -AllowJobs/),
+    ).toBeTruthy();
   });
 });
 
@@ -274,6 +395,18 @@ describe("Jobs page", () => {
     expect(screen.getByText(/1\.0 → 2\.0/)).toBeTruthy();
     expect(screen.getByText(/needs a restart/)).toBeTruthy();
     expect(screen.getByText(/Setting up openssl/)).toBeTruthy();
+  });
+
+  it("labels the kind of request and says what a Windows job will do", async () => {
+    jobList = [
+      job({ kind: "install_windows_updates", packages: ["KB5037771"] }),
+    ];
+    renderPage("jobs");
+    expect(await screen.findByText("Windows updates")).toBeTruthy();
+    fireEvent.click(await screen.findByText("Approve"));
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByText(/will install/)).toBeTruthy();
+    expect(within(dlg).getByText(/accept a licence/)).toBeTruthy();
   });
 
   it("tells the admin when the server has no signing key", async () => {

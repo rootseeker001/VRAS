@@ -5,6 +5,9 @@ Nothing is downloaded or installed. The search contacts the machine's own update
 company's WSUS server), just like pressing "Check for updates", and can take a minute, so the agent asks at most
 every 6 hours and otherwise sends nothing (the server then keeps its last answer). `--dry-run` always looks.
 
+Apps winget says can be upgraded are added to the same list (marked repo "winget"); they are never counted as
+security updates because winget does not say.
+
 Definition updates (Defender signatures) and drivers are left out: they change daily or are not security fixes
 and would bury the updates that matter. Returns None when the search failed (offline, service stopped), so the
 server never records a false "nothing pending".
@@ -22,6 +25,7 @@ from pathlib import Path
 from agent.shared import config
 from agent.shared.pending import PendingUpdate, UpdatesInfo
 from agent.shared.proc import run_command
+from agent.windows import winget
 
 log = logging.getLogger(__name__)
 
@@ -138,6 +142,30 @@ def collect(force: bool = False) -> UpdatesInfo | None:
     except Exception:  # noqa: BLE001 - the package list is the job, updates are a bonus
         log.exception("could not read waiting Windows updates; continuing without them")
         return None
-    if info is not None and not force:
-        _remember(now)
+    if info is not None:
+        info = _with_winget(info)
+        if not force:
+            _remember(now)
     return info
+
+
+def _with_winget(info: UpdatesInfo) -> UpdatesInfo:
+    """Add apps winget can upgrade to the same list (repo = 'winget'). Any trouble just leaves them out."""
+    try:
+        exe = winget.find_winget()
+        rows = winget.list_upgrades(exe) if exe else None
+    except Exception:  # noqa: BLE001 - winget is a bonus; never lose the Windows Update answer over it
+        log.debug("could not read winget upgrades", exc_info=True)
+        return info
+    if not rows:
+        return info
+    seen = {item.name for item in info.items}
+    extra = [
+        PendingUpdate(
+            name=row.id, available_version=row.available or "update", installed_version=row.version or None,
+            security=False, repo="winget", title=row.name[:300] or None,
+        )
+        for row in rows[:200]
+        if row.id not in seen
+    ]  # fmt: skip
+    return UpdatesInfo(info.manager, [*info.items, *extra], security_known=info.security_known)

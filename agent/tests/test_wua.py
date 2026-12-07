@@ -183,3 +183,43 @@ def test_dry_run_forces_a_fresh_look_but_a_normal_run_does_not(monkeypatch, caps
     monkeypatch.setattr(runner.client, "submit_inventory", lambda *a, **k: {"snapshot_id": "s"})
     runner.main([lambda: pkgs], "windows", lambda: "Windows", argv=["run"], updates=collect)
     assert seen == [True, False]
+
+
+# ---- winget items alongside Windows Update (item 14) ----
+
+
+def test_winget_upgrades_are_added_to_the_waiting_list(monkeypatch):
+    from agent.shared.pending import PendingUpdate, UpdatesInfo
+    from agent.windows import winget
+    from agent.windows.collectors import updates
+
+    monkeypatch.setattr(winget, "find_winget", lambda: "winget.exe")
+    monkeypatch.setattr(winget, "list_upgrades", lambda exe: [winget.Row("Mozilla Firefox", "Mozilla.Firefox", "120.0", "121.0", "winget")])
+    info = updates._with_winget(UpdatesInfo("wua", [PendingUpdate("KB5037771", "KB5037771", security=True)]))
+    names = {i.name: i for i in info.items}
+    assert set(names) == {"KB5037771", "Mozilla.Firefox"}
+    ff = names["Mozilla.Firefox"]
+    assert (ff.repo, ff.installed_version, ff.available_version, ff.security, ff.title) == ("winget", "120.0", "121.0", False, "Mozilla Firefox")
+
+
+def test_winget_trouble_never_costs_the_windows_update_answer(monkeypatch):
+    from agent.shared.pending import PendingUpdate, UpdatesInfo
+    from agent.windows import winget
+    from agent.windows.collectors import updates
+
+    base = UpdatesInfo("wua", [PendingUpdate("KB1111", "KB1111")])
+    monkeypatch.setattr(winget, "find_winget", lambda: None)
+    assert updates._with_winget(base) is base
+    monkeypatch.setattr(winget, "find_winget", lambda: "w")
+
+    def boom(exe):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(winget, "list_upgrades", boom)
+    assert updates._with_winget(base) is base
+
+
+def test_the_windows_exe_entry_point_reports_updates_and_has_jobs():
+    import agent.entry_windows as entry  # noqa: F401 - importing proves the names exist
+    src = open(entry.__file__, encoding="utf-8").read()
+    assert "updates=updates.collect" in src and "jobs=JOBS" in src

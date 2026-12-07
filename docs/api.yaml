@@ -3927,6 +3927,14 @@ components:
           type: boolean
           title: Dry Run
           default: false
+        kind:
+          type: string
+          enum:
+          - upgrade_packages
+          - install_windows_updates
+          - winget_upgrade
+          title: Kind
+          default: upgrade_packages
       type: object
       required:
       - agent_id
@@ -3974,7 +3982,10 @@ components:
           title: Hostname
         kind:
           type: string
-          const: upgrade_packages
+          enum:
+          - upgrade_packages
+          - install_windows_updates
+          - winget_upgrade
           title: Kind
         packages:
           items:

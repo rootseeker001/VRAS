@@ -79,11 +79,12 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
-    title: "Update now (Linux, admins)",
+    title: "Update now (Linux and Windows, admins)",
     body: [
-      "Off unless someone runs sudo vras-agent allow-jobs on the machine (agent version 0.6.0 or newer). Then, in Machines, Details, tick the waiting updates and press Update selected now. Preview only asks the machine to work out what it would do and change nothing.",
+      "Off unless someone opts the machine in: sudo vras-agent allow-jobs on Linux (agent 0.6.0 or newer), or install.ps1 -AllowJobs as administrator on Windows (agent 0.7.0 or newer). Then, in Machines, Details, tick the waiting updates and press Update selected now. Preview only asks the machine to work out what it would do and change nothing.",
       "A request is only saved until an admin approves it on the Jobs page. With two or more admins in your organization, a different admin than the one who asked has to approve it. The machine picks an approved request up within about 5 to 10 minutes, upgrades only the packages you ticked (plus what they cannot work without), and reports the versions before and after.",
       "It never restarts the machine, and it stops without changing anything if the update would install a new package (such as a new kernel), remove something or touch more than 50 packages. Requests that nobody approves expire after 24 hours. Every step is in the audit log.",
+      "On Windows you tick either Windows updates (named by KB number) or apps that winget can upgrade, one kind per request. Windows updates that need someone to answer a question or accept a licence are skipped and say so. By opting a PC in you accept winget's package and source agreements for the upgrades it runs.",
     ],
   },
   {

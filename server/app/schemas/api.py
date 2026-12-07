@@ -848,15 +848,31 @@ PACKAGE_NAME_RE = r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$"
 MAX_JOB_PACKAGES = 20
 
 
+JobKind = Literal["upgrade_packages", "install_windows_updates", "winget_upgrade"]
+KB_NAME_RE = r"^KB\d{4,9}$"
+
+
 class JobCreate(BaseModel):
     agent_id: UUID
+    # What to act on: package names (Linux), KB numbers (Windows updates) or winget package ids (Windows apps).
     packages: list[Annotated[str, StringConstraints(pattern=PACKAGE_NAME_RE)]] = Field(min_length=1, max_length=MAX_JOB_PACKAGES)
-    dry_run: bool = False  # preview only: the machine simulates the upgrade and changes nothing
+    dry_run: bool = False  # preview only: the machine works out what it would do and changes nothing
+    kind: JobKind = "upgrade_packages"
 
     @field_validator("packages")
     @classmethod
     def _unique(cls, v: list[str]) -> list[str]:
         return list(dict.fromkeys(v))
+
+    @model_validator(mode="after")
+    def _names_fit_the_kind(self) -> "JobCreate":
+        import re
+
+        if self.kind == "install_windows_updates":
+            bad = [p for p in self.packages if not re.match(KB_NAME_RE, p)]
+            if bad:
+                raise ValueError("Windows updates are named by KB number, for example KB5037771")
+        return self
 
 
 class JobPackageResult(BaseModel):
@@ -895,7 +911,7 @@ class JobOut(BaseModel):
     id: UUID
     agent_id: UUID
     hostname: str
-    kind: Literal["upgrade_packages"]
+    kind: JobKind
     packages: list[str]
     dry_run: bool
     status: JobStatus

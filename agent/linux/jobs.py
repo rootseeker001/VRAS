@@ -136,6 +136,8 @@ def upgrade(
     which: Callable[[str], str | None] = shutil.which,
     reboot_flag: Path = Path("/var/run/reboot-required"),
 ) -> JobResult:
+    if spec.kind != "upgrade_packages":
+        return JobResult("failed", f"Refused: this is a Linux machine and cannot run a {spec.kind!r} job.")
     manager = package_manager(which)
     if manager is None:
         return JobResult("failed", "No supported package manager (apt, dnf or yum) was found on this machine.")
