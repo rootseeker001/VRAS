@@ -24,7 +24,9 @@ import { api } from "../lib/api";
 import { atLeast, saveBlob, timeAgo } from "../lib/format";
 import type {
   AdvisorySeverity,
+  PackageEcosystem,
   PackageItem,
+  PackageOrigin,
   PackageStatus,
   PackagesFilters,
 } from "../lib/types";
@@ -37,6 +39,20 @@ const STATUS_LABELS: Record<PackageStatus, string> = {
   unchecked: "Not checked yet",
   all: "All packages",
 };
+
+const ORIGIN_LABELS: Record<PackageOrigin, string> = {
+  all: "Installed and project files",
+  installed: "Installed on the machine",
+  project: "Project folders only",
+};
+
+const ECOSYSTEMS: { value: PackageEcosystem; label: string }[] = [
+  { value: "PyPI", label: "Python (PyPI)" },
+  { value: "npm", label: "JavaScript (npm)" },
+  { value: "Go", label: "Go" },
+  { value: "Maven", label: "Java (Maven)" },
+  { value: "crates.io", label: "Rust (crates.io)" },
+];
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -103,18 +119,35 @@ function Details({ item }: { item: PackageItem }) {
           </li>
         ))}
       </ul>
+      {item.projects.length > 0 && (
+        <div className="text-slate-600">
+          <p>Found in project files:</p>
+          <ul className="ml-4 list-disc font-mono text-xs">
+            {item.projects.map((p) => (
+              <li key={`${p.agent_id}${p.folder}`}>
+                {p.hostname}
+                {p.folder ? `: ${p.folder}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {item.machines.length > 0 && (
         <p className="text-slate-600">
           On:{" "}
           {item.machines.map((m, i) => (
             <Fragment key={m.agent_id}>
               {i > 0 && ", "}
-              <Link
-                className="text-sky-700 hover:underline"
-                to={`/software?agent_id=${m.agent_id}&source=pip`}
-              >
-                {m.hostname}
-              </Link>
+              {item.origins.includes("installed") ? (
+                <Link
+                  className="text-sky-700 hover:underline"
+                  to={`/software?agent_id=${m.agent_id}&source=${item.ecosystem === "npm" ? "npm" : "pip"}`}
+                >
+                  {m.hostname}
+                </Link>
+              ) : (
+                m.hostname
+              )}
             </Fragment>
           ))}
           {item.machine_count > item.machines.length &&
@@ -133,6 +166,8 @@ export function Packages() {
   const [params, setParams] = useSearchParams();
   const status = (params.get("status") ?? "vulnerable") as PackageStatus;
   const agentId = params.get("agent_id") ?? "";
+  const origin = (params.get("origin") ?? "all") as PackageOrigin;
+  const ecosystem = (params.get("ecosystem") ?? "") as PackageEcosystem | "";
   const [group, setGroup] = useGroupParam();
   const hasGroups = (useGroups().data?.length ?? 0) > 0;
   const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
@@ -164,6 +199,8 @@ export function Packages() {
 
   const filters: PackagesFilters = {
     status,
+    origin,
+    ecosystem,
     search: params.get("search") ?? "",
     agent_id: agentId,
     group_id: group,
@@ -226,7 +263,7 @@ export function Packages() {
     <>
       <PageHeader
         title="Packages"
-        subtitle="Python packages on your machines, checked against OSV.dev advisories for the exact installed version. Kept apart from Risks so library advisories never bury the operating-system updates that matter most."
+        subtitle="Libraries on your machines (Python and npm packages installed there, plus the libraries named in project folders an owner chose to share), checked against OSV.dev advisories for the exact version. Kept apart from Risks so library advisories never bury the operating-system updates that matter most."
         actions={
           <>
             {isAdmin && (
@@ -243,7 +280,7 @@ export function Packages() {
                 className="btn-secondary"
                 onClick={() => void downloadSbom()}
                 disabled={exporting}
-                title={`A CycloneDX software bill of materials for ${scopeLabel}, listing every installed package`}
+                title={`A CycloneDX software bill of materials for ${scopeLabel}, listing every package, including libraries from project folders`}
               >
                 {exporting ? "Preparing…" : "Download SBOM"}
               </button>
@@ -302,8 +339,18 @@ export function Packages() {
         </div>
       )}
 
+      {s && s.project_truncated > 0 && (
+        <p role="status" className="mb-3 text-sm text-amber-800">
+          {s.project_truncated === 1
+            ? "One machine has more libraries in its project folders than the agent sends"
+            : `${s.project_truncated} machines have more libraries in their project folders than the agent sends`}
+          , so some are not listed. Choose narrower folders with{" "}
+          <code>vras-agent scan-paths</code>.
+        </p>
+      )}
+
       <div
-        className={`card mb-4 grid gap-3 p-3 sm:grid-cols-2 ${hasGroups ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
+        className={`card mb-4 grid gap-3 p-3 sm:grid-cols-2 ${hasGroups ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}
       >
         <div>
           <label htmlFor="p-search" className="label">
@@ -312,7 +359,7 @@ export function Packages() {
           <input
             id="p-search"
             className="input"
-            placeholder="package, version or advisory"
+            placeholder="package, version, folder or advisory"
             maxLength={100}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -336,6 +383,43 @@ export function Packages() {
             {(Object.keys(STATUS_LABELS) as PackageStatus[]).map((k) => (
               <option key={k} value={k}>
                 {STATUS_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="p-origin" className="label">
+            Found
+          </label>
+          <select
+            id="p-origin"
+            className="input"
+            value={origin}
+            onChange={(e) =>
+              setParam("origin", e.target.value === "all" ? "" : e.target.value)
+            }
+          >
+            {(Object.keys(ORIGIN_LABELS) as PackageOrigin[]).map((k) => (
+              <option key={k} value={k}>
+                {ORIGIN_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="p-eco" className="label">
+            Language
+          </label>
+          <select
+            id="p-eco"
+            className="input"
+            value={ecosystem}
+            onChange={(e) => setParam("ecosystem", e.target.value)}
+          >
+            <option value="">All languages</option>
+            {ECOSYSTEMS.map((e) => (
+              <option key={e.value} value={e.value}>
+                {e.label}
               </option>
             ))}
           </select>
@@ -367,14 +451,16 @@ export function Packages() {
         <ErrorBox error={list.error} onRetry={() => void list.refetch()} />
       ) : data && data.items.length === 0 ? (
         s && s.packages === 0 ? (
-          <EmptyState title="No Python packages reported yet">
-            The agent lists the Python packages of each machine's system Python.
-            They appear here after a machine's next report.
+          <EmptyState title="No packages reported yet">
+            The agent lists the Python and npm packages installed on each
+            machine. To also check a project's own libraries, the machine's
+            owner can run <code>vras-agent scan-paths add FOLDER</code>. They
+            appear here after the machine's next report.
           </EmptyState>
         ) : status === "vulnerable" && s && s.unchecked === 0 && !search ? (
           <EmptyState title="No advisories found">
-            Every Python package version was checked and none has a known
-            advisory. Choose "All packages" to see the list.
+            Every package version was checked and none has a known advisory.
+            Choose "All packages" to see the list.
           </EmptyState>
         ) : (
           <EmptyState title="No packages match these filters">
@@ -402,14 +488,14 @@ export function Packages() {
                   {data.items.map((i) => (
                     <Fragment key={key(i)}>
                       <tr
-                        className={`${i.advisories.length ? "cursor-pointer hover:bg-slate-50" : ""}`}
+                        className={`${i.advisories.length || i.projects.length ? "cursor-pointer hover:bg-slate-50" : ""}`}
                         onClick={() =>
-                          i.advisories.length &&
+                          (i.advisories.length || i.projects.length) &&
                           setExpanded(expanded === key(i) ? null : key(i))
                         }
                       >
                         <td className="px-3 py-2">
-                          {i.advisories.length ? (
+                          {i.advisories.length || i.projects.length ? (
                             <button
                               className="text-left text-sky-700 hover:underline"
                               aria-expanded={expanded === key(i)}
@@ -423,6 +509,14 @@ export function Packages() {
                           <span className="ml-2 text-xs text-slate-400">
                             {i.ecosystem}
                           </span>
+                          {i.origins.includes("project") && (
+                            <span
+                              className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600"
+                              title="Named in a dependency file of a project folder the machine's owner chose"
+                            >
+                              project
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-2 font-mono text-xs">
                           {i.version}

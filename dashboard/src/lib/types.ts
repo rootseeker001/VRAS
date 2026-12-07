@@ -976,8 +976,13 @@ export interface PackageAdvisory {
   url: string;
 }
 
+export type PackageEcosystem = "PyPI" | "npm" | "Go" | "Maven" | "crates.io";
+export type PackageOrigin = "all" | "installed" | "project";
+
 export interface PackageItem {
-  ecosystem: "PyPI" | "npm";
+  ecosystem: PackageEcosystem;
+  origins: ("installed" | "project")[];
+  projects: { agent_id: string; hostname: string; folder: string }[];
   name: string;
   version: string;
   checked: boolean;
@@ -999,6 +1004,8 @@ export interface PackagesSummary {
   machines_affected: number;
   by_severity: Record<string, number>;
   last_checked_at: string | null;
+  project_machines: number;
+  project_truncated: number;
 }
 
 export interface PackagesPage {
@@ -1009,6 +1016,8 @@ export interface PackagesPage {
 
 export interface PackagesFilters {
   status: PackageStatus;
+  origin: PackageOrigin;
+  ecosystem: PackageEcosystem | "";
   search: string;
   agent_id: string;
   group_id: string;

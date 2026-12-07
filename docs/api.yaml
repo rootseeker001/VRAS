@@ -3221,8 +3221,8 @@ paths:
       tags:
       - Packages
       summary: List Packages
-      description: Python packages on your machines, with the OSV.dev advisories that affect the installed
-        version.
+      description: Language packages on your machines (installed, and listed in the project folders the
+        owners chose), with OSV.dev advisories.
       operationId: list_packages_api_v1_packages_get
       security:
       - HTTPBearer: []
@@ -3239,6 +3239,31 @@ paths:
           type: string
           default: vulnerable
           title: Status
+      - name: origin
+        in: query
+        required: false
+        schema:
+          enum:
+          - all
+          - installed
+          - project
+          type: string
+          default: all
+          title: Origin
+      - name: ecosystem
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - PyPI
+            - npm
+            - Go
+            - Maven
+            - crates.io
+            type: string
+          - type: 'null'
+          title: Ecosystem
       - name: search
         in: query
         required: false
@@ -5452,6 +5477,10 @@ components:
           - type: boolean
           - type: 'null'
           title: Reboot Enabled
+        projects:
+          anyOf:
+          - $ref: '#/components/schemas/ProjectsIn'
+          - type: 'null'
       type: object
       required:
       - packages
@@ -6497,7 +6526,24 @@ components:
           enum:
           - PyPI
           - npm
+          - Go
+          - Maven
+          - crates.io
           title: Ecosystem
+        origins:
+          items:
+            type: string
+            enum:
+            - installed
+            - project
+          type: array
+          title: Origins
+        projects:
+          items:
+            $ref: '#/components/schemas/PackageProject'
+          type: array
+          title: Projects
+          default: []
         name:
           type: string
           title: Name
@@ -6542,6 +6588,7 @@ components:
       type: object
       required:
       - ecosystem
+      - origins
       - name
       - version
       - checked
@@ -6564,6 +6611,24 @@ components:
       - agent_id
       - hostname
       title: PackageMachine
+    PackageProject:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+        folder:
+          type: string
+          title: Folder
+      type: object
+      required:
+      - agent_id
+      - hostname
+      - folder
+      title: PackageProject
     PackagesCheckOut:
       properties:
         asked:
@@ -6647,6 +6712,14 @@ components:
             format: date-time
           - type: 'null'
           title: Last Checked At
+        project_machines:
+          type: integer
+          title: Project Machines
+          default: 0
+        project_truncated:
+          type: integer
+          title: Project Truncated
+          default: 0
       type: object
       required:
       - packages
@@ -7117,6 +7190,68 @@ components:
       required:
       - url
       title: PortalOut
+    ProjectItemIn:
+      properties:
+        ecosystem:
+          type: string
+          enum:
+          - PyPI
+          - npm
+          - Go
+          - Maven
+          - crates.io
+          title: Ecosystem
+        name:
+          type: string
+          maxLength: 214
+          minLength: 1
+          pattern: ^@?[A-Za-z0-9][A-Za-z0-9._@/:+~-]*$
+          title: Name
+        version:
+          type: string
+          maxLength: 128
+          minLength: 1
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._+!~-]*$
+          title: Version
+        folder:
+          type: string
+          maxLength: 300
+          title: Folder
+          default: ''
+      type: object
+      required:
+      - ecosystem
+      - name
+      - version
+      title: ProjectItemIn
+    ProjectsIn:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ProjectItemIn'
+          type: array
+          maxItems: 3000
+          title: Items
+        files:
+          type: integer
+          maximum: 1000000.0
+          minimum: 0.0
+          title: Files
+          default: 0
+        truncated:
+          type: boolean
+          title: Truncated
+          default: false
+        skipped:
+          type: integer
+          maximum: 1000000.0
+          minimum: 0.0
+          title: Skipped
+          default: 0
+      type: object
+      title: ProjectsIn
+      description: What the agent read from the project folders its owner chose (agent 0.13.0). An empty
+        list is a real answer.
     RemediationExport:
       properties:
         items:

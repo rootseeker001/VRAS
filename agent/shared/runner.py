@@ -5,6 +5,7 @@
     vras-agent run --dry-run        collect and print JSON, upload nothing
     vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows, Mac); --allow-reboot also allows restarts, --allow-scripts also allows saved scripts
     vras-agent jobs                 ask the server for an approved job and run it (what the 5-minute timer calls)
+    vras-agent scan-paths add|remove|list|clear [FOLDER...]   choose project folders whose dependency files may be read (off by default)
 
 Exit codes: 0 ok | 1 error | 2 nothing collected | 3 server rejected credentials
 """
@@ -17,9 +18,10 @@ import logging
 import os
 import socket
 import sys
+from pathlib import Path
 from collections.abc import Callable, Sequence
 
-from agent.shared import client, config, jobs as jobs_mod
+from agent.shared import client, config, depfiles, jobs as jobs_mod
 from agent.shared.models import Package, clean
 from agent.shared.pending import UpdatesInfo
 from agent.shared.sysinfo import SystemInfo
@@ -86,6 +88,15 @@ def run_updates(collect: UpdatesCollector | None, *, force: bool = False) -> dic
     return info.to_dict() if info is not None else None
 
 
+def run_projects(paths: Sequence[str]) -> dict:
+    """The dependency files in the folders the owner opted in. Never allowed to stop the package upload."""
+    try:
+        return depfiles.scan(paths).to_dict()
+    except Exception:  # noqa: BLE001 - a bonus, like hardware
+        log.exception("dependency-file scan crashed; continuing without project dependencies")
+        return {"items": [], "files": 0, "truncated": False, "skipped": 0}
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="vras-agent")
     p.add_argument("-v", "--verbose", action="store_true")
@@ -102,6 +113,10 @@ def _parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="collect inventory and upload it")
     run.add_argument("--dry-run", action="store_true", help="print JSON instead of uploading")
+    run.add_argument(
+        "--scan-path", action="append", default=None, metavar="FOLDER",
+        help="with --dry-run: look for dependency files in this folder instead of the saved ones (can be repeated)",
+    )  # fmt: skip
 
     allow = sub.add_parser("allow-jobs", help="opt this machine in to (or out of) update-now jobs from the dashboard")
     allow.add_argument("--revoke", action="store_true", help="opt out again: forget the key and stop polling")
@@ -115,6 +130,10 @@ def _parser() -> argparse.ArgumentParser:
     )  # fmt: skip
 
     sub.add_parser("jobs", help="check for an approved job and run it")
+
+    scan = sub.add_parser("scan-paths", help="choose the project folders whose dependency files VRAS may read (off by default)")
+    scan.add_argument("action", choices=["add", "remove", "list", "clear"])
+    scan.add_argument("folders", nargs="*", help="project folder(s), the full path")
     return p
 
 
@@ -152,21 +171,73 @@ def _run(
     system = run_hardware(hardware)
     pending = run_updates(updates, force=args.dry_run or getattr(args, "force_updates", False))
     if args.dry_run:
+        paths = getattr(args, "scan_path", None)
+        if paths is None:
+            try:
+                paths = config.load().scan_paths
+            except config.ConfigError:
+                paths = []
         out: dict = {"packages": [p.to_dict() for p in packages]}
         if system:
             out["system"] = system
         if pending is not None:
             out["updates"] = pending
+        if paths:
+            out["projects"] = run_projects(paths)
         print(json.dumps(out, indent=2))
         return 0
     cfg = config.load()
     resp = client.submit_inventory(
         cfg, packages, system=system, updates=pending,
+        projects=run_projects(cfg.scan_paths),
         jobs_enabled=cfg.jobs_enabled if jobs is not None else None,
         job_level=JOB_LEVEL if jobs is not None else None,
         reboot_enabled=(cfg.allow_reboot and cfg.jobs_enabled) if jobs is not None else None,
     )  # fmt: skip
     log.info("Uploaded %d packages (snapshot %s)", len(packages), resp.get("snapshot_id", "?"))
+    return 0
+
+
+def _scan_paths(args) -> int:
+    cfg = config.load()
+    if args.action == "list":
+        if not cfg.scan_paths:
+            print("No project folders are chosen. VRAS reads no dependency files on this machine.")
+        for p in cfg.scan_paths:
+            print(p)
+        return 0
+    if not depfiles.is_privileged():
+        log.error("Run this as root (sudo) or from an elevated Administrator prompt: it changes the agent's configuration.")
+        return 1
+    if args.action == "clear":
+        cfg.scan_paths = []
+    elif not args.folders:
+        log.error("Name at least one project folder, for example: vras-agent scan-paths add /srv/app")
+        return 1
+    elif args.action == "add":
+        for raw in args.folders:
+            try:
+                folder = str(depfiles.check_path(raw))
+            except ValueError as exc:
+                log.error("%s", exc)
+                return 1
+            if folder not in cfg.scan_paths:
+                if len(cfg.scan_paths) >= depfiles.MAX_PATHS:
+                    log.error("At most %d project folders can be chosen.", depfiles.MAX_PATHS)
+                    return 1
+                cfg.scan_paths.append(folder)
+    else:  # remove
+        keep = {os.path.normcase(str(Path(f).expanduser())) for f in args.folders}
+        keep |= {os.path.normcase(str(Path(f).expanduser().resolve())) for f in args.folders}
+        cfg.scan_paths = [p for p in cfg.scan_paths if os.path.normcase(p) not in keep]
+    config.save(cfg)
+    if cfg.scan_paths:
+        log.info("VRAS may read these dependency files (requirements.txt, package-lock.json, go.sum, pom.xml and a few more) in:")
+        for p in cfg.scan_paths:
+            log.info("  %s", p)
+        log.info("The next report (within the hour) includes them. 'vras-agent run --dry-run' shows exactly what would be sent.")
+    else:
+        log.info("No project folders are chosen. The next report tells the server to forget this machine's project dependencies.")
     return 0
 
 
@@ -255,6 +326,8 @@ def main(
             return _register(args, os_type, os_version_fn)
         if args.command == "allow-jobs":
             return _allow_jobs(args, jobs, os_type)
+        if args.command == "scan-paths":
+            return _scan_paths(args)
         if args.command == "jobs":
             return _jobs(args, collectors, hardware, updates, jobs)
         return _run(args, collectors, hardware, updates, jobs)

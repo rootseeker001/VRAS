@@ -147,6 +147,7 @@ def submit_inventory(
     jobs_enabled: bool | None = None,
     job_level: int | None = None,
     reboot_enabled: bool | None = None,
+    projects: dict | None = None,
     *,
     collected_at: datetime | None = None,
     http: httpx.Client | None = None,
@@ -165,6 +166,8 @@ def submit_inventory(
         body["system"] = system
     if updates is not None:  # an empty list is an answer ("nothing pending"), so only None is left out
         body["updates"] = updates
+    if projects is not None:  # the owner's dependency files (an empty answer tells the server to forget old ones)
+        body["projects"] = projects
     if jobs_enabled is not None:  # Linux agents say whether their owner opted in to update-now jobs
         body["jobs_enabled"] = jobs_enabled
         if job_level is not None:

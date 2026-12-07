@@ -25,7 +25,7 @@ from app.schemas.api import (
 )
 from app.security import AGENT_TOKEN_PREFIX, hash_token, new_token
 from app.services.jobs import dispatch_processing
-from app.services.pipeline import ingest_inventory
+from app.services.pipeline import ingest_inventory, save_projects
 
 router = APIRouter(tags=["Agent"])
 log = logging.getLogger(__name__)
@@ -122,6 +122,8 @@ async def submit_inventory(
         await hardware.save(conn, agent.agent_id, agent.org_id, body.system)
     if body.updates is not None:
         await updates.save(conn, agent.agent_id, agent.org_id, body.updates)
+    if body.projects is not None:
+        await save_projects(conn, agent.agent_id, body.projects)
     if body.jobs_enabled is not None:
         await conn.execute(
             text("UPDATE agents SET jobs_enabled = :j, job_level = :l, reboot_enabled = :r, scripts_enabled = (scripts_enabled AND :j) WHERE id = :a"),

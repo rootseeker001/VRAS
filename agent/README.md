@@ -6,8 +6,8 @@ A small program that runs on each monitored machine, lists the installed softwar
 
 | Platform | Sources |
 |---|---|
-| Linux | `dpkg` (Debian/Ubuntu), `rpm` (RHEL/Fedora/SUSE), `pip` (system Python), running kernel version |
-| Windows | Registry "Uninstall" keys (64-bit and 32-bit views), OS build number |
+| Linux | `dpkg` (Debian/Ubuntu), `rpm` (RHEL/Fedora/SUSE), `pip` (system Python), `npm` (global packages, 0.13.0), running kernel version |
+| Windows | Registry "Uninstall" keys (64-bit and 32-bit views), `npm` (global packages, 0.13.0), OS build number |
 | macOS (0.11.0, jobs from 0.12.0) | Homebrew formulae and casks (`brew`), apps in /Applications (`app`, from Info.plist), Python packages; macOS's own version for the end-of-support label (not matched against CVEs) |
 
 From version 0.3.0 the agent also sends **system details** (manufacturer, model, serial number, processor, memory, disks, network card addresses, uptime, restart pending; Linux from `/proc` and `/sys`, Windows from PowerShell CIM and the registry). From version 0.4.0 on Linux it sends the **updates waiting** in apt, dnf or yum (names, installed and available versions, whether each is a security update). From version 0.5.0 on Windows it sends the updates waiting in **Windows Update** (KB number, title, Microsoft severity, restart needed, CVEs Microsoft lists), asking at most every 6 hours; it only reads, and never downloads, installs or hides an update. Both are read-only: the agent never runs `apt update`, and (unless update-now is switched on, below) installs and changes nothing; if either part fails the package list is still uploaded. `run --dry-run` prints exactly what would be sent, including the `system` and `updates` blocks.
@@ -25,7 +25,12 @@ vras-agent register --server https://HOST/api/v1     # once per machine (token v
 vras-agent run                                        # collect + upload (the timer/task calls this)
 vras-agent run --dry-run                              # collect and print JSON; uploads nothing
 vras-agent -v run                                     # verbose logging
+vras-agent scan-paths add /srv/myapp                  # opt in: read this project's dependency files (0.13.0)
+vras-agent scan-paths list|remove FOLDER|clear        # list needs no root; the others do
+vras-agent run --dry-run --scan-path /srv/myapp       # try a folder without saving it
 ```
+
+**Project dependency files (0.13.0, opt-in).** Nothing is read until the owner adds a folder (or installs with `--scan-path` / `-ScanPath`). The agent reads only `requirements*.txt` (exact `==` pins), `Pipfile.lock`, `poetry.lock`, `package-lock.json` (v1-v3), `go.sum`, `Cargo.lock` (registry crates) and `pom.xml` (fixed and simple `${property}` versions; DOCTYPE/entities refused), walking at most 6 levels and 100 files (5 MB each), never following symbolic links, skipping `node_modules`, `.git`, `vendor`, virtual environments and similar. It sends library names, versions and the folder, at most 3000 per machine, and never file contents. At most 20 folders, whole drives refused. npm global packages are read from the `package.json` files in the usual global `node_modules` folders; `npm` itself is never run.
 
 Exit codes: `0` ok, `1` error, `2` nothing collected, `3` server rejected credentials.
 

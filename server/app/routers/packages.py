@@ -1,4 +1,4 @@
-"""Language packages (Python, later npm) checked against OSV.dev, and the SBOM download. Kept apart from Risks on purpose."""
+"""Language packages (Python, npm, Go, Maven, Rust) checked against OSV.dev, and the SBOM download. Kept apart from Risks on purpose."""
 
 import json
 from typing import Literal
@@ -20,6 +20,8 @@ router = APIRouter(tags=["Packages"])
 @router.get("/packages", response_model=PackagesOut)
 async def list_packages(
     status: Literal["vulnerable", "clean", "unchecked", "all"] = "vulnerable",
+    origin: Literal["all", "installed", "project"] = "all",
+    ecosystem: Literal["PyPI", "npm", "Go", "Maven", "crates.io"] | None = None,
     search: str | None = Query(default=None, max_length=100),
     agent_id: UUID | None = None,
     group_id: UUID | None = None,
@@ -28,9 +30,10 @@ async def list_packages(
     org: OrgCtx = Depends(current_org),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> PackagesOut:
-    """Python packages on your machines, with the OSV.dev advisories that affect the installed version."""
+    """Language packages on your machines (installed, and listed in the project folders the owners chose), with OSV.dev advisories."""
     data = await packages.list_packages(
-        conn, org.org_id, agent_id=agent_id, group_id=group_id, status=status, search=search, limit=limit, offset=offset
+        conn, org.org_id, agent_id=agent_id, group_id=group_id, status=status, origin=origin, ecosystem=ecosystem,
+        search=search, limit=limit, offset=offset,
     )
     return PackagesOut(**data)
 

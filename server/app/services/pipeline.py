@@ -18,6 +18,7 @@ from app.config import Settings, get_settings
 from app.services import notifier, webhooks
 from app.services.cpe import parse_cpe23
 from app.services.distro import drop_fixed, find_entry, fixed_version, lookup_names, parse_distro
+from app.services.osv import normalize_name
 from app.services.matcher import (
     CpeRow,
     PackageRef,
@@ -89,6 +90,47 @@ async def ingest_inventory(
     )
     await conn.execute(text("UPDATE agents SET last_seen_at = NOW() WHERE id = :a"), {"a": agent_id})
     return IngestResult(snapshot_id=snapshot_id, packages_stored=len(unique))
+
+
+MAX_FOLDERS_KEPT = 3
+
+
+async def save_projects(conn: AsyncConnection, agent_id: UUID, projects) -> int:
+    """Replace what this machine reported from its chosen project folders (agent 0.13.0). Returns libraries stored.
+
+    Kept apart from installed_packages: these never become findings on the Risks page, they only feed the Packages page
+    and the SBOM. A library found in several folders is one row listing up to MAX_FOLDERS_KEPT of them.
+    """
+    merged: dict[tuple[str, str, str], list[str]] = {}
+    for item in projects.items:
+        key = (item.ecosystem, normalize_name(item.ecosystem, item.name), item.version)
+        folders = merged.setdefault(key, [])
+        if item.folder and item.folder not in folders and len(folders) < MAX_FOLDERS_KEPT:
+            folders.append(item.folder)
+    await conn.execute(text("DELETE FROM project_packages WHERE agent_id = :a"), {"a": agent_id})
+    if merged:
+        rows = [{"e": k[0], "n": k[1], "v": k[2], "f": f} for k, f in merged.items()]
+        await conn.execute(
+            text(
+                """INSERT INTO project_packages (agent_id, ecosystem, name, version, folders)
+                   SELECT CAST(:a AS uuid), x.e, x.n, x.v, x.f
+                   FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(e text, n text, v text, f text[])"""
+            ),
+            {"a": agent_id, "rows": json.dumps(rows)},
+        )
+    if merged or projects.files or projects.skipped or projects.truncated:
+        await conn.execute(
+            text(
+                """INSERT INTO project_scans (agent_id, scanned_at, files, libraries, truncated, skipped)
+                   VALUES (:a, now(), :f, :l, :t, :s)
+                   ON CONFLICT (agent_id) DO UPDATE SET scanned_at = now(), files = EXCLUDED.files,
+                       libraries = EXCLUDED.libraries, truncated = EXCLUDED.truncated, skipped = EXCLUDED.skipped"""
+            ),
+            {"a": agent_id, "f": projects.files, "l": len(merged), "t": projects.truncated, "s": projects.skipped},
+        )
+    else:  # nothing chosen, or nothing found: forget the machine
+        await conn.execute(text("DELETE FROM project_scans WHERE agent_id = :a"), {"a": agent_id})
+    return len(merged)
 
 
 # ------------------------------------------------------------------ matching + scoring

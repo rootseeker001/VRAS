@@ -17,6 +17,9 @@
 #   --allow-jobs         also switch on "update now" for this Mac (the same as running `vras-agent allow-jobs`
 #                        afterwards): an admin can then order approved Homebrew and Apple updates from the dashboard
 #   --allow-reboot       with --allow-jobs: also let such a job restart this Mac, after a 10 minute warning
+#   --scan-path FOLDER   (repeatable) let VRAS read the dependency files of one of your own projects in that folder
+#                        (requirements.txt, package-lock.json, go.sum, pom.xml ...) for the Packages page. Off unless
+#                        you name a folder; later: sudo vras-agent scan-paths add|remove|list|clear [FOLDER]
 #   (saved scripts are not available on Macs yet, so there is no --allow-scripts here)
 #
 # The agent is not signed with an Apple Developer certificate (that costs money), so macOS Gatekeeper would stop it if
@@ -40,6 +43,7 @@ VERSION=latest
 SRC=""
 ALLOW_JOBS=0
 ALLOW_REBOOT=0
+SCAN_PATHS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --update-only) MODE=update ;;
@@ -48,6 +52,7 @@ while [ $# -gt 0 ]; do
     --binary) [ $# -ge 2 ] || { echo "--binary needs a file path" >&2; exit 1; }; SRC="$2"; shift ;;
     --allow-jobs) ALLOW_JOBS=1 ;;
     --allow-reboot) ALLOW_REBOOT=1 ;;
+    --scan-path) [ $# -ge 2 ] || { echo "--scan-path needs a folder" >&2; exit 1; }; SCAN_PATHS+=("$2"); shift ;;
     --allow-scripts)
       echo "Saved scripts are not available on macOS yet (--allow-jobs and --allow-reboot are)." >&2; exit 1 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -124,6 +129,9 @@ echo "Installed: $("$BIN" --version)"
 if [ "$MODE" = install ]; then
   # The org token goes in the environment, not the command line, so it never shows in `ps` for other users.
   VRAS_ORG_TOKEN="$VRAS_ORG_TOKEN" "$BIN" register --server "$VRAS_SERVER"
+  for folder in ${SCAN_PATHS[@]+"${SCAN_PATHS[@]}"}; do
+    "$BIN" scan-paths add "$folder" || echo "Could not add $folder; fix the message above, then run: sudo $BIN scan-paths add $folder" >&2
+  done
 fi
 
 mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOG")"

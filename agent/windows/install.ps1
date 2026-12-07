@@ -17,6 +17,10 @@
             Add -AllowScripts to also let an administrator run a SAVED SCRIPT here (one that a second admin approved
             and that is approved again as a job). A script can do anything SYSTEM can, so this is a separate switch.
             Off by default; run -AllowJobs again without -AllowScripts to turn it off.
+  Projects: -ScanPath C:\src\myapp (more than one allowed, e.g. -ScanPath 'C:\a','C:\b') lets VRAS read the dependency
+            files of your own projects in those folders (requirements.txt, package-lock.json, go.sum, pom.xml and a
+            few more) for the Packages page. Off unless you name a folder. Later:
+            & "$env:ProgramFiles\VRAS\vras-agent.exe" scan-paths add|remove|list|clear [FOLDER]
   Remove  : -Uninstall deletes the scheduled tasks, the program and the saved credentials from this machine.
             (Delete the machine in the VRAS dashboard too, so its token stops working.)
 
@@ -53,7 +57,8 @@ param(
     [switch]$AllowJobs,
     [switch]$AllowReboot,
     [switch]$AllowScripts,
-    [switch]$RevokeJobs
+    [switch]$RevokeJobs,
+    [string[]]$ScanPath
 )
 $ErrorActionPreference = "Stop"
 # Windows PowerShell 5.1 negotiates old TLS versions unless told otherwise; GitHub needs 1.2.
@@ -153,6 +158,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Registration failed (exit code $LASTEXITCODE)." }
 } finally {
     Remove-Item Env:VRAS_ORG_TOKEN -ErrorAction SilentlyContinue
+}
+
+foreach ($folder in $ScanPath) {
+    & $exe scan-paths add $folder
+    if ($LASTEXITCODE -ne 0) { Write-Warning "Could not add $folder as a project folder (see the message above)." }
 }
 
 # The config folder holds the agent token: restrict it to SYSTEM and Administrators.

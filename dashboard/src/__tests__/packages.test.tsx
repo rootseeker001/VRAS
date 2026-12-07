@@ -9,6 +9,8 @@ let page: PackagesPage;
 
 const item = (over: Partial<PackageItem> = {}): PackageItem => ({
   ecosystem: "PyPI",
+  origins: ["installed"],
+  projects: [],
   name: "PyYAML",
   version: "5.3",
   checked: true,
@@ -44,6 +46,8 @@ const make = (
     machines_affected: 3,
     by_severity: { CRITICAL: 1 },
     last_checked_at: new Date().toISOString(),
+    project_machines: 0,
+    project_truncated: 0,
     ...over,
   },
   total: items.length,
@@ -206,11 +210,57 @@ describe("Packages page", () => {
     expect(await screen.findByText("No advisories found")).toBeInTheDocument();
   });
 
-  it("says when no Python packages have been reported", async () => {
+  it("says when no packages have been reported", async () => {
     page = make([], { packages: 0, checked: 0, unchecked: 0, vulnerable: 0 });
     show();
     expect(
-      await screen.findByText("No Python packages reported yet"),
+      await screen.findByText("No packages reported yet"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows where a project library was found and filters by origin and language", async () => {
+    page = make(
+      [
+        item({
+          ecosystem: "Go",
+          name: "github.com/gorilla/mux",
+          version: "1.8.0",
+          origins: ["project"],
+          projects: [{ agent_id: "m1", hostname: "web-01", folder: "/srv/go" }],
+        }),
+      ],
+      { project_machines: 1 },
+    );
+    show();
+    expect(await screen.findByText("project")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByLabelText("Advisories for github.com/gorilla/mux 1.8.0"),
+    );
+    expect(await screen.findByText("web-01: /srv/go")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Found"), {
+      target: { value: "project" },
+    });
+    await waitFor(() =>
+      expect(packages.mock.calls.at(-1)![0]).toMatchObject({
+        origin: "project",
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Language"), {
+      target: { value: "Go" },
+    });
+    await waitFor(() =>
+      expect(packages.mock.calls.at(-1)![0]).toMatchObject({
+        origin: "project",
+        ecosystem: "Go",
+      }),
+    );
+  });
+
+  it("warns when an agent had to cut a machine's project list", async () => {
+    page = make([item()], { project_truncated: 2 });
+    show();
+    expect(
+      await screen.findByText(/2 machines have more libraries/),
     ).toBeInTheDocument();
   });
 

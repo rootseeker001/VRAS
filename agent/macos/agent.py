@@ -10,11 +10,12 @@ import sys
 
 from agent.macos import jobs as mac_jobs
 from agent.macos.collectors import apps, brew, hardware, pip, system, updates
+from agent.shared import npmglobal
 from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
 
 # Order matters: brew runs first because it records which apps the casks installed, so apps can skip them.
-COLLECTORS = [brew.collect, apps.collect, pip.collect]
+COLLECTORS = [brew.collect, apps.collect, pip.collect, npmglobal.collect]
 JOBS = JobsSupport(
     executor=mac_jobs.execute,
     install_timer=mac_jobs.install_timer,

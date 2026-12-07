@@ -3,7 +3,7 @@
 #
 #   sudo VRAS_SERVER=https://your-app.onrender.com/api/v1 \
 #        VRAS_ORG_TOKEN=vras_org_xxxxxxxx \
-#        ./install.sh [--allow-jobs [--allow-reboot] [--allow-scripts]] [path/to/vras-agent]
+#        ./install.sh [--allow-jobs [--allow-reboot] [--allow-scripts]] [--scan-path FOLDER ...] [path/to/vras-agent]
 #
 # What it does: installs the binary, registers this machine, and schedules an
 # hourly inventory run with a systemd timer (random 0-5 min delay so a fleet
@@ -21,6 +21,10 @@
 # --allow-scripts (with --allow-jobs) also lets an administrator run a SAVED SCRIPT here, one that a second admin
 # approved and that is approved again as a job. A script can do anything root can, so this is a separate switch. Off by
 # default; run allow-jobs again without it to turn it off.
+#
+# --scan-path FOLDER (repeatable) lets VRAS read the dependency files of one of your own projects in that folder
+# (requirements.txt, package-lock.json, go.sum, pom.xml and a few more) so the Packages page can check them. Off unless
+# you name a folder; add or remove folders later with:  sudo vras-agent scan-paths add|remove|list|clear [FOLDER]
 set -euo pipefail
 
 : "${VRAS_SERVER:?Set VRAS_SERVER to the API base URL, e.g. https://host/api/v1}"
@@ -31,15 +35,18 @@ command -v systemctl >/dev/null || { echo "systemd is required." >&2; exit 1; }
 ALLOW_JOBS=0
 ALLOW_REBOOT=0
 ALLOW_SCRIPTS=0
+SCAN_PATHS=()
 ARGS=()
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --allow-jobs) ALLOW_JOBS=1 ;;
     --allow-reboot) ALLOW_REBOOT=1 ;;
     --allow-scripts) ALLOW_SCRIPTS=1 ;;
-    -*) echo "Unknown option: $arg" >&2; exit 1 ;;
-    *) ARGS+=("$arg") ;;
+    --scan-path) [ $# -ge 2 ] || { echo "--scan-path needs a folder" >&2; exit 1; }; SCAN_PATHS+=("$2"); shift ;;
+    -*) echo "Unknown option: $1" >&2; exit 1 ;;
+    *) ARGS+=("$1") ;;
   esac
+  shift
 done
 
 SRC="${ARGS[0]:-./vras-agent}"
@@ -51,6 +58,11 @@ install -m 0755 "$SRC" "$BIN"
 # The org token is passed via the environment, not the command line,
 # so it never shows up in `ps` for other users.
 VRAS_ORG_TOKEN="$VRAS_ORG_TOKEN" "$BIN" register --server "$VRAS_SERVER"
+
+# Project folders are chosen before the first report so it already includes them.
+for folder in ${SCAN_PATHS[@]+"${SCAN_PATHS[@]}"}; do
+  "$BIN" scan-paths add "$folder" || echo "Could not add $folder; fix the message above, then run: sudo vras-agent scan-paths add $folder" >&2
+done
 
 cat > /etc/systemd/system/vras-agent.service <<'EOF'
 [Unit]

@@ -40,7 +40,7 @@ MAX_FETCH_PER_RUN = 300  # advisory detail requests in one run
 FETCH_PARALLEL = 5
 VULN_REFRESH_DAYS = 14
 MAX_CHECK_NOW = 300  # versions one "Check now" press may ask about
-ECOSYSTEM_FOR_SOURCE = {"pip": "PyPI", "npm": "npm"}
+ECOSYSTEMS = ("PyPI", "npm", "Go", "Maven", "crates.io")  # PyPI and npm come from installed software, all five from project files
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
 
 _PYPI_SEP = re.compile(r"[-_.]+")
@@ -120,7 +120,7 @@ def parse_vuln(doc: dict) -> dict | None:
     for aff in doc.get("affected") or []:
         pkg = aff.get("package") or {}
         eco, name = pkg.get("ecosystem"), pkg.get("name")
-        if eco not in ("PyPI", "npm") or not isinstance(name, str):
+        if eco not in ECOSYSTEMS or not isinstance(name, str):
             continue
         for rng in aff.get("ranges") or []:
             for event in rng.get("events") or []:
@@ -233,12 +233,18 @@ async def fetch_vulns(ids: list[str], *, transport=None, resolver=None) -> dict[
 # ------------------------------------------------------------------ which versions to ask about
 
 _IN_USE = """
-    SELECT DISTINCT CASE p.install_source WHEN 'pip' THEN 'PyPI' ELSE 'npm' END AS ecosystem,
-           CASE WHEN p.install_source = 'pip' THEN lower(regexp_replace(btrim(p.name), '[-_.]+', '-', 'g'))
-                ELSE btrim(p.name) END AS name,
-           p.version
-    FROM installed_packages p JOIN agents a ON a.id = p.agent_id
-    WHERE p.install_source IN ('pip', 'npm') AND a.is_active {org}
+    SELECT DISTINCT u.ecosystem, u.name, u.version FROM (
+        SELECT CASE p.install_source WHEN 'pip' THEN 'PyPI' ELSE 'npm' END AS ecosystem,
+               CASE WHEN p.install_source = 'pip' THEN lower(regexp_replace(btrim(p.name), '[-_.]+', '-', 'g'))
+                    ELSE btrim(p.name) END AS name,
+               p.version
+        FROM installed_packages p JOIN agents a ON a.id = p.agent_id
+        WHERE p.install_source IN ('pip', 'npm') AND a.is_active {org}
+        UNION
+        SELECT j.ecosystem, j.name, j.version
+        FROM project_packages j JOIN agents a ON a.id = j.agent_id
+        WHERE a.is_active {org}
+    ) u
 """
 
 

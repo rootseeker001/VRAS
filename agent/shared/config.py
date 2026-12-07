@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 
@@ -33,6 +33,9 @@ class AgentConfig:
     # Also set by the owner ("allow-jobs --allow-scripts", agent 0.10.0): an approved job may run a saved script on this
     # machine. A separate switch because a script can do anything. Cleared whenever allow-jobs is run without the flag.
     allow_scripts: bool = False
+    # Folders of the owner's own projects whose dependency files may be read (agent 0.13.0, 'vras-agent scan-paths add').
+    # Empty unless the owner chose some; nothing outside these folders is ever looked at.
+    scan_paths: list[str] = field(default_factory=list)
 
 
 def default_path() -> Path:
@@ -77,6 +80,7 @@ def load(path: Path | None = None) -> AgentConfig:
             job_public_key=str(data.get("job_public_key", "")),
             allow_reboot=bool(data.get("allow_reboot", False)),
             allow_scripts=bool(data.get("allow_scripts", False)),
+            scan_paths=[p for p in data.get("scan_paths", []) if isinstance(p, str)][:20],
         )
     except KeyError as exc:
         raise ConfigError(f"Agent config at {path} is missing {exc}") from exc

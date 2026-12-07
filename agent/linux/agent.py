@@ -10,10 +10,11 @@ import sys
 
 from agent.linux import jobs as linux_jobs
 from agent.linux.collectors import dpkg, hardware, pip, rpm, system, updates
+from agent.shared import npmglobal
 from agent.shared.jobs import JobsSupport
 from agent.shared.runner import main
 
-COLLECTORS = [dpkg.collect, rpm.collect, pip.collect, system.collect]
+COLLECTORS = [dpkg.collect, rpm.collect, pip.collect, npmglobal.collect, system.collect]
 JOBS = JobsSupport(
     executor=linux_jobs.execute,
     install_timer=linux_jobs.install_timer,

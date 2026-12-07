@@ -340,7 +340,7 @@ export const api = {
   packages: (f: PackagesFilters) =>
     request<PackagesPage>(
       "GET",
-      `/packages${buildQuery({ status: f.status, search: f.search, agent_id: f.agent_id, group_id: f.group_id, limit: f.page_size, offset: (f.page - 1) * f.page_size })}`,
+      `/packages${buildQuery({ status: f.status, origin: f.origin === "all" ? "" : f.origin, ecosystem: f.ecosystem, search: f.search, agent_id: f.agent_id, group_id: f.group_id, limit: f.page_size, offset: (f.page - 1) * f.page_size })}`,
     ),
   checkPackages: () =>
     request<PackagesCheckResult>("POST", "/packages/check", {}),

@@ -38,6 +38,22 @@ class PackageIn(BaseModel):
     install_source: InstallSource = "manual"
 
 
+class ProjectItemIn(BaseModel):
+    ecosystem: Literal["PyPI", "npm", "Go", "Maven", "crates.io"]
+    name: str = Field(min_length=1, max_length=214, pattern=r"^@?[A-Za-z0-9][A-Za-z0-9._@/:+~-]*$")
+    version: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._+!~-]*$")
+    folder: str = Field(default="", max_length=300)
+
+
+class ProjectsIn(BaseModel):
+    """What the agent read from the project folders its owner chose (agent 0.13.0). An empty list is a real answer."""
+
+    items: list[ProjectItemIn] = Field(default_factory=list, max_length=3000)
+    files: int = Field(default=0, ge=0, le=1_000_000)
+    truncated: bool = False
+    skipped: int = Field(default=0, ge=0, le=1_000_000)
+
+
 class InventorySubmitRequest(BaseModel):
     packages: list[PackageIn] = Field(min_length=1, max_length=10000)
     collected_at: datetime | None = None
@@ -46,6 +62,7 @@ class InventorySubmitRequest(BaseModel):
     jobs_enabled: bool | None = None  # the machine owner opted in to update-now jobs; agents before 0.6.0 do not send it
     job_level: int | None = Field(default=None, ge=1, le=9)  # 2 = understands windows, restarts and retries (0.8.0)
     reboot_enabled: bool | None = None  # the owner allowed update jobs to restart the machine (0.8.0)
+    projects: ProjectsIn | None = None  # libraries in chosen project folders; agents before 0.13.0 do not send it
 
 
 class InventorySubmitResponse(BaseModel):
@@ -1356,8 +1373,16 @@ class PackageMachine(BaseModel):
     hostname: str
 
 
+class PackageProject(BaseModel):
+    agent_id: UUID
+    hostname: str
+    folder: str
+
+
 class PackageItem(BaseModel):
-    ecosystem: Literal["PyPI", "npm"]
+    ecosystem: Literal["PyPI", "npm", "Go", "Maven", "crates.io"]
+    origins: list[Literal["installed", "project"]]  # installed on the machine, and/or found in a project folder
+    projects: list[PackageProject] = []  # where project copies were found (the first few)
     name: str
     version: str
     checked: bool
@@ -1379,6 +1404,8 @@ class PackagesSummary(BaseModel):
     machines_affected: int
     by_severity: dict[str, int]  # packages by their worst advisory
     last_checked_at: datetime | None = None
+    project_machines: int = 0  # machines that report project folders
+    project_truncated: int = 0  # ... of which the agent had to cut the list
 
 
 class PackagesOut(BaseModel):

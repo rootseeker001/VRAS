@@ -1,6 +1,7 @@
 """The Packages page (language packages checked against OSV.dev) and the CycloneDX software bill of materials (SBOM).
 
-Packages page: only pip (and, from the next agent release, npm) packages. Kept apart from Risks, Overview, alerts and
+Packages page: pip and npm packages installed on the machines, plus (opt-in, agent 0.13.0) the libraries named in the
+dependency files of project folders the machine owner chose (Python, npm, Go, Maven, Rust). Kept apart from Risks, Overview, alerts and
 Actions on purpose, so that a long list of library advisories never drowns the operating-system updates that matter most.
 
 SBOM: every package of the chosen machine, group or organization as a CycloneDX 1.5 document with package URLs (purls),
@@ -25,6 +26,8 @@ from app.services.groups import add_group_filter, require_group
 
 SEV_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "UNKNOWN": 0}
 MAX_MACHINES_LISTED = 10
+MAX_FOLDERS_LISTED = 5
+ORIGINS = ("all", "installed", "project")
 MAX_PAGE = 200
 STATUSES = ("vulnerable", "clean", "unchecked", "all")
 OSV_URL = "https://osv.dev/vulnerability/"
@@ -59,28 +62,62 @@ async def list_packages(
     agent_id: UUID | None = None,
     group_id: UUID | None = None,
     status: str = "vulnerable",
+    origin: str = "all",
+    ecosystem: str | None = None,
     search: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> dict:
     where, params = await _scope(conn, org_id, agent_id, group_id)
-    rows = (
+    installed = []
+    if origin in ("all", "installed"):
+        installed = (
+            await conn.execute(
+                text(
+                    """SELECT p.install_source, p.name, p.version, a.id AS agent_id, COALESCE(a.display_name, a.hostname) AS hostname
+                       FROM installed_packages p JOIN agents a ON a.id = p.agent_id
+                       WHERE p.install_source IN ('pip', 'npm') AND """
+                    + " AND ".join(where)
+                ),
+                params,
+            )
+        ).all()
+    from_projects = []
+    if origin in ("all", "project"):
+        from_projects = (
+            await conn.execute(
+                text(
+                    """SELECT j.ecosystem, j.name, j.version, j.folders, a.id AS agent_id, COALESCE(a.display_name, a.hostname) AS hostname
+                       FROM project_packages j JOIN agents a ON a.id = j.agent_id WHERE """
+                    + " AND ".join(where)
+                ),
+                params,
+            )
+        ).all()
+    scans = (
         await conn.execute(
             text(
-                """SELECT p.install_source, p.name, p.version, a.id AS agent_id, COALESCE(a.display_name, a.hostname) AS hostname
-                   FROM installed_packages p JOIN agents a ON a.id = p.agent_id
-                   WHERE p.install_source IN ('pip', 'npm') AND """
+                """SELECT count(*) AS machines, count(*) FILTER (WHERE s.truncated) AS cut
+                   FROM project_scans s JOIN agents a ON a.id = s.agent_id WHERE """
                 + " AND ".join(where)
             ),
             params,
         )
-    ).all()
+    ).one()
     groups: dict[tuple[str, str, str], dict] = {}
-    for r in rows:
+    for r in installed:
         eco = "PyPI" if r.install_source == "pip" else "npm"
         key = (eco, osv.normalize_name(eco, r.name), r.version)
-        g = groups.setdefault(key, {"name": r.name.strip(), "machines": {}})
+        g = groups.setdefault(key, {"name": r.name.strip(), "machines": {}, "origins": set(), "projects": []})
         g["machines"][r.agent_id] = r.hostname
+        g["origins"].add("installed")
+    for r in from_projects:
+        key = (r.ecosystem, osv.normalize_name(r.ecosystem, r.name), r.version)
+        g = groups.setdefault(key, {"name": r.name.strip(), "machines": {}, "origins": set(), "projects": []})
+        g["machines"][r.agent_id] = r.hostname
+        g["origins"].add("project")
+        for folder in r.folders or [""]:
+            g["projects"].append({"agent_id": r.agent_id, "hostname": r.hostname, "folder": folder})
 
     advisories: dict[tuple[str, str, str], list[dict]] = {}
     checked: dict[tuple[str, str, str], datetime] = {}
@@ -135,6 +172,8 @@ async def list_packages(
         items.append(
             {
                 "ecosystem": key[0],
+                "origins": sorted(g["origins"]),
+                "projects": sorted(g["projects"], key=lambda p: (p["hostname"].lower(), p["folder"]))[:MAX_FOLDERS_LISTED],
                 "name": g["name"],
                 "version": key[2],
                 "checked": key in checked,
@@ -158,6 +197,8 @@ async def list_packages(
         "by_severity": {s: sum(1 for i in items if i["top_severity"] == s) for s in SEV_RANK if s != "UNKNOWN"}
         | {"UNKNOWN": sum(1 for i in items if i["top_severity"] == "UNKNOWN")},
         "last_checked_at": max(checked.values(), default=None),
+        "project_machines": scans.machines,
+        "project_truncated": scans.cut,
     }
 
     if status == "vulnerable":
@@ -166,8 +207,10 @@ async def list_packages(
         items = [i for i in items if i["checked"] and not i["advisories"]]
     elif status == "unchecked":
         items = [i for i in items if not i["checked"]]
+    if ecosystem:
+        items = [i for i in items if i["ecosystem"] == ecosystem]
     for term in (search or "").lower().split()[:5]:
-        items = [i for i in items if term in i["name"].lower() or term in i["version"].lower() or any(term in a["id"].lower() or any(term in al.lower() for al in a["aliases"]) for a in i["advisories"])]
+        items = [i for i in items if term in i["name"].lower() or term in i["version"].lower() or any(term in p["folder"].lower() for p in i["projects"]) or any(term in a["id"].lower() or any(term in al.lower() for al in a["aliases"]) for a in i["advisories"])]
     items.sort(
         key=lambda i: (
             -SEV_RANK.get(i["top_severity"] or "", -1),
@@ -217,19 +260,38 @@ def _enc(part: str) -> str:
     return quote(part, safe="")
 
 
-def purl_for(install_source: str, name: str, version: str, os_version: str | None = None) -> str | None:
-    """A package URL (https://github.com/package-url/purl-spec) for packages that have one, else None."""
+def purl_for_ecosystem(ecosystem: str, name: str, version: str) -> str | None:
+    """A package URL for a library of one of the OSV ecosystems (names as OSV spells them)."""
     name = name.strip()
-    if install_source == "pip":
+    if ecosystem == "PyPI":
         return f"pkg:pypi/{_enc(osv.normalize_name('PyPI', name))}@{_enc(version)}"
-    if install_source == "npm":
+    if ecosystem == "npm":
         if name.startswith("@") and "/" in name:
             scope, _, rest = name.partition("/")
             return f"pkg:npm/{_enc(scope)}/{_enc(rest)}@{_enc(version)}"
         return f"pkg:npm/{_enc(name)}@{_enc(version)}"
+    if ecosystem == "Go":  # namespace is the path before the last slash; go.sum versions were stored without the v
+        namespace, _, last = name.rpartition("/")
+        v = version if version.startswith("v") else f"v{version}"
+        path = "/".join(_enc(part) for part in namespace.split("/")) + "/" if namespace else ""
+        return f"pkg:golang/{path}{_enc(last)}@{_enc(v)}"
+    if ecosystem == "Maven" and ":" in name:
+        group, _, artifact = name.partition(":")
+        return f"pkg:maven/{_enc(group)}/{_enc(artifact)}@{_enc(version)}"
+    if ecosystem == "crates.io":
+        return f"pkg:cargo/{_enc(name)}@{_enc(version)}"
+    return None
+
+
+def purl_for(install_source: str, name: str, version: str, os_version: str | None = None) -> str | None:
+    """A package URL (https://github.com/package-url/purl-spec) for packages that have one, else None."""
+    if install_source == "pip":
+        return purl_for_ecosystem("PyPI", name, version)
+    if install_source == "npm":
+        return purl_for_ecosystem("npm", name, version)
     if install_source in ("dpkg", "rpm"):
         kind = "deb" if install_source == "dpkg" else "rpm"
-        return f"pkg:{kind}/{distro_namespace(install_source, os_version)}/{_enc(name)}@{_enc(version)}"
+        return f"pkg:{kind}/{distro_namespace(install_source, os_version)}/{_enc(name.strip())}@{_enc(version)}"
     return None
 
 
@@ -277,6 +339,18 @@ async def build_sbom(
         )
     ).all()
 
+    project_rows = (
+        await conn.execute(
+            text(
+                """SELECT j.ecosystem, j.name, j.version, j.folders, j.agent_id
+                   FROM project_packages j JOIN agents a ON a.id = j.agent_id WHERE """
+                + " AND ".join(where)
+                + " ORDER BY j.name, j.version, j.ecosystem"
+            ),
+            params,
+        )
+    ).all()
+
     components: dict[str, dict] = {}
     ref_of_pkg: dict[UUID, str] = {}
     machines_of: dict[str, set] = {}
@@ -303,6 +377,25 @@ async def build_sbom(
             if src in ("pip", "npm"):
                 eco = "PyPI" if src == "pip" else "npm"
                 keys_by_ref[ref] = (eco, osv.normalize_name(eco, p.name), p.version)
+
+    for j in project_rows:
+        purl = purl_for_ecosystem(j.ecosystem, j.name, j.version)
+        ref = purl or f"{j.ecosystem}:{j.name}@{j.version}"
+        machines_of.setdefault(ref, set()).add(j.agent_id)
+        if ref not in components:
+            comp = {
+                "type": "library",
+                "bom-ref": ref,
+                "name": j.name,
+                "version": j.version,
+                "properties": [{"name": "vras:source", "value": "project"}],
+            }
+            if purl:
+                comp["purl"] = purl
+            components[ref] = comp
+        elif not any(p["name"] == "vras:source" and p["value"] == "project" for p in components[ref]["properties"]):
+            components[ref]["properties"].append({"name": "vras:source", "value": "project"})
+        keys_by_ref[ref] = (j.ecosystem, osv.normalize_name(j.ecosystem, j.name), j.version)
 
     oses: dict[str, dict] = {}
     for m in machines:

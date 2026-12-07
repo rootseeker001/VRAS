@@ -55,7 +55,7 @@ class FakeOsv:
                 return webhooks.HttpResult(status=503, body=b"")
             results = []
             for q in payload["queries"]:
-                assert q["package"]["ecosystem"] in ("PyPI", "npm")
+                assert q["package"]["ecosystem"] in ("PyPI", "npm", "Go", "Maven", "crates.io")
                 ids = self.hits.get((q["package"]["name"], q["version"]), [])
                 results.append({"vulns": [{"id": i, "modified": "2024-01-01T00:00:00Z"} for i in ids]} if ids else {})
             return webhooks.HttpResult(status=200, body=json.dumps({"results": results}).encode())
@@ -240,7 +240,7 @@ async def test_page_lists_vulnerable_packages_worst_first_with_fixes(client, db,
     page = await call(client, admin, "GET", "/packages", 200)
     assert page["summary"] == {
         "packages": 4, "checked": 4, "unchecked": 0, "vulnerable": 2, "advisories": 3, "exploited": 1, "machines_affected": 2,
-        "by_severity": {"CRITICAL": 1, "HIGH": 0, "MEDIUM": 1, "LOW": 0, "UNKNOWN": 0}, "last_checked_at": page["summary"]["last_checked_at"],
+        "by_severity": {"CRITICAL": 1, "HIGH": 0, "MEDIUM": 1, "LOW": 0, "UNKNOWN": 0}, "last_checked_at": page["summary"]["last_checked_at"], "project_machines": 0, "project_truncated": 0,
     }
     assert page["summary"]["last_checked_at"]
     assert page["total"] == 2
