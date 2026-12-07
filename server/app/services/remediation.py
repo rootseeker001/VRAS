@@ -11,6 +11,8 @@ from urllib.parse import urlsplit
 
 # deb / rpm / pip names: letters, digits and + . _ : - only. No spaces, quotes, ; & | $ ` or newlines.
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._:-]{0,99}$")
+# Homebrew names: lower-case letters, digits and + . _ - @ (openssl@3, python@3.12, gcc@13)
+_SAFE_BREW = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._@-]{0,99}$")
 # npm allows a scope: @scope/name
 _SAFE_NPM = re.compile(r"^(?:@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*$")
 # Windows display names have spaces and brackets ("Mozilla Firefox (x64 en-US)"); they go inside double quotes.
@@ -37,6 +39,9 @@ def fix_command(
     elif install_source == "npm":
         if _SAFE_NPM.fullmatch(name):
             return f"npm install {name}@latest"
+    elif install_source == "brew":
+        if _SAFE_BREW.fullmatch(name):
+            return f"brew upgrade {name}"
     elif install_source in ("registry", "wmi"):
         if _SAFE_WIN_NAME.fullmatch(name):
             return f'winget upgrade --name "{name}"'

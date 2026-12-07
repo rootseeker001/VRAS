@@ -1,9 +1,10 @@
 name: Agent release
 
 # Publishes the agent as a GitHub Release when you push a tag named agent-vX.Y.Z (X.Y.Z must equal
-# agent/shared/version.py). The release holds: vras-agent.exe (Windows), vras-agent-linux, install.ps1,
-# install.sh and SHA256SUMS. install.ps1 downloads from "latest" and checks the hash, so a new release
-# reaches new installs and `install.ps1 -UpdateOnly` straight away.
+# agent/shared/version.py). The release holds: vras-agent.exe (Windows), vras-agent-linux, vras-agent-macos-arm64
+# (Apple silicon), vras-agent-macos-x86_64 (Intel Macs), install.ps1, install.sh, install-macos.sh and SHA256SUMS.
+# install.ps1 and install-macos.sh download from "latest" and check the hash, so a new release reaches new installs
+# and `install.ps1 -UpdateOnly` / `install-macos.sh --update-only` straight away.
 #
 #   git tag agent-v0.2.0 && git push origin agent-v0.2.0
 
@@ -23,6 +24,8 @@ jobs:
         include:
           - { os: ubuntu-latest,  name: vras-agent-linux,   entry: agent/entry_linux.py,   out: vras-agent }
           - { os: windows-latest, name: vras-agent-windows, entry: agent/entry_windows.py, out: vras-agent.exe }
+          - { os: macos-15,       name: vras-agent-macos-arm64,  entry: agent/entry_macos.py, out: vras-agent }
+          - { os: macos-15-intel, name: vras-agent-macos-x86_64, entry: agent/entry_macos.py, out: vras-agent }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,8 +50,14 @@ jobs:
       - name: Build (Windows)
         if: runner.os == 'Windows'
         run: pyinstaller --onefile --name vras-agent --paths . --version-file version_info.txt ${{ matrix.entry }}
+      # Apple silicon refuses to run a program with no signature at all; an ad-hoc one (no certificate, no cost) is enough.
+      - name: Ad-hoc sign (macOS)
+        if: runner.os == 'macOS'
+        run: codesign --force --sign - dist/vras-agent && codesign -dv dist/vras-agent
       - name: Smoke test the binary
         shell: bash
+        env:
+          VRAS_SKIP_UPDATE_CHECK: "1"  # Mac only: do not wait for Apple's update servers on a build machine
         run: |
           dist/${{ matrix.out }} --version
           dist/${{ matrix.out }} run --dry-run > dry-run.json
@@ -77,15 +86,17 @@ jobs:
           mkdir release
           cp artifacts/vras-agent-windows/vras-agent.exe release/vras-agent.exe
           cp artifacts/vras-agent-linux/vras-agent release/vras-agent-linux
-          cp agent/windows/install.ps1 agent/linux/install.sh release/
+          cp artifacts/vras-agent-macos-arm64/vras-agent release/vras-agent-macos-arm64
+          cp artifacts/vras-agent-macos-x86_64/vras-agent release/vras-agent-macos-x86_64
+          cp agent/windows/install.ps1 agent/linux/install.sh agent/macos/install-macos.sh release/
           cd release
-          sha256sum vras-agent.exe vras-agent-linux install.ps1 install.sh > SHA256SUMS
+          sha256sum vras-agent.exe vras-agent-linux vras-agent-macos-arm64 vras-agent-macos-x86_64 install.ps1 install.sh install-macos.sh > SHA256SUMS
           cat SHA256SUMS
       # A signed statement from GitHub that these exact files were built by this workflow from this commit.
       # Check one with: gh attestation verify vras-agent.exe --repo rootseeker001/VRAS
       - uses: actions/attest-build-provenance@v2
         with:
-          subject-path: "release/vras-agent.exe, release/vras-agent-linux"
+          subject-path: "release/vras-agent.exe, release/vras-agent-linux, release/vras-agent-macos-arm64, release/vras-agent-macos-x86_64"
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

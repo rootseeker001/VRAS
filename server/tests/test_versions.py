@@ -19,6 +19,9 @@ from app.services.versions import compare_versions, dpkg_compare, upstream_versi
         ("5.15.0-91-generic", "manual", "5.15.0"),
         ("1.1.1k", "manual", "1.1.1k"),
         ("10.0.19041.1", "registry", "10.0.19041.1"),
+        ("3.2.1_1", "brew", "3.2.1"),
+        ("1.1.1w", "brew", "1.1.1w"),
+        ("126.0.6478.127", "app", "126.0.6478.127"),
     ],
 )
 def test_upstream_version(raw, source, expected):

@@ -146,7 +146,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..028). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-028.
+Files in `server/migrations/` run in order (001..029). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-029.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.
@@ -201,11 +201,19 @@ Failures never break a request: a refused send is logged (`SMTP e-mail failed ..
 - Over the limit after a downgrade: machines are never deleted; the organization just cannot add more until it is under the Free limit.
 - Limits of this first version: one paid plan (Pro) with monthly and yearly prices, flat per organization (not per machine), no free trial, no coupons in the app (Paddle discounts work in its checkout), upgrades between prices happen in Paddle's portal.
 
-## Releasing the agent (Windows and Linux)
+## macOS agent (item 19, agent 0.11.0, migration 029)
+- **What changed on the server**: two CHECK constraints widened (migration 029): `installed_packages.install_source` also allows `brew` and `app`; `machine_update_checks.manager` also allows `softwareupdate`. `lifecycle.py` has a macOS table (`MACOS`: release number to the estimated date security updates stop, i.e. when the release three newer ships in mid-September; Apple publishes no dates, so **review each September**). The matcher treats `app` like Windows programs and `brew` like pip (a trailing `@3` or `@3.12` is also tried without it); `upstream_version` strips Homebrew's `_N` revision; `fix_command` gives `brew upgrade NAME` for `brew` and nothing for `app`. macOS itself is never reported as a package.
+- **Agent**: `agent/macos/` (collectors for Homebrew, apps, Python, hardware, updates; `brewctl.py`; `install-macos.sh`), entry point `agent/entry_macos.py`. Runs as root from `/Library/LaunchDaemons/com.vras.agent.plist` (hourly, `RunAtLoad`), config in `/etc/vras/agent.json`, log in `/var/log/vras-agent.log`. **Homebrew refuses to run as root**, so every brew call is `sudo -n -u <owner of the brew program> -H /usr/bin/env HOMEBREW_NO_AUTO_UPDATE=1 ...`; a Homebrew owned by root is skipped. The agent never runs `brew update` (so *outdated* is as fresh as the owner's last update).
+- **Check on a Mac**: `sudo /usr/local/bin/vras-agent run --dry-run` prints exactly what would be sent. `sudo launchctl print system/com.vras.agent` shows the schedule; `sudo launchctl kickstart -k system/com.vras.agent` runs it now. Server side: `select a.hostname, i.install_source, count(*) from installed_packages i join agents a on a.id = i.agent_id where a.os_type = 'macos' group by 1, 2;`
+- **Builds**: the *Agent release* and *Agent CI* workflows build `vras-agent-macos-arm64` on `macos-15` and `vras-agent-macos-x86_64` on `macos-15-intel`, ad-hoc sign them (`codesign --force --sign -`: Apple silicon will not run an unsigned program; no certificate is needed for that) and smoke-test them with `VRAS_SKIP_UPDATE_CHECK=1` so the build does not wait for Apple's servers. **GitHub is retiring Intel Mac runners (planned for August 2027):** when `macos-15-intel` goes away, drop that matrix entry and say so in the dashboard text, or build Intel on an Apple silicon runner under Rosetta.
+- **Gatekeeper**: the programs are not notarized (needs a paid Apple Developer account). `install-macos.sh` downloads with curl (no quarantine mark) and runs `xattr -d com.apple.quarantine` anyway. A person who downloads the binary with a browser will see a block until they clear it the same way or right-click Open. Notarizing is part of the code-signing decision at launch.
+- **Known limits**: tested with captured sample output and a stand-in Mac for the installer, not on a real Mac yet (LAUNCH step 1i). Binaries are built on macOS 15 and may not start on much older macOS. Casks that report version `latest` are skipped; apps without a version are skipped; Mac App Store apps are listed like any other app.
+
+## Releasing the agent (Windows, Linux and Mac)
 The agent is published as a GitHub Release so new installs and updates always download a build that was made in a clean environment and checked.
 1. Change `__version__` in `agent/shared/version.py` (for example `0.2.1`), commit and push to `main`; wait for CI to be green.
-2. Tag and push: `git tag agent-v0.2.1` then `git push origin agent-v0.2.1`. The *Agent release* workflow tests, builds both binaries on their own OS, runs each one (`--version`, then a real `run --dry-run`), writes `SHA256SUMS`, records a GitHub build attestation and publishes the release. It refuses to run if the tag and `version.py` disagree.
-3. Check the release page lists `vras-agent.exe`, `vras-agent-linux`, `install.ps1`, `install.sh`, `SHA256SUMS`.
+2. Tag and push: `git tag agent-v0.2.1` then `git push origin agent-v0.2.1`. The *Agent release* workflow tests, builds the four binaries on their own OS, runs each one (`--version`, then a real `run --dry-run`), writes `SHA256SUMS`, records a GitHub build attestation and publishes the release. It refuses to run if the tag and `version.py` disagree.
+3. Check the release page lists `vras-agent.exe`, `vras-agent-linux`, `vras-agent-macos-arm64`, `vras-agent-macos-x86_64`, `install.ps1`, `install.sh`, `install-macos.sh`, `SHA256SUMS`.
 4. New Windows installs (the dashboard command) use `releases/latest`; existing machines update with `install.ps1 -UpdateOnly` (add `-Version 0.2.1` to pin).
 5. Verify a download yourself: `gh attestation verify vras-agent.exe --repo rootseeker001/VRAS`, or compare `Get-FileHash vras-agent.exe` with `SHA256SUMS`.
 Windows warnings: the `.exe` is not code-signed yet, so SmartScreen can show "unknown publisher". Real fix = an Authenticode certificate; see the *Windows code signing* note in `agent/README.md`.

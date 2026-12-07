@@ -3,7 +3,10 @@
 A bundled table, checked against https://endoflife.date on 2026-12-06 (and, for older releases, the
 vendors' published dates). "Ends on" is the end of security updates from the normal channel:
 Ubuntu's standard support (not paid ESM), Debian LTS, Red Hat's maintenance phase (not paid ELS),
-Microsoft's end of servicing (not paid ESU). Update the table when a new release appears or a date moves.
+Microsoft's end of servicing (not paid ESU). Apple publishes no dates: for macOS the table uses Apple's
+long-standing habit of patching the latest three releases, so a release is counted as ended when the release
+three newer than it ships (mid-September each year); those dates are estimates and the dashboard says so.
+Update the table when a new release appears or a date moves.
 
 Unknown systems (rolling distributions, Windows long-term-servicing editions, releases newer than this
 table) return None: we say nothing rather than guess.
@@ -27,6 +30,8 @@ WINDOWS_SERVER = {
     "2016": D("2027-01-12"), "2019": D("2029-01-09"), "2022": D("2031-10-14"), "2025": D("2034-11-14"),
 }  # fmt: skip
 SERVER_BUILDS = {7601: "2008 R2", 9200: "2012", 9600: "2012 R2", 14393: "2016", 17763: "2019", 20348: "2022", 26100: "2025"}
+# macOS: security updates stop when the release three newer ships (estimates, except where it has already happened)
+MACOS = {12: D("2024-09-16"), 13: D("2025-09-15"), 14: D("2026-09-14"), 15: D("2027-09-15"), 26: D("2028-09-15"), 27: D("2029-09-15")}
 WINDOWS_10_END = D("2025-10-14")  # every Windows 10 release except the long-term-servicing editions
 # Windows 11 by build: (name, Home/Pro end, Enterprise/Education end)
 WINDOWS_11 = {
@@ -81,6 +86,14 @@ def _linux(text: str, today: date) -> dict | None:
     return None
 
 
+def _macos(os_version: str, today: date) -> dict | None:
+    m = re.search(r"(\d+)(?:\.\d+)*", os_version)
+    if not m:
+        return None
+    major = int(m[1])
+    return _versioned(MACOS, major, lambda v: f"macOS {v}", today)
+
+
 def _windows(os_version: str, os_name: str | None, os_build: str | None, edition: str | None, today: date) -> dict | None:
     blob = " ".join(x for x in (os_name, os_version) if x)
     m = re.search(r"\b10\.0\.(\d{4,5})\b", f"{os_build or ''} {os_version}")
@@ -123,4 +136,7 @@ def check(
         return _windows(os_version or "", os_name, os_build, os_edition, today)
     if os_type == "linux":
         return _linux(os_name or os_version or "", today) or (_linux(os_version, today) if os_version else None)
+    if os_type == "macos":
+        # the system details (os_name) are refreshed every report; os_version is only what the machine said at sign-up
+        return _macos(os_name or os_version or "", today)
     return None

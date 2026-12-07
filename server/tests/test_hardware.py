@@ -69,6 +69,12 @@ async def hw(client, user, agent_id, expect=200):
         ("windows", "Windows 11 (10.0.26100)", {"os_edition": "Core"}, "Windows 11 24H2", "2026-10-13", "ended"),
         ("windows", "Windows 11 (10.0.26100)", {"os_edition": "Enterprise"}, "Windows 11 24H2", "2027-10-12", "supported"),
         ("windows", "Windows 11 (10.0.26200)", {"os_edition": "Professional"}, "Windows 11 25H2", "2027-10-12", "supported"),
+        ("macos", "macOS 15.1", {}, "macOS 15", "2027-09-15", "supported"),
+        ("macos", "macOS 14.7.2", {}, "macOS 14", "2026-09-14", "ended"),
+        ("macos", "macOS 26.0.1", {}, "macOS 26", "2028-09-15", "supported"),
+        ("macos", "macOS 12.7", {}, "macOS 12", "2024-09-16", "ended"),
+        ("macos", "macOS 10.15.7", {}, "macOS 10", None, "ended"),  # Catalina and older
+        ("macos", "macOS 14.1", {"os_name": "macOS 15.2"}, "macOS 15", "2027-09-15", "supported"),  # upgraded since sign-up
     ],
 )  # fmt: skip
 def test_support_dates(os_type, version, kwargs, name, ends, status):
@@ -95,7 +101,8 @@ def test_a_release_ending_within_six_months_is_flagged_as_ending_soon():
         ("windows", "Windows 10 (10.0.19044)", {"os_edition": "IoTEnterpriseS"}),
         ("windows", "Windows 11 (10.0.99999)", {}),  # newer than the table
         ("windows", "Windows 10", {}),  # no build number
-        ("macos", "macOS 14", {}),
+        ("macos", "macOS 99.1", {}),  # newer than the table
+        ("macos", "macOS", {}),  # no version number
     ],
 )
 def test_unknown_systems_get_no_verdict(os_type, version, kwargs):

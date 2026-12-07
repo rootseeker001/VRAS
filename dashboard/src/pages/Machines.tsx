@@ -335,7 +335,7 @@ export function Machines() {
 }
 
 function AddMachine({ onClose }: { onClose: () => void }) {
-  const [os, setOs] = useState<"linux" | "windows">("linux");
+  const [os, setOs] = useState<"linux" | "windows" | "macos">("linux");
   const gen = useMutation({ mutationFn: api.createOrgToken });
   const token = gen.data?.org_token;
   const expires = gen.data
@@ -344,6 +344,8 @@ function AddMachine({ onClose }: { onClose: () => void }) {
 
   const linux = `sudo VRAS_SERVER=${API_URL} \\\n     VRAS_ORG_TOKEN=${token ?? "…"} \\\n     bash ./agent/linux/install.sh ./vras-agent`;
   const windows = `Invoke-WebRequest -UseBasicParsing ${AGENT_RELEASE_URL}/install.ps1 -OutFile install.ps1\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\install.ps1 -Server ${API_URL} -OrgToken ${token ?? "…"}`;
+
+  const macos = `curl -fsSL ${AGENT_RELEASE_URL}/install-macos.sh -o install-macos.sh\nsudo VRAS_SERVER=${API_URL} \\\n     VRAS_ORG_TOKEN=${token ?? "…"} \\\n     bash ./install-macos.sh`;
 
   return (
     <Modal title="Add a machine" onClose={onClose}>
@@ -378,7 +380,7 @@ function AddMachine({ onClose }: { onClose: () => void }) {
             aria-label="Operating system"
             className="flex gap-1 rounded-md bg-slate-100 p-1 text-sm"
           >
-            {(["linux", "windows"] as const).map((o) => (
+            {(["linux", "windows", "macos"] as const).map((o) => (
               <button
                 key={o}
                 role="tab"
@@ -386,14 +388,28 @@ function AddMachine({ onClose }: { onClose: () => void }) {
                 className={`flex-1 rounded px-3 py-1.5 font-medium ${os === o ? "bg-white shadow-sm" : "text-slate-600"}`}
                 onClick={() => setOs(o)}
               >
-                {o === "linux" ? "Linux" : "Windows (Administrator PowerShell)"}
+                {o === "linux"
+                  ? "Linux"
+                  : o === "windows"
+                    ? "Windows (Administrator PowerShell)"
+                    : "Mac (Terminal)"}
               </button>
             ))}
           </div>
           <CopyBlock
             label="Run on the machine"
-            text={os === "linux" ? linux : windows}
+            text={os === "linux" ? linux : os === "windows" ? windows : macos}
           />
+          {os === "macos" && (
+            <p className="text-xs text-slate-600">
+              Works on Apple silicon and Intel Macs (it picks the right one and
+              checks the download&apos;s SHA-256). The agent is not signed with
+              an Apple certificate, so run it with this installer rather than
+              opening a browser download. It only reads: Homebrew packages,
+              apps, hardware and waiting updates. &quot;Update now&quot; for
+              Macs comes later.
+            </p>
+          )}
           {token && <CopyBlock label="Token only" text={token} />}
           <p className="text-xs text-slate-600">
             Token expires {expires}. Treat it like a password: anyone who has it
@@ -569,14 +585,15 @@ function WaitingUpdates({
         <h3 className="text-sm font-semibold">Waiting updates</h3>
         <p className="mt-1 text-sm text-slate-600">
           Not reported. Waiting updates come from agent version 0.4.0 or newer
-          on Debian, Ubuntu and Red Hat family Linux machines, and from 0.5.0 or
-          newer on Windows.
+          on Debian, Ubuntu and Red Hat family Linux machines, from 0.5.0 or
+          newer on Windows, and from 0.11.0 or newer on Macs.
         </p>
       </section>
     );
   }
   const items = all ? u.items : u.items.slice(0, SHOWN_UPDATES);
   const windows = u.manager === "wua";
+  const mac = u.manager === "softwareupdate";
   // Linux: every item is a package. Windows: a KB number is a Windows update, repo "winget" is an app; one request
   // can hold only one of the two, because they are installed by different tools.
   const kindOf = (i: PendingUpdate): JobKind | null =>
@@ -613,7 +630,9 @@ function WaitingUpdates({
         <span className="text-slate-500">
           {windows
             ? `Checked ${timeAgo(u.checked_at)} with Windows Update (about every 6 hours; drivers and Defender definition updates are not listed).`
-            : `Checked ${timeAgo(u.checked_at)} with ${u.manager}, from the package lists the machine already has.`}
+            : mac
+              ? `Checked ${timeAgo(u.checked_at)} with Apple Software Update and Homebrew (about every 6 hours). Apple does not say which updates are security fixes, and Homebrew's list is only as fresh as its last "brew update".`
+              : `Checked ${timeAgo(u.checked_at)} with ${u.manager}, from the package lists the machine already has.`}
         </span>
       </p>
       {items.length > 0 && (
@@ -633,7 +652,7 @@ function WaitingUpdates({
                 />
               )}
               <span className="font-medium">
-                {windows && i.title ? i.title : i.name}
+                {(windows || mac) && i.title ? i.title : i.name}
               </span>
               {i.security && (
                 <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800">
@@ -656,6 +675,17 @@ function WaitingUpdates({
                   {i.installed_version ? `${i.installed_version} → ` : "to "}
                   <span className="font-mono">{i.available_version}</span> · app
                   upgrade (winget)
+                </div>
+              ) : mac && i.repo === "brew" ? (
+                <div className="text-xs text-slate-600">
+                  {i.installed_version ? `${i.installed_version} → ` : "to "}
+                  <span className="font-mono">{i.available_version}</span> ·
+                  Homebrew
+                </div>
+              ) : mac ? (
+                <div className="text-xs text-slate-600">
+                  <span className="font-mono">{i.available_version}</span> ·
+                  Apple Software Update
                 </div>
               ) : windows ? (
                 <div className="text-xs text-slate-600">

@@ -25,7 +25,7 @@ router = APIRouter(tags=["Software"])
 EXPORT_LIMIT = 50_000
 MAX_TERMS = 5
 _SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
-_SOURCES = "^(dpkg|rpm|pip|npm|wmi|registry|manual)$"
+_SOURCES = "^(dpkg|rpm|pip|npm|wmi|registry|manual|brew|app)$"
 
 
 class _Filter:

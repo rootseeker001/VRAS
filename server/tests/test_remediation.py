@@ -69,6 +69,10 @@ def test_distro_fixed_version():
         ("npm", "@scope/pkg", None, "linux", "npm install @scope/pkg@latest"),
         ("registry", "Mozilla Firefox (x64 en-US)", None, "windows", 'winget upgrade --name "Mozilla Firefox (x64 en-US)"'),
         ("wmi", "7-Zip 23.01 (x64)", None, "windows", 'winget upgrade --name "7-Zip 23.01 (x64)"'),
+        ("brew", "openssl@3", "3.3.1", "macos", "brew upgrade openssl@3"),
+        ("brew", "firefox", None, "macos", "brew upgrade firefox"),
+        ("brew", "bad name; rm -rf /", None, "macos", None),
+        ("app", "Slack", None, "macos", None),  # an app we cannot tell how it was installed: no command
         ("manual", "linux-kernel", None, "linux", None),
     ],
 )  # fmt: skip

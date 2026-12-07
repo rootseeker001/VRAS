@@ -8,6 +8,7 @@ A small program that runs on each monitored machine, lists the installed softwar
 |---|---|
 | Linux | `dpkg` (Debian/Ubuntu), `rpm` (RHEL/Fedora/SUSE), `pip` (system Python), running kernel version |
 | Windows | Registry "Uninstall" keys (64-bit and 32-bit views), OS build number |
+| macOS (0.11.0) | Homebrew formulae and casks (`brew`), apps in /Applications (`app`, from Info.plist), Python packages; macOS's own version for the end-of-support label (not matched against CVEs) |
 
 From version 0.3.0 the agent also sends **system details** (manufacturer, model, serial number, processor, memory, disks, network card addresses, uptime, restart pending; Linux from `/proc` and `/sys`, Windows from PowerShell CIM and the registry). From version 0.4.0 on Linux it sends the **updates waiting** in apt, dnf or yum (names, installed and available versions, whether each is a security update). From version 0.5.0 on Windows it sends the updates waiting in **Windows Update** (KB number, title, Microsoft severity, restart needed, CVEs Microsoft lists), asking at most every 6 hours; it only reads, and never downloads, installs or hides an update. Both are read-only: the agent never runs `apt update`, and (unless update-now is switched on, below) installs and changes nothing; if either part fails the package list is still uploaded. `run --dry-run` prints exactly what would be sent, including the `system` and `updates` blocks.
 
@@ -87,7 +88,7 @@ Without a signature Windows shows "unknown publisher" and SmartScreen's "Windows
 
 ## Known limitations
 
-- **macOS** is not collected yet (the schema allows it; we'd add a `brew`/`system_profiler` collector).
+- **macOS (0.11.0, read-only)**: Homebrew formulae and casks (`brew info --json=v2 --installed`, run as the owner of the Homebrew folder because Homebrew refuses root), apps in /Applications (Info.plist), Python packages, `system_profiler` hardware and Software Update plus `brew outdated` waiting updates. macOS itself is not matched against CVEs. Install with `install-macos.sh` (checks SHA-256, picks Apple silicon or Intel, launchd daemon, `--update-only`, `--uninstall`); the binaries are ad-hoc signed, not notarized. Tested with captured output, not on a real Mac yet; update-now for Macs comes in 0.12.0.
 - **Windows**: CI builds the `.exe` on `windows-latest`, runs it (a real read of that machine's installed software) and parses `install.ps1`. What CI cannot do is run `install.ps1` end to end (Scheduled Task, SYSTEM account, icacls) against a real server: test that on a throwaway Windows machine or VM before the first customer.
 - `install.sh` was syntax-checked but not run against a live systemd host. The update-now commands (`allow-jobs`, `jobs`) and the apt/dnf plan parsers are tested with scripted output only.
 - Even with `source_package`, names don't always line up with NVD products (vendor/product pairs, renamed projects). The rest of that gap is the Phase 3 CPE-matching problem.

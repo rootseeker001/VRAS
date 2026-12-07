@@ -185,10 +185,12 @@ def candidates_for(pkg: PackageRef) -> list[Candidate]:
     for raw in (pkg.source_package, pkg.name):  # source package first
         if not raw:
             continue
-        if pkg.install_source in ("wmi", "registry"):
+        if pkg.install_source in ("wmi", "registry", "app"):
             names.extend(_registry_variants(raw, pkg.vendor))
         else:
             names.extend(_name_variants(raw))
+            if pkg.install_source == "brew" and "@" in raw:  # Homebrew's versioned formulae: openssl@3, python@3.12
+                names.extend(_name_variants(re.sub(r"@[\d.]+$", "", raw)))
 
     candidates: list[Candidate] = []
     seen: set[tuple[str | None, str]] = set()

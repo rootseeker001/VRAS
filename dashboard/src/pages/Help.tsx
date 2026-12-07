@@ -4,7 +4,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Add a machine",
     body: [
-      "Go to Machines, click Add machine and choose Linux or Windows. Copy the install command and run it on the machine as administrator (sudo on Linux).",
+      "Go to Machines, click Add machine and choose Linux, Windows or Mac. Copy the install command and run it on the machine as administrator (sudo on Linux and on a Mac, in Terminal).",
       "The command holds a single-use token that expires after 24 hours. The machine appears within a minute and its first scan starts. Several machines can share a hostname; they are told apart by IP address, and admins can give each one a friendly name with Rename.",
       "On Windows the command downloads the agent from the VRAS releases page and checks its checksum before installing. To update it later run install.ps1 -UpdateOnly; to remove it run install.ps1 -Uninstall (then delete the machine here too).",
     ],
@@ -73,9 +73,17 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Missing updates",
     body: [
-      "The Updates column on Machines shows how many updates each Linux machine's package manager says are waiting, and how many of them are security updates. Press Details to see the list: security updates first, and for each one the open findings it is known to fix (when your vendor's fixed version is reached) and how many other open findings on the same package it may also fix.",
+      "The Updates column on Machines shows how many updates each machine's package manager says are waiting (on a Mac: Apple's Software Update plus Homebrew, with no security flag because Apple does not give one), and how many of them are security updates. Press Details to see the list: security updates first, and for each one the open findings it is known to fix (when your vendor's fixed version is reached) and how many other open findings on the same package it may also fix.",
       "This works for Debian, Ubuntu and Red Hat family machines (apt, dnf, yum) running agent version 0.4.0 or newer. VRAS only reads the list the machine already has; it never refreshes the package lists, and it installs nothing unless you switch on Update now for a machine (see below), so the answer is as fresh as the machine's own refresh (most systems do it daily). A dash means the machine does not report updates yet. On some Red Hat family systems the vendor publishes no security labels; the page then says it cannot tell which are security updates.",
       "Windows machines (agent version 0.5.0 or newer) are asked what Windows Update says is waiting, about every 6 hours. Each update shows its name, Microsoft's severity label, whether it needs a restart and the CVEs Microsoft says it fixes. VRAS says an update clears one of your findings only when Microsoft lists that CVE and the machine has it open. Drivers and Defender definition updates are not listed. VRAS only reads here: it installs nothing and hides nothing on Windows.",
+    ],
+  },
+  {
+    title: "Macs",
+    body: [
+      "On a Mac, open Terminal, run the command from Add machine > Mac (it asks for your password with sudo). The installer picks the right program for an Apple silicon or an Intel Mac, checks its SHA-256, registers the Mac and schedules an hourly report with launchd. To update it later run install-macos.sh --update-only; to remove it run install-macos.sh --uninstall (then delete the machine here too). The agent is not signed with an Apple certificate, so install it with this script, not by opening a browser download.",
+      "VRAS lists Homebrew formulae and casks, apps in /Applications (Apple's own apps and apps a Homebrew cask installed are not listed twice), and Python packages, and matches them against known vulnerabilities. macOS itself is not matched against vulnerabilities (Apple publishes no machine-readable list), but the machine list shows when your macOS release stops getting security updates. Apple publishes no dates, so those dates are estimates from its habit of patching the latest three releases.",
+      "Waiting updates come from Apple's Software Update and Homebrew (about every 6 hours). Apple does not say which updates are security fixes, so none are marked as security. Homebrew's list is only as fresh as its last brew update. Agent version 0.11.0 only reads: Update now for Macs comes later.",
     ],
   },
   {

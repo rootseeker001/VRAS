@@ -13,7 +13,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,6 +41,8 @@ jobs:
         include:
           - { os: ubuntu-latest,  name: vras-agent-linux,   entry: agent/entry_linux.py,   out: vras-agent }
           - { os: windows-latest, name: vras-agent-windows, entry: agent/entry_windows.py, out: vras-agent.exe }
+          - { os: macos-15,       name: vras-agent-macos-arm64,  entry: agent/entry_macos.py, out: vras-agent }
+          - { os: macos-15-intel, name: vras-agent-macos-x86_64, entry: agent/entry_macos.py, out: vras-agent }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -57,8 +59,14 @@ jobs:
         if: runner.os == 'Windows'
         run: pyinstaller --onefile --name vras-agent --paths . --version-file version_info.txt ${{ matrix.entry }}
       # Run the program we just built, on the OS it was built for: a real read of this machine's installed software.
+      # Apple silicon refuses to run a program with no signature at all; an ad-hoc one (no certificate, no cost) is enough.
+      - name: Ad-hoc sign (macOS)
+        if: runner.os == 'macOS'
+        run: codesign --force --sign - dist/vras-agent && codesign -dv dist/vras-agent
       - name: Smoke test the binary
         shell: bash
+        env:
+          VRAS_SKIP_UPDATE_CHECK: "1"  # Mac only: do not wait for Apple's update servers on a build machine
         run: |
           dist/${{ matrix.out }} --version
           dist/${{ matrix.out }} run --dry-run > dry-run.json

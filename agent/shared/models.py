@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 # Must match the CHECK constraint on installed_packages.install_source in schema.sql
-VALID_SOURCES = frozenset({"dpkg", "rpm", "pip", "npm", "wmi", "registry", "manual"})
+VALID_SOURCES = frozenset({"dpkg", "rpm", "pip", "npm", "wmi", "registry", "manual", "brew", "app"})
 
 # Must match maxItems in api.yaml for POST /inventory
 MAX_PACKAGES = 10_000

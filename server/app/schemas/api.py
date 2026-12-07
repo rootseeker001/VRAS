@@ -9,7 +9,7 @@ from pydantic import BaseModel, EmailStr, Field, IPvAnyAddress, StringConstraint
 Text255 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 Severity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 RiskStatus = Literal["open", "acknowledged", "resolved", "false_positive"]
-InstallSource = Literal["dpkg", "rpm", "pip", "npm", "wmi", "registry", "manual"]
+InstallSource = Literal["dpkg", "rpm", "pip", "npm", "wmi", "registry", "manual", "brew", "app"]
 
 
 # ---- agents ----
@@ -768,7 +768,7 @@ class PendingUpdateIn(BaseModel):
 class UpdatesIn(BaseModel):
     """What the package manager says is waiting. An empty list is a real answer: "checked, nothing pending"."""
 
-    manager: Literal["apt", "dnf", "yum", "wua"]
+    manager: Literal["apt", "dnf", "yum", "wua", "softwareupdate"]
     items: list[PendingUpdateIn] = Field(default_factory=list, max_length=1000)
     total: int | None = Field(default=None, ge=0, le=1_000_000)  # when the agent had to cut the list
     security_total: int | None = Field(default=None, ge=0, le=1_000_000)

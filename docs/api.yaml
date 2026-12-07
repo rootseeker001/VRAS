@@ -1875,7 +1875,7 @@ paths:
         schema:
           anyOf:
           - type: string
-            pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual)$
+            pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual|brew|app)$
           - type: 'null'
           title: Install Source
       - name: agent_id
@@ -1964,7 +1964,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual)$
+          pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual|brew|app)$
           title: Install Source
       - name: group_id
         in: query
@@ -2030,7 +2030,7 @@ paths:
         schema:
           anyOf:
           - type: string
-            pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual)$
+            pattern: ^(dpkg|rpm|pip|npm|wmi|registry|manual|brew|app)$
           - type: 'null'
           title: Install Source
       - name: agent_id
@@ -5855,6 +5855,8 @@ components:
           - wmi
           - registry
           - manual
+          - brew
+          - app
           title: Install Source
           default: manual
       type: object
@@ -7294,6 +7296,8 @@ components:
           - wmi
           - registry
           - manual
+          - brew
+          - app
           title: Install Source
         source_package:
           anyOf:
@@ -7328,6 +7332,8 @@ components:
           - wmi
           - registry
           - manual
+          - brew
+          - app
           title: Install Source
         vendor:
           anyOf:
@@ -7589,6 +7595,7 @@ components:
           - dnf
           - yum
           - wua
+          - softwareupdate
           title: Manager
         items:
           items:

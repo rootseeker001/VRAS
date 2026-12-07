@@ -35,6 +35,8 @@ def upstream_version(version: str, install_source: str) -> str:
             v = v.split("-", 1)[0]  # agent sends VERSION-RELEASE
     elif install_source in ("pip", "npm"):
         v = v.split("+", 1)[0]  # local version label: 2.1.0+cpu -> 2.1.0
+    elif install_source == "brew":
+        v = re.sub(r"_\d+$", "", v)  # Homebrew revision: 3.2.1_1 -> 3.2.1
     elif install_source == "manual":
         # e.g. kernel release "5.15.0-91-generic" -> "5.15.0"; "1.1.1k" stays as is
         m = re.match(r"\d+(?:\.\d+)*[a-z]?", v.lower())

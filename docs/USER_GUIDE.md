@@ -8,7 +8,7 @@ Open the dashboard, choose **Sign up**, confirm your email, then sign in. The fi
 If **Continue with Google** or **Continue with GitHub** is shown on the sign-in page, you can use it instead of a password. Use the same email address your invitation was sent to; an invitation can only be accepted from an address the provider has verified. Two-factor sign-in (section 9), if enabled on your account, is still asked for.
 
 ## 2. Add a machine
-1. Go to **Machines**, click **Add machine**, choose Linux or Windows.
+1. Go to **Machines**, click **Add machine**, choose Linux, Windows or Mac.
 2. Copy the install command (the **Copy** button) and run it on the machine as administrator (`sudo` on Linux; an elevated PowerShell on Windows). The command contains a single-use token that expires after 24 hours. On Windows it downloads the agent from the VRAS releases page and checks its checksum before installing. Later: `install.ps1 -UpdateOnly` updates the agent, `install.ps1 -Uninstall` removes it (then delete the machine in the dashboard too).
 3. The machine appears in the list within a minute and its first scan starts. Several machines may share a hostname; they are told apart by IP address.
 
@@ -43,6 +43,13 @@ Groups let you look at part of your fleet at a time: Production, one customer, t
 
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
+
+## 2b. Macs
+- Choose **Mac (Terminal)** in Add machine, copy the command and paste it into Terminal. It asks for your password (`sudo`). The installer works out whether this is an Apple silicon or an Intel Mac, downloads the right program, checks its SHA-256 against the release, registers the Mac and schedules an hourly report (a launchd daemon). Later: `sudo bash ./install-macos.sh --update-only` updates the agent, `--uninstall` removes it (then delete the machine in the dashboard too).
+- The agent is **not signed with an Apple certificate** (that costs money), so install it with the script, not by opening a browser download, or macOS may refuse to open it.
+- VRAS lists **Homebrew** formulae and casks, **applications** in /Applications (Apple's own apps, and apps a Homebrew cask installed, are not listed twice) and Python packages, and matches them against known vulnerabilities. **macOS itself is not matched** against vulnerabilities, because Apple publishes no machine-readable list of what each update fixes; the machine list instead shows when your macOS release stops getting security updates. Apple publishes no dates, so those dates are estimates based on its habit of patching the latest three releases.
+- **Waiting updates** come from Apple's Software Update and from Homebrew, about every 6 hours. Apple does not say which updates are security fixes, so none are marked as security, and the list says so. Homebrew's list is only as fresh as its last `brew update`.
+- This first Mac version (agent 0.11.0) **only reads**: there is no Update now for Macs yet.
 
 ## 4b. Hardware and end of support (Machines page)
 - Press **Details** on a machine to see its manufacturer, model, serial number, processor, memory, disks (free space), network card addresses, how long it has been running and whether it is waiting for a restart. Everyone in the organization can open it.
@@ -162,4 +169,4 @@ Signed in: **Change password** in the sidebar. Forgot it: **Forgot password?** o
 The **Help** page in the sidebar has this guide.
 
 ## Limits to know
-Only CVEs from 2023 onward are matched. The agent reads installed software once an hour (a systemd timer on Linux); it does not scan the network.
+Only CVEs from 2023 onward are matched. The agent reads installed software once an hour (a systemd timer on Linux, launchd on a Mac); it does not scan the network.

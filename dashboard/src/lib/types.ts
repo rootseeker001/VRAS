@@ -398,7 +398,15 @@ export interface ActionsResponse {
 }
 
 export type InstallSource =
-  "dpkg" | "rpm" | "pip" | "npm" | "wmi" | "registry" | "manual";
+  | "dpkg"
+  | "rpm"
+  | "pip"
+  | "npm"
+  | "wmi"
+  | "registry"
+  | "manual"
+  | "brew"
+  | "app";
 export const INSTALL_SOURCES: InstallSource[] = [
   "dpkg",
   "rpm",
@@ -407,6 +415,8 @@ export const INSTALL_SOURCES: InstallSource[] = [
   "wmi",
   "registry",
   "manual",
+  "brew",
+  "app",
 ];
 export const INSTALL_SOURCE_LABELS: Record<InstallSource, string> = {
   dpkg: "Debian / Ubuntu package (dpkg)",
@@ -416,6 +426,8 @@ export const INSTALL_SOURCE_LABELS: Record<InstallSource, string> = {
   wmi: "Windows (installed products)",
   registry: "Windows (programs list)",
   manual: "Other",
+  brew: "Mac (Homebrew)",
+  app: "Mac (applications)",
 };
 
 export interface SoftwareItem {

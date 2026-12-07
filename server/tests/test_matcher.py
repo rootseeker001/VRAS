@@ -103,6 +103,15 @@ def test_windows_registry_names():
     assert "7-zip" in {c.product for c in candidates_for(zip7)}
 
 
+def test_mac_apps_are_named_like_windows_programs_and_brew_like_packages():
+    slack = pkg("Google Chrome", "126.0.6478.127", "app", vendor="Google")
+    assert "chrome" in {c.product for c in candidates_for(slack)}
+    openssl = pkg("openssl@3", "3.3.1", "brew")
+    assert "openssl" in {c.product for c in candidates_for(openssl)}
+    wget = pkg("wget", "1.24.5_1", "brew")
+    assert "wget" in {c.product for c in candidates_for(wget)}
+
+
 def test_kernel_and_windows_marker():
     kernel = pkg("linux_kernel", "5.15.0-91-generic", source="manual")
     rows = index(row("CVE-K", "linux", "linux_kernel", ee="5.15.100"))
