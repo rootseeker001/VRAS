@@ -34,6 +34,7 @@ os.environ.update(
         "CELERY_ENABLED": "false",
         "APP_ENV": "test",
         "JOB_SIGNING_KEY": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",  # 32 bytes of 0x01: a throwaway test key
+        "SECRETS_KEY": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",  # 32 bytes of 0x02: a throwaway test key
     }
 )
 

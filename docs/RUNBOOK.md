@@ -32,6 +32,15 @@
 - **Render free plan:** webhooks work (they are HTTPS, not SMTP). The API may be asleep, so alerts for a report are sent when that report is processed.
 Check: `select name, kind, is_active, last_ok_at, last_error, failures from webhook_endpoints order by created_at;`
 
+## Ticket hand-off (Phase 2 item 6, migration 032)
+"Create ticket" on an Actions card. `ticket_destinations` (max 10 per organization; row level security on, no policy; left out of *Download my data*) holds where tickets go: `github_link` (repository only), `webhook` (URL, a secret, masked in the API), `github_api` and `jira_api` (token in `secret_enc`, **AES-256-GCM encrypted with the `SECRETS_KEY` setting**, bound to the organization and row id so a copied value does not decrypt). Code: `app/routers/tickets.py`, `app/services/tickets.py` (text, GitHub and Jira calls), `app/services/secrets_box.py`; the safe sender is `webhooks.request_json`.
+- **SECRETS_KEY**: `cd server && python -m app.cli gen-secrets-key`, set on Render. Without it the two token destinations answer 503 `TICKET_SECRETS_NOT_CONFIGURED` (and the dashboard says so); the other ways work. **Changing or losing it makes saved tokens unreadable** (the ticket call answers 500 `TICKET_SECRET_UNREADABLE`): delete and re-add those destinations. There is no rotation tool; to rotate, set a new key and re-add the token destinations.
+- **Safety**: GitHub calls always go to `api.github.com`; a Jira site must be a public https host on port 443 (same rules as webhooks: public addresses only, pinned DNS, no redirects, 5 s). A token is verified when the destination is added (GitHub: read the repository and check issues are on; Jira: read the project) and never returned by the API, never written to the audit log, never in the export.
+- **Who**: admins add and delete destinations; analysts and admins send; any member can read the ticket text. API keys cannot reach any ticket route. At most 60 tickets (created or failed) per organization per hour (`429 TICKET_RATE_LIMIT`), counted from `audit_log`.
+- **Audit log**: `ticket_destination.create/delete`, `ticket.open` (GitHub link opened), `ticket.create`, `ticket.failed` (with the reason, no secrets). Each destination shows `last_ok_at` / `last_error` in Alerts.
+- **Check**: `select name, kind, last_used_at, last_ok_at, last_error from ticket_destinations;` (never select `secret_enc` into a chat or screenshot).
+- **Known limits**: no check for an existing ticket for the same update (pressing twice makes two); the ticket reflects the action as it is at that moment, and an update that was fixed in between answers 404 `ACTION_NOT_FOUND`; Jira Cloud only (API v3, `Task` unless set otherwise; a project that requires extra fields will refuse); tickets created with a token appear to come from the token's account. Not proven against live GitHub or Jira yet.
+
 ## Exploit watch (Phase 2 item 5, migration 031)
 Tells people when a vulnerability that is open on their machines becomes more dangerous. `python -m app.cli exploit-watch` runs as the last step of the daily *Sync vulnerability feeds* workflow (`if: always()`), after the sync and the rescore. Code: `app/services/exploit_watch.py`; API `GET /exploit-watch` (everyone in the organization, not reachable with API keys).
 - **What counts**: (1) *KEV*: a CVE open on at least one machine that is in `kev_catalog` with `date_added` within the last 14 days and has no `exploit_events` row of kind `kev` yet (a unique index makes it once ever); (2) *EPSS*: `epss_watch` holds one reference value per open CVE (EPSS history is kept for one day only, `EPSS_KEEP_DAYS=1`, so this table is what makes a jump visible); a jump is latest minus reference of at least 0.10 with the latest at least 0.20. After an announcement the reference moves up to the new value; references older than 7 days move to the current value without announcing (slow drift is not a jump). The first sighting of a CVE only records a reference, so nothing is announced on the first run and a brand-new finding is left to the new-finding alerts.
@@ -154,7 +163,7 @@ select relname, pg_size_pretty(pg_total_relation_size(oid)) from pg_class
 If it grows quickly after a sync, run `REINDEX TABLE epss_scores; REINDEX TABLE cpe_matches;` (the sync does this itself).
 
 ## Migrations
-Files in `server/migrations/` run in order (001..031). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-031.
+Files in `server/migrations/` run in order (001..032). Apply new ones in the Supabase SQL editor, then deploy the code that needs them. Applied so far: 001-032.
 
 ## Rolling back a bad deploy
 Render, `vras-api`, Events/Deploys, pick the last good deploy, *Rollback*. Database migrations are additive, so older code keeps working.
@@ -238,4 +247,4 @@ Users turn it on themselves. Once on, the API refuses password-only sessions (40
 - Customers see only the Help page inside the dashboard. The launch checklist and runbook are for operators and are deliberately not published on the site.
 
 ## Rotating secrets
-Change the value in Render (or GitHub Actions secrets), then redeploy. To revoke one machine: delete it in the dashboard (its agent token stops working immediately). `JOB_SIGNING_KEY` is special: see *Update-now jobs*, since opted-in machines must pin the new key.
+Change the value in Render (or GitHub Actions secrets), then redeploy. To revoke one machine: delete it in the dashboard (its agent token stops working immediately). `JOB_SIGNING_KEY` is special: see *Update-now jobs*, since opted-in machines must pin the new key. `SECRETS_KEY` is special too: see *Ticket hand-off*, since saved GitHub and Jira tokens must be added again.

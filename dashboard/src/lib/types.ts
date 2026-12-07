@@ -318,6 +318,57 @@ export interface WebhookInput {
   on_exploit_watch: boolean;
 }
 
+export type TicketKind = "github_link" | "webhook" | "github_api" | "jira_api";
+export const TICKET_KINDS: TicketKind[] = [
+  "github_link",
+  "webhook",
+  "github_api",
+  "jira_api",
+];
+export const TICKET_KIND_LABELS: Record<TicketKind, string> = {
+  github_link: "GitHub issue link (opens a pre-filled page)",
+  webhook: "Ticket webhook (Jira Automation, Zapier, n8n…)",
+  github_api: "GitHub: create the issue for me (token)",
+  jira_api: "Jira Cloud: create the issue for me (API token)",
+};
+export interface TicketDestination {
+  id: string;
+  name: string;
+  kind: TicketKind;
+  target_label: string;
+  created_at: string;
+  last_used_at: string | null;
+  last_ok_at: string | null;
+  last_error: string | null;
+}
+export interface TicketDestinations {
+  destinations: TicketDestination[];
+  tokens_available: boolean;
+}
+export interface TicketDestinationInput {
+  name: string;
+  kind: TicketKind;
+  repo?: string;
+  url?: string;
+  site?: string;
+  project_key?: string;
+  issue_type?: string;
+  email?: string;
+  token?: string;
+}
+export interface TicketText {
+  title: string;
+  body: string;
+  email_body: string;
+}
+export interface TicketResult {
+  ok: boolean;
+  detail: string;
+  open_url: string | null;
+  ticket_url: string | null;
+  ticket_ref: string | null;
+}
+
 export interface ExploitWatchItem {
   cve_id: string;
   kind: "kev" | "epss";

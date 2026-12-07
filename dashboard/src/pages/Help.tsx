@@ -21,6 +21,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "The Actions page turns the long list into a short one: each card is one update, with the machines it applies to, how many findings it clears and what share of your open risk that is. Start at the top.",
       "Updates for vulnerabilities that attackers are already using (CISA's Known Exploited list) come first, earliest CISA deadline first. Packages your vendor has not fixed yet are listed separately under No fix released yet.",
+      "Create ticket on a card turns that update into a ticket with the severity, the CISA deadline, the machines, the CVEs and the command to run. Copy as text and E-mail work for everyone. Analysts and admins can also press Send to a destination an admin has set up under Alerts (GitHub, Jira or a ticket webhook). VRAS does not check whether a ticket for the same update already exists, so look before you press twice.",
     ],
   },
   {
@@ -47,6 +48,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       'On the Alerts page create a rule such as "email me when a CRITICAL appears". Emails are sent only when the operator has configured email delivery; alerts are always recorded in the log.',
       "Below the rules, admins can add a chat or webhook alert: a message in Slack, Microsoft Teams, Discord, or any address that accepts JSON. Choose what to be told about (new findings at or above a severity, new findings CISA says are being exploited, a machine that stopped reporting, or exploit watch: a vulnerability you already have open that newly appears on CISA's exploited list or whose chance of being exploited jumps), then press Send test. The webhook address is a secret: VRAS shows only its end after you save. Webhook alerts need no e-mail setup. Only https addresses on public servers are allowed.",
+      "Under Ticket destinations (admins) you tell VRAS where tickets go: a GitHub repository (a click opens GitHub's New issue page with everything filled in; nothing is stored but the name), a ticket webhook (Jira Automation, Zapier, n8n), or, if the owner of VRAS has switched it on, GitHub or Jira directly with an access token that VRAS keeps encrypted and never shows again. Every destination then appears as a Send to button under Create ticket on each Actions card.",
     ],
   },
   {

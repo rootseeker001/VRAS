@@ -25,6 +25,11 @@ import type {
   JobsResponse,
   MachineUpdates,
   ExploitWatchItem,
+  TicketDestinationInput,
+  TicketDestinations,
+  TicketDestination,
+  TicketResult,
+  TicketText,
   Webhook,
   WebhookInput,
   RemediationExport,
@@ -329,6 +334,22 @@ export const api = {
   deleteWebhook: (id: string) => request<void>("DELETE", `/webhooks/${id}`),
   testWebhook: (id: string) =>
     request<{ ok: boolean; detail: string }>("POST", `/webhooks/${id}/test`),
+  ticketDestinations: () =>
+    request<TicketDestinations>("GET", "/tickets/destinations"),
+  createTicketDestination: (b: TicketDestinationInput) =>
+    request<TicketDestination>("POST", "/tickets/destinations", b),
+  deleteTicketDestination: (id: string) =>
+    request<void>("DELETE", `/tickets/destinations/${id}`),
+  ticketText: (key: string, groupId?: string) =>
+    request<TicketText>(
+      "GET",
+      `/actions/${key}/ticket${groupId ? `?group_id=${groupId}` : ""}`,
+    ),
+  createTicket: (key: string, destinationId: string, groupId?: string) =>
+    request<TicketResult>("POST", `/actions/${key}/ticket`, {
+      destination_id: destinationId,
+      group_id: groupId ?? null,
+    }),
   savedReports: () => request<SavedReport[]>("GET", "/saved-reports"),
   createSavedReport: (b: SavedReportInput) =>
     request<SavedReport>("POST", "/saved-reports", b),

@@ -109,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--full", action="store_true", help="re-download all CVEs, not just changes")
     sub.add_parser("rescore", help="recompute findings for every machine")
     sub.add_parser("gen-job-key", help="make a signing key for update-now jobs (JOB_SIGNING_KEY)")
+    sub.add_parser("gen-secrets-key", help="make a key that encrypts saved GitHub/Jira tokens (SECRETS_KEY)")
     sub.add_parser("exploit-watch", help="send webhook alerts for CVEs that became more dangerous")
     sub.add_parser("check-stale", help="send webhook alerts for machines that stopped reporting")
     sub.add_parser("send-reports", help="e-mail the saved reports that are due today")
@@ -121,6 +122,13 @@ def main(argv: list[str] | None = None) -> int:
         print("Set this on the VRAS API (Render > Environment) as JOB_SIGNING_KEY. Keep it secret; do not commit it:")
         print(f"  JOB_SIGNING_KEY={seed}")
         print(f"(matching public key, which agents pin: {public})")
+        return 0
+    if args.command == "gen-secrets-key":
+        from app.services.secrets_box import generate
+
+        print("Set this on the VRAS API (Render > Environment) as SECRETS_KEY. Keep it secret; do not commit it.")
+        print("If you lose or change it, saved GitHub/Jira tokens stop working and must be added again:")
+        print(f"  SECRETS_KEY={generate()}")
         return 0
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     return asyncio.run(_run(args))

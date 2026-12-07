@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthProvider";
+import { TicketDestinations } from "../components/TicketDestinations";
 import { Webhooks } from "../components/Webhooks";
 import {
   EmptyState,
@@ -181,6 +182,8 @@ export function Alerts() {
       )}
 
       <Webhooks />
+
+      <TicketDestinations />
 
       <h2 className="mb-2 mt-8 text-sm font-semibold text-slate-700">
         Recent alerts

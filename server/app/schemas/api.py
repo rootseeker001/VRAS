@@ -352,6 +352,58 @@ class WebhookOut(BaseModel):
     failures: int = 0
 
 
+# ---- tickets (9b) ----
+
+TicketKind = Literal["github_link", "webhook", "github_api", "jira_api"]
+
+
+class TicketDestinationCreate(BaseModel):
+    name: WebhookName
+    kind: TicketKind
+    repo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=140)] | None = None  # github_link, github_api: owner/name
+    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None  # webhook
+    site: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None  # jira_api: your-team.atlassian.net
+    project_key: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] | None = None  # jira_api: e.g. SEC
+    issue_type: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None  # jira_api, default Task
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254)] | None = None  # jira_api: the account that owns the token
+    token: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None  # github_api, jira_api; never returned
+
+
+class TicketDestinationOut(BaseModel):
+    id: UUID
+    name: str
+    kind: TicketKind
+    target_label: str  # repository, masked webhook address, or Jira site and project
+    created_at: datetime
+    last_used_at: datetime | None = None
+    last_ok_at: datetime | None = None
+    last_error: str | None = None
+
+
+class TicketDestinationsOut(BaseModel):
+    destinations: list[TicketDestinationOut]
+    tokens_available: bool  # False until the server has a SECRETS_KEY: github_api and jira_api cannot be added
+
+
+class TicketTextOut(BaseModel):
+    title: str
+    body: str  # Markdown
+    email_body: str  # plain text, short enough for a mailto: link
+
+
+class TicketSend(BaseModel):
+    destination_id: UUID
+    group_id: UUID | None = None  # the machine group the Actions page was filtered to, so the ticket lists the same machines
+
+
+class TicketResult(BaseModel):
+    ok: bool
+    detail: str
+    open_url: str | None = None  # github_link: open this to finish the ticket on GitHub
+    ticket_url: str | None = None  # github_api, jira_api: the new ticket
+    ticket_ref: str | None = None  # "#123" or "SEC-45"
+
+
 class ExploitWatchItem(BaseModel):
     cve_id: str
     kind: Literal["kev", "epss"]

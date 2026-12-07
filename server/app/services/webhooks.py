@@ -8,7 +8,7 @@ could point it at our own network or a cloud metadata address. The rules below c
   * the connection is then made to that checked address (not looked up a second time), so a name that
     changes its answer between check and use ("DNS rebinding") cannot slip through; the certificate
     is still checked against the real host name;
-  * redirects are never followed; 5 second limit; only the first 2 KB of the answer is read.
+  * redirects are never followed; 5 second limit; only the first 2 KB of the answer is read (ticket creation reads more).
 A failure never breaks the work that triggered it: it is recorded on the endpoint and shown in the dashboard.
 """
 
@@ -112,20 +112,32 @@ async def resolve_public(host: str, resolver: Resolver | None = None) -> list[st
     return addresses
 
 
-async def post_json(
+@dataclass(frozen=True)
+class HttpResult:
+    """What came back. error is set when no answer arrived (unsafe address, no connection, timeout)."""
+
+    status: int | None = None
+    body: bytes = b""
+    error: str | None = None
+
+
+async def request_json(
+    method: str,
     url: str,
-    payload: dict,
+    payload: dict | None = None,
     *,
+    headers: dict[str, str] | None = None,
+    max_body: int = 2048,
     resolver: Resolver | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     verify=True,
-) -> tuple[bool, str]:
-    """POST the payload. Returns (ok, short reason). Never raises."""
+) -> HttpResult:
+    """One request to a customer-supplied or fixed https address, with every protection described at the top. Never raises."""
     try:
         host, target = check_url(url)
         addresses = await resolve_public(host, resolver)
     except UnsafeUrl as exc:
-        return False, str(exc)
+        return HttpResult(error=str(exc))
     last = "Could not connect."
     # trust_env=False: ignore proxy variables, which would send our checked connection somewhere else.
     async with httpx.AsyncClient(
@@ -135,32 +147,48 @@ async def post_json(
             netloc = f"[{address}]" if ":" in address else address
             try:
                 async with client.stream(
-                    "POST",
+                    method,
                     f"https://{netloc}{target}",
                     json=payload,
-                    headers={"Host": host, "User-Agent": "VRAS-webhook/1"},
+                    headers={"User-Agent": "VRAS-webhook/1", **(headers or {}), "Host": host},
                     extensions={"sni_hostname": host},  # certificate is checked against the real name
                 ) as resp:
                     body = b""
                     async for chunk in resp.aiter_bytes():
                         body += chunk
-                        if len(body) > 2048:
+                        if len(body) > max_body:
                             break
-                    if 200 <= resp.status_code < 300:
-                        return True, "ok"
-                    if 300 <= resp.status_code < 400:
-                        return False, f"The address redirects ({resp.status_code}); redirects are not followed."
-                    return False, f"The receiver answered HTTP {resp.status_code}."
+                    return HttpResult(status=resp.status_code, body=body[:max_body])
             except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
                 if "CERTIFICATE_VERIFY_FAILED" in str(exc):  # another address would not fix a bad certificate
-                    return False, "The receiver's security certificate is not valid for this address."
+                    return HttpResult(error="The receiver's security certificate is not valid for this address.")
                 last = "Could not connect."
                 continue
             except httpx.TimeoutException:
-                return False, f"No answer within {int(TIMEOUT)} seconds."
+                return HttpResult(error=f"No answer within {int(TIMEOUT)} seconds.")
             except httpx.HTTPError as exc:
-                return False, f"Connection failed ({type(exc).__name__})."
-    return False, last
+                return HttpResult(error=f"Connection failed ({type(exc).__name__}).")
+    return HttpResult(error=last)
+
+
+async def post_json(
+    url: str,
+    payload: dict,
+    *,
+    resolver: Resolver | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    verify=True,
+) -> tuple[bool, str]:
+    """POST the payload. Returns (ok, short reason). Never raises."""
+    res = await request_json("POST", url, payload, resolver=resolver, transport=transport, verify=verify)
+    if res.error is not None:
+        return False, res.error
+    status = res.status or 0
+    if 200 <= status < 300:
+        return True, "ok"
+    if 300 <= status < 400:
+        return False, f"The address redirects ({status}); redirects are not followed."
+    return False, f"The receiver answered HTTP {status}."
 
 
 # ------------------------------------------------------------------ message building

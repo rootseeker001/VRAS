@@ -31,23 +31,17 @@ _OPEN_FINDINGS = text(
 )
 
 
-@router.get("/actions", response_model=ActionsResponse)
-async def list_actions(
-    limit: int = Query(default=50, ge=1, le=200),
-    group_id: UUID | None = None,
-    org: OrgCtx = Depends(current_org),
-    conn: AsyncConnection = Depends(get_conn, scope="function"),
-) -> ActionsResponse:
-    """The updates to do, most urgent first: CISA deadlines, then highest score, then most machines."""
+async def load_findings(conn: AsyncConnection, org_id: UUID, group_id: UUID | None = None) -> list[FindingRow]:
+    """Every open finding of the organization (or of one machine group), in the shape build_actions() needs."""
     sql = _OPEN_FINDINGS.text
-    params: dict = {"org": org.org_id}
+    params: dict = {"org": org_id}
     if group_id is not None:
-        await require_group(conn, org.org_id, group_id)
+        await require_group(conn, org_id, group_id)
         where: list[str] = []
         add_group_filter(where, params, "r.agent_id", group_id)
         sql += " AND " + where[0]
     rows = await conn.execute(text(sql), params)
-    findings = [
+    return [
         FindingRow(
             agent_id=r.agent_id,
             hostname=r.hostname,
@@ -68,4 +62,14 @@ async def list_actions(
         )
         for r in rows
     ]
-    return ActionsResponse(**build_actions(findings, limit))
+
+
+@router.get("/actions", response_model=ActionsResponse)
+async def list_actions(
+    limit: int = Query(default=50, ge=1, le=200),
+    group_id: UUID | None = None,
+    org: OrgCtx = Depends(current_org),
+    conn: AsyncConnection = Depends(get_conn, scope="function"),
+) -> ActionsResponse:
+    """The updates to do, most urgent first: CISA deadlines, then highest score, then most machines."""
+    return ActionsResponse(**build_actions(await load_findings(conn, org.org_id, group_id), limit))

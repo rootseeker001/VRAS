@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Action } from "../lib/types";
 import { dueLabel } from "../lib/format";
 import { CopyBlock } from "./CopyBlock";
+import { TicketMenu } from "./TicketMenu";
 import { SeverityBadge } from "./ui";
 
 export function actionTitle(a: Action): string {
@@ -14,7 +16,14 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-export function ActionCard({ action: a }: { action: Action }) {
+export function ActionCard({
+  action: a,
+  groupId,
+}: {
+  action: Action;
+  groupId?: string;
+}) {
+  const [ticket, setTicket] = useState(false);
   const due = a.kev_due ? dueLabel(a.kev_due) : null;
   const hidden = a.machine_count - a.machines.length;
   return (
@@ -73,7 +82,7 @@ export function ActionCard({ action: a }: { action: Action }) {
           />
         </div>
       )}
-      <p className="mt-3 text-sm">
+      <p className="mt-3 flex flex-wrap items-center gap-4 text-sm">
         <Link
           className="text-sky-700 hover:underline"
           to={`/risks?search=${encodeURIComponent(a.package_name)}`}
@@ -81,7 +90,16 @@ export function ActionCard({ action: a }: { action: Action }) {
           See the {plural(a.findings_cleared + a.findings_remaining, "finding")}{" "}
           →
         </Link>
+        <button
+          type="button"
+          className="text-sky-700 hover:underline"
+          aria-expanded={ticket}
+          onClick={() => setTicket((v) => !v)}
+        >
+          {ticket ? "Hide ticket options" : "Create ticket"}
+        </button>
       </p>
+      {ticket && <TicketMenu actionKey={a.key} groupId={groupId} />}
     </li>
   );
 }

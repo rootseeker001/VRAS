@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     job_approval_hours: int = 24  # a request nobody approves expires after this
     jobs_keep_days: int = 180
 
+    # Tickets (9b): base64 of 32 random bytes that encrypts the GitHub / Jira tokens saved for "create the ticket for me".
+    # Make one with `python -m app.cli gen-secrets-key`. Empty = those two options are switched off (503).
+    secrets_key: str = ""
+
     # Risk score: cvss*w_cvss + epss*w_epss + (exploit ? w_exploit : 0), capped at 100
     w_cvss: float = 7.0
     w_epss: float = 200.0

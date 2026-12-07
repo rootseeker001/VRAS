@@ -2947,6 +2947,193 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/tickets/destinations:
+    get:
+      tags:
+      - Tickets
+      summary: List Destinations
+      operationId: list_destinations_api_v1_tickets_destinations_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDestinationsOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Tickets
+      summary: Create Destination
+      operationId: create_destination_api_v1_tickets_destinations_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketDestinationCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDestinationOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/tickets/destinations/{dest_id}:
+    delete:
+      tags:
+      - Tickets
+      summary: Delete Destination
+      operationId: delete_destination_api_v1_tickets_destinations__dest_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: dest_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Dest Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/actions/{key}/ticket:
+    get:
+      tags:
+      - Tickets
+      summary: Ticket Text
+      description: The ticket text for one update, for "copy as text" and "e-mail". Nothing is sent.
+      operationId: ticket_text_api_v1_actions__key__ticket_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketTextOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Tickets
+      summary: Create Ticket
+      description: 'Send one update to a saved destination. A failed hand-off is an answer (ok: false),
+        not an error.'
+      operationId: create_ticket_api_v1_actions__key__ticket_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketSend'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/exploit-watch:
     get:
       tags:
@@ -7597,6 +7784,193 @@ components:
           title: Reboot Required
       type: object
       title: SystemInfoIn
+    TicketDestinationCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        kind:
+          type: string
+          enum:
+          - github_link
+          - webhook
+          - github_api
+          - jira_api
+          title: Kind
+        repo:
+          anyOf:
+          - type: string
+            maxLength: 140
+          - type: 'null'
+          title: Repo
+        url:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Url
+        site:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Site
+        project_key:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Project Key
+        issue_type:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: Issue Type
+        email:
+          anyOf:
+          - type: string
+            maxLength: 254
+          - type: 'null'
+          title: Email
+        token:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Token
+      type: object
+      required:
+      - name
+      - kind
+      title: TicketDestinationCreate
+    TicketDestinationOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        kind:
+          type: string
+          enum:
+          - github_link
+          - webhook
+          - github_api
+          - jira_api
+          title: Kind
+        target_label:
+          type: string
+          title: Target Label
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        last_used_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Used At
+        last_ok_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Ok At
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+      type: object
+      required:
+      - id
+      - name
+      - kind
+      - target_label
+      - created_at
+      title: TicketDestinationOut
+    TicketDestinationsOut:
+      properties:
+        destinations:
+          items:
+            $ref: '#/components/schemas/TicketDestinationOut'
+          type: array
+          title: Destinations
+        tokens_available:
+          type: boolean
+          title: Tokens Available
+      type: object
+      required:
+      - destinations
+      - tokens_available
+      title: TicketDestinationsOut
+    TicketResult:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+        detail:
+          type: string
+          title: Detail
+        open_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Open Url
+        ticket_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ticket Url
+        ticket_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ticket Ref
+      type: object
+      required:
+      - ok
+      - detail
+      title: TicketResult
+    TicketSend:
+      properties:
+        destination_id:
+          type: string
+          format: uuid
+          title: Destination Id
+        group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      type: object
+      required:
+      - destination_id
+      title: TicketSend
+    TicketTextOut:
+      properties:
+        title:
+          type: string
+          title: Title
+        body:
+          type: string
+          title: Body
+        email_body:
+          type: string
+          title: Email Body
+      type: object
+      required:
+      - title
+      - body
+      - email_body
+      title: TicketTextOut
     TopCve:
       properties:
         cve_id:

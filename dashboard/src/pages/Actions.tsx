@@ -55,7 +55,11 @@ export function Actions() {
           {d.actions.length > 0 ? (
             <ol className="space-y-4">
               {d.actions.map((a) => (
-                <ActionCard key={a.key} action={a} />
+                <ActionCard
+                  key={a.key}
+                  action={a}
+                  groupId={group || undefined}
+                />
               ))}
             </ol>
           ) : (
@@ -79,7 +83,11 @@ export function Actions() {
               </p>
               <ol className="space-y-4">
                 {d.no_fix.map((a) => (
-                  <ActionCard key={a.key} action={a} />
+                  <ActionCard
+                    key={a.key}
+                    action={a}
+                    groupId={group || undefined}
+                  />
                 ))}
               </ol>
             </section>

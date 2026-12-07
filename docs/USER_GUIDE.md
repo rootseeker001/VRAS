@@ -26,6 +26,7 @@ The **Actions** page turns the long list into a short one: each card is one upda
 - The green banner says how much risk the first few actions remove together.
 - **No fix released yet** lists packages where your vendor has not published an update. Nothing to install today; check again later or reduce exposure.
 - The same top three appear on the Overview page under **Fix this first**.
+- **Create ticket** (under each card) turns the update into a ticket: title, severity, CISA deadline, machines, CVEs and the command to run. **Copy as text** and **E-mail** work for everyone. Analysts and admins also see **Send to ...** buttons for the destinations an admin set up under Alerts (see *Ticket destinations*). VRAS does not check whether a ticket for the same update already exists.
 
 ## 3c. Find software (Software page)
 The **Software** page lists everything installed on your machines, one row per program and version, with how many machines have it and how many open findings it has.
@@ -121,6 +122,14 @@ Under the rules on the **Alerts** page, admins can add a **webhook**: VRAS posts
 - One message is sent per machine report, listing the worst findings first (up to 10, with a count of the rest).
 - The address is a secret. After you save it VRAS shows only its last few characters. To change it, delete the webhook and add it again. **Pause** stops messages without deleting.
 - Only `https` addresses on public servers are accepted; addresses that point inside a private network are refused.
+
+### Ticket destinations
+Under the webhooks on the **Alerts** page, admins choose where **Create ticket** on the Actions page sends an update. Up to 10 destinations:
+- **GitHub issue link**: give a repository as `owner/name`. A click opens GitHub's *New issue* page with the title and text filled in; you review it and press **Submit** in your own GitHub session. Nothing but the repository name is stored.
+- **Ticket webhook**: VRAS sends the ticket as JSON to an address you paste (Jira: Automation rule with the *Incoming webhook* trigger and a *Create issue* action; Zapier and n8n work too). Treat the address like a password; VRAS hides it after you save.
+- **GitHub: create the issue for me**: a fine-grained personal access token limited to one repository with *Issues: Read and write*. VRAS checks it when you add it, keeps it encrypted, and never shows it again.
+- **Jira Cloud: create the issue for me**: your Jira address (for example `your-team.atlassian.net`), the project key, an issue type (default *Task*), the e-mail of the account that owns the API token, and the token from id.atlassian.com. Tickets appear to come from that account.
+The last two need the owner of VRAS to have switched on token storage; the form says so if not. The destinations list shows when each last worked or why it failed. Deleting a destination also deletes its saved token.
 
 ## 7. Team (Settings, Team)
 Admins invite colleagues by e-mail and choose a role. The invited person signs up or signs in with that same address and presses **Accept**. Admins can change roles or remove people; anyone can leave. An organization always keeps at least one admin, so the last admin cannot be removed or demoted.
