@@ -423,6 +423,16 @@ async def export_org(
         ),
         {"o": org.org_id},
     )
+    policy_rows = await conn.execute(
+        text(
+            """SELECT p.name, p.is_active, p.scope, p.auto_approve, p.reboot, p.max_attempts, p.exclude, p.soak_days,
+                      p.min_success_pct,
+                      (SELECT array_agg(g.name ORDER BY r.position) FROM update_policy_rings r
+                       JOIN machine_groups g ON g.id = r.group_id WHERE r.policy_id = p.id) AS rings
+               FROM update_policies p WHERE p.org_id = :o ORDER BY lower(p.name)"""
+        ),
+        {"o": org.org_id},
+    )
     await audit.record(conn, org.org_id, org.user_id, org.email, "org.export")
     return {
         "exported_at": datetime.now(UTC).isoformat(),
@@ -437,6 +447,7 @@ async def export_org(
         "pending_updates": [dict(r._mapping) for r in update_rows],
         "api_keys": [dict(r._mapping) for r in key_rows],
         "maintenance_windows": [{**dict(r._mapping), "start_time": r.start_time.strftime("%H:%M")} for r in window_rows],
+        "update_policies": [dict(r._mapping) for r in policy_rows],
     }
 
 

@@ -97,6 +97,15 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Update policies and rings (admins)",
+    body: [
+      "A policy on the Policies page lets VRAS ask for updates by itself. Pick up to five rings, which are groups of machines (for example Canary, then Everyone). Ring 1 gets a waiting update first. The next ring only gets that exact update once the previous ring has installed it on enough machines (you choose the percentage) and after a wait you choose in days. If too many fail, the roll-out pauses and the policy's Status says which update is held and why.",
+      "Choose security updates only or all waiting updates, list packages never to touch (end a name with * for a prefix, for example linux-image*), and whether to restart if needed or try again after a temporary failure. Machines must have opted in to update-now, and every request follows maintenance windows.",
+      "By default each request waits on the Jobs page for an admin (it shows the policy's name), and any admin can approve it. For security updates only, a policy can approve by itself. When your organization has two or more admins, a second admin has to confirm that on the Policies page, and again after any change to the policy. Everything is in the audit log.",
+      "A policy asks for each update version at most once per machine, so a failed update is never retried in a loop. You can still ask again by hand, or use Try again on the Jobs page.",
+    ],
+  },
+  {
     title: "People and roles",
     body: [
       "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",

@@ -27,6 +27,7 @@ export function Layout() {
         ...NAV.slice(0, 4),
         { to: "/jobs", label: "Jobs" },
         { to: "/maintenance", label: "Maintenance" },
+        { to: "/policies", label: "Policies" },
         ...NAV.slice(4),
       ]
     : [

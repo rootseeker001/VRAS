@@ -55,6 +55,8 @@ const job = (over: Partial<Job>): Job => ({
   not_before: null,
   waiting_for_window: false,
   window_opens_at: null,
+  policy_name: null,
+  ring: null,
   ...over,
 });
 
@@ -590,12 +592,30 @@ describe("maintenance windows, restarts and retries (item 15)", () => {
     );
   });
 
+  it("shows which policy made a request and lets any admin approve it", async () => {
+    jobList = [
+      job({
+        id: "pol",
+        policy_name: "Security patches",
+        ring: 2,
+        requested_by_email: "policy: Security patches",
+      }),
+    ];
+    renderPage("jobs");
+    expect(await screen.findByText("policy: Security patches")).toBeTruthy();
+    expect(screen.getByText("Approve")).toBeTruthy();
+  });
+
   it("labels the new audit entries", () => {
     for (const action of [
       "maintenance.create",
       "maintenance.update",
       "maintenance.delete",
       "job.retry",
+      "policy.create",
+      "policy.update",
+      "policy.confirm",
+      "policy.delete",
     ]) {
       expect(auditLabel({ action, target: null, detail: {} })).not.toBe(action);
     }

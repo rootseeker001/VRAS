@@ -34,6 +34,15 @@ function JobDetails({ job }: { job: Job }) {
           job.status === "approved" &&
           ` · the machine has until ${new Date(job.expires_at).toLocaleString()} to pick it up`}
       </div>
+      {job.policy_name && (
+        <p>
+          Made by the update policy <strong>{job.policy_name}</strong>
+          {job.ring ? `, ring ${job.ring}` : ""}
+          {job.approved_by_email?.startsWith("policy: ")
+            ? ", approved automatically."
+            : "."}
+        </p>
+      )}
       {job.waiting_for_window && (
         <p className="text-amber-800">
           Waiting for this machine&rsquo;s maintenance window
@@ -203,6 +212,11 @@ export function Jobs() {
                       {j.dry_run && (
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
                           preview only
+                        </span>
+                      )}
+                      {j.policy_name && (
+                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
+                          policy: {j.policy_name}
                         </span>
                       )}
                       {j.waiting_for_window && (

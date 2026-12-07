@@ -42,8 +42,9 @@ LEVEL_WINDOWS = 2  # agent 0.8.0: understands long-lived signed jobs, restarts a
 
 _COLUMNS = """j.id, j.agent_id, a.hostname, j.kind, j.params, j.status, j.requested_by, j.requested_by_email,
               j.approved_by_email, j.created_at, j.approved_at, j.started_at, j.finished_at, j.expires_at, j.result,
-              j.reboot, j.ignore_window, j.attempt, j.max_attempts, j.not_before, j.org_id"""
-_FROM = "FROM jobs j JOIN agents a ON a.id = j.agent_id"
+              j.reboot, j.ignore_window, j.attempt, j.max_attempts, j.not_before, j.org_id, j.ring,
+              up.name AS policy_name"""
+_FROM = "FROM jobs j JOIN agents a ON a.id = j.agent_id LEFT JOIN update_policies up ON up.id = j.policy_id"
 
 
 async def expire_stale(conn: AsyncConnection, org_id: UUID | None = None) -> None:
@@ -93,6 +94,7 @@ def to_out(r, viewer: UUID | None, admins: int, window: "maintenance.State | Non
         can_approve=_can_approve(r.status, r.requested_by, viewer, admins), result=result,
         reboot=r.reboot, ignore_window=r.ignore_window, attempt=r.attempt, max_attempts=r.max_attempts,
         not_before=r.not_before, waiting_for_window=waiting, window_opens_at=window.opens_at if waiting else None,
+        policy_name=r.policy_name, ring=r.ring,
     )  # fmt: skip
 
 
@@ -338,6 +340,9 @@ async def claim(
     if not enabled:
         return None
     await expire_stale(conn, org_id)
+    from app.services import policies  # imported here: policies uses this module too
+
+    await policies.run_for_machine(conn, org_id, agent_id)  # item 16: an update policy may ask for something now
     row = (
         await conn.execute(
             text(
@@ -404,9 +409,9 @@ async def _schedule_retry(conn: AsyncConnection, org_id: UUID, row, params: dict
         await conn.execute(
             text(
                 """INSERT INTO jobs (org_id, agent_id, kind, params, status, requested_by, requested_by_email, reboot,
-                                     ignore_window, max_attempts, attempt, retry_of, approved_at)
+                                     ignore_window, max_attempts, attempt, retry_of, approved_at, policy_id, ring, items)
                    SELECT org_id, agent_id, kind, params, 'approved', requested_by, requested_by_email, reboot,
-                          ignore_window, max_attempts, attempt + 1, id, now()
+                          ignore_window, max_attempts, attempt + 1, id, now(), policy_id, ring, items
                    FROM jobs WHERE id = :i RETURNING id"""
             ),
             {"i": row.id},

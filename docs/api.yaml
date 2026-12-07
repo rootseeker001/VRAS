@@ -1150,6 +1150,228 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/policies:
+    get:
+      tags:
+      - Policies
+      summary: List Policies
+      operationId: list_policies_api_v1_policies_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PolicyOut'
+                title: Response List Policies Api V1 Policies Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Policies
+      summary: Create Policy
+      operationId: create_policy_api_v1_policies_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/policies/{policy_id}:
+    put:
+      tags:
+      - Policies
+      summary: Update Policy
+      description: Any change to a policy that approves by itself needs confirming again (by another admin
+        when there are two).
+      operationId: update_policy_api_v1_policies__policy_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Policy Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Policies
+      summary: Delete Policy
+      operationId: delete_policy_api_v1_policies__policy_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Policy Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/policies/{policy_id}/confirm:
+    post:
+      tags:
+      - Policies
+      summary: Confirm Policy
+      description: A second admin agrees that this policy may approve its own requests.
+      operationId: confirm_policy_api_v1_policies__policy_id__confirm_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Policy Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/policies/{policy_id}/status:
+    get:
+      tags:
+      - Policies
+      summary: Policy Status
+      description: 'Where a roll-out stands: per ring, what is open, what is held back and why, and how
+        the requests went.'
+      operationId: policy_status_api_v1_policies__policy_id__status_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Policy Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyStatus'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/sla:
     get:
       tags:
@@ -4311,6 +4533,16 @@ components:
             format: date-time
           - type: 'null'
           title: Window Opens At
+        policy_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Policy Name
+        ring:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Ring
       type: object
       required:
       - id
@@ -5141,6 +5373,279 @@ components:
       - clears
       - related
       title: PendingUpdateOut
+    PolicyHeldItem:
+      properties:
+        ring:
+          type: integer
+          title: Ring
+        name:
+          type: string
+          title: Name
+        version:
+          type: string
+          title: Version
+        state:
+          type: string
+          enum:
+          - waiting
+          - soaking
+          - paused
+          title: State
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - ring
+      - name
+      - version
+      - state
+      - detail
+      title: PolicyHeldItem
+    PolicyIn:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        scope:
+          type: string
+          enum:
+          - security
+          - all
+          title: Scope
+          default: security
+        auto_approve:
+          type: boolean
+          title: Auto Approve
+          default: false
+        reboot:
+          type: boolean
+          title: Reboot
+          default: false
+        max_attempts:
+          type: integer
+          maximum: 3.0
+          minimum: 1.0
+          title: Max Attempts
+          default: 1
+        exclude:
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}\*?$
+          type: array
+          maxItems: 30
+          title: Exclude
+          default: []
+        soak_days:
+          type: integer
+          maximum: 30.0
+          minimum: 0.0
+          title: Soak Days
+          default: 2
+        min_success_pct:
+          type: integer
+          maximum: 100.0
+          minimum: 50.0
+          title: Min Success Pct
+          default: 90
+        rings:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 5
+          minItems: 1
+          title: Rings
+      type: object
+      required:
+      - name
+      - rings
+      title: PolicyIn
+    PolicyOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        is_active:
+          type: boolean
+          title: Is Active
+        scope:
+          type: string
+          enum:
+          - security
+          - all
+          title: Scope
+        auto_approve:
+          type: boolean
+          title: Auto Approve
+        auto_approve_active:
+          type: boolean
+          title: Auto Approve Active
+        needs_confirmation:
+          type: boolean
+          title: Needs Confirmation
+        can_confirm:
+          type: boolean
+          title: Can Confirm
+        confirmed_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Confirmed By
+        reboot:
+          type: boolean
+          title: Reboot
+        max_attempts:
+          type: integer
+          title: Max Attempts
+        exclude:
+          items:
+            type: string
+          type: array
+          title: Exclude
+        soak_days:
+          type: integer
+          title: Soak Days
+        min_success_pct:
+          type: integer
+          title: Min Success Pct
+        rings:
+          items:
+            $ref: '#/components/schemas/PolicyRingOut'
+          type: array
+          title: Rings
+        updated_by_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Updated By Email
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - name
+      - is_active
+      - scope
+      - auto_approve
+      - auto_approve_active
+      - needs_confirmation
+      - can_confirm
+      - confirmed_by
+      - reboot
+      - max_attempts
+      - exclude
+      - soak_days
+      - min_success_pct
+      - rings
+      - updated_by_email
+      - created_at
+      - updated_at
+      title: PolicyOut
+    PolicyRingOut:
+      properties:
+        position:
+          type: integer
+          title: Position
+        group_id:
+          type: string
+          format: uuid
+          title: Group Id
+        group_name:
+          type: string
+          title: Group Name
+        machine_count:
+          type: integer
+          title: Machine Count
+      type: object
+      required:
+      - position
+      - group_id
+      - group_name
+      - machine_count
+      title: PolicyRingOut
+    PolicyRingStatus:
+      properties:
+        position:
+          type: integer
+          title: Position
+        group_name:
+          type: string
+          title: Group Name
+        machines:
+          type: integer
+          title: Machines
+        ready:
+          type: integer
+          title: Ready
+        updates_waiting:
+          type: integer
+          title: Updates Waiting
+        open:
+          type: integer
+          title: Open
+        held:
+          type: integer
+          title: Held
+        succeeded:
+          type: integer
+          title: Succeeded
+        failed:
+          type: integer
+          title: Failed
+        in_progress:
+          type: integer
+          title: In Progress
+      type: object
+      required:
+      - position
+      - group_name
+      - machines
+      - ready
+      - updates_waiting
+      - open
+      - held
+      - succeeded
+      - failed
+      - in_progress
+      title: PolicyRingStatus
+    PolicyStatus:
+      properties:
+        rings:
+          items:
+            $ref: '#/components/schemas/PolicyRingStatus'
+          type: array
+          title: Rings
+        held:
+          items:
+            $ref: '#/components/schemas/PolicyHeldItem'
+          type: array
+          title: Held
+        jobs_configured:
+          type: boolean
+          title: Jobs Configured
+      type: object
+      required:
+      - rings
+      - held
+      - jobs_configured
+      title: PolicyStatus
     PortalOut:
       properties:
         url:

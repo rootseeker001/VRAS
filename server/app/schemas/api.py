@@ -940,6 +940,8 @@ class JobOut(BaseModel):
     not_before: datetime | None = None  # a retry waits until then
     waiting_for_window: bool = False  # approved, but this machine's maintenance window is closed
     window_opens_at: datetime | None = None
+    policy_name: str | None = None  # set when an update policy asked for it
+    ring: int | None = None
 
 
 class JobsResponse(BaseModel):
@@ -995,3 +997,89 @@ class MaintenanceMachineOut(BaseModel):
     opens_at: datetime | None
     closes_at: datetime | None
     windows: list[str]
+
+
+# ---- update policies and rings (item 16) ----
+
+PolicyName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+EXCLUDE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}\*?$"  # a package name, or a prefix ending in *
+
+
+class PolicyIn(BaseModel):
+    name: PolicyName
+    is_active: bool = True
+    scope: Literal["security", "all"] = "security"
+    auto_approve: bool = False  # only for security updates; a second admin must confirm when there are two or more
+    reboot: bool = False  # restart afterwards if the update needs it (only machines whose owner allowed restarts)
+    max_attempts: int = Field(default=1, ge=1, le=3)
+    exclude: list[Annotated[str, StringConstraints(pattern=EXCLUDE_PATTERN)]] = Field(default=[], max_length=30)
+    soak_days: int = Field(default=2, ge=0, le=30)
+    min_success_pct: int = Field(default=90, ge=50, le=100)
+    rings: list[UUID] = Field(min_length=1, max_length=5)  # machine group ids, first ring first
+
+    @field_validator("exclude")
+    @classmethod
+    def _exclude(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(x.lower() for x in v))
+
+    @field_validator("rings")
+    @classmethod
+    def _rings(cls, v: list[UUID]) -> list[UUID]:
+        if len(set(v)) != len(v):
+            raise ValueError("A group can only be in one ring of a policy")
+        return v
+
+
+class PolicyRingOut(BaseModel):
+    position: int
+    group_id: UUID
+    group_name: str
+    machine_count: int
+
+
+class PolicyOut(BaseModel):
+    id: UUID
+    name: str
+    is_active: bool
+    scope: Literal["security", "all"]
+    auto_approve: bool
+    auto_approve_active: bool  # asked for and confirmed, so requests really are approved without a person
+    needs_confirmation: bool  # asked for, waiting for a second admin
+    can_confirm: bool  # the caller may confirm it
+    confirmed_by: str | None
+    reboot: bool
+    max_attempts: int
+    exclude: list[str]
+    soak_days: int
+    min_success_pct: int
+    rings: list[PolicyRingOut]
+    updated_by_email: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PolicyRingStatus(BaseModel):
+    position: int
+    group_name: str
+    machines: int
+    ready: int  # active, opted in to update-now and seen in the last 2 days
+    updates_waiting: int  # distinct update versions the policy would still ask this ring for
+    open: int  # of those: may be asked for now
+    held: int  # of those: held back by the previous ring
+    succeeded: int  # requests from this policy in the last 30 days
+    failed: int
+    in_progress: int
+
+
+class PolicyHeldItem(BaseModel):
+    ring: int
+    name: str
+    version: str
+    state: Literal["waiting", "soaking", "paused"]
+    detail: str
+
+
+class PolicyStatus(BaseModel):
+    rings: list[PolicyRingStatus]
+    held: list[PolicyHeldItem]
+    jobs_configured: bool

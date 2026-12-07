@@ -672,6 +672,8 @@ export interface Job {
   not_before: string | null;
   waiting_for_window: boolean;
   window_opens_at: string | null;
+  policy_name: string | null;
+  ring: number | null;
 }
 export interface JobOptions {
   reboot?: "never" | "if_needed";
@@ -712,5 +714,68 @@ export interface MaintenanceMachine {
 }
 export interface JobsResponse {
   items: Job[];
+  jobs_configured: boolean;
+}
+
+export interface PolicyRing {
+  position: number;
+  group_id: string;
+  group_name: string;
+  machine_count: number;
+}
+export interface Policy {
+  id: string;
+  name: string;
+  is_active: boolean;
+  scope: "security" | "all";
+  auto_approve: boolean;
+  auto_approve_active: boolean;
+  needs_confirmation: boolean;
+  can_confirm: boolean;
+  confirmed_by: string | null;
+  reboot: boolean;
+  max_attempts: number;
+  exclude: string[];
+  soak_days: number;
+  min_success_pct: number;
+  rings: PolicyRing[];
+  updated_by_email: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface PolicyInput {
+  name: string;
+  is_active: boolean;
+  scope: "security" | "all";
+  auto_approve: boolean;
+  reboot: boolean;
+  max_attempts: number;
+  exclude: string[];
+  soak_days: number;
+  min_success_pct: number;
+  rings: string[];
+}
+export interface PolicyRingStatus {
+  position: number;
+  group_name: string;
+  machines: number;
+  ready: number;
+  updates_waiting: number;
+  open: number;
+  held: number;
+  succeeded: number;
+  failed: number;
+  in_progress: number;
+}
+export interface PolicyHeldItem {
+  ring: number;
+  name: string;
+  version: string;
+  state: "waiting" | "soaking" | "paused";
+  detail: string;
+}
+export interface PolicyStatus {
+  rings: PolicyRingStatus[];
+  held: PolicyHeldItem[];
   jobs_configured: boolean;
 }

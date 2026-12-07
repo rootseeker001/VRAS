@@ -12,6 +12,9 @@ import type {
   MaintenanceMachine,
   MaintenanceWindow,
   MaintenanceWindowInput,
+  Policy,
+  PolicyInput,
+  PolicyStatus,
   JobsResponse,
   MachineUpdates,
   Webhook,
@@ -253,6 +256,16 @@ export const api = {
     request<MaintenanceWindow>("PUT", `/maintenance/windows/${id}`, body),
   deleteMaintenanceWindow: (id: string) =>
     request<void>("DELETE", `/maintenance/windows/${id}`),
+  policies: () => request<Policy[]>("GET", "/policies"),
+  createPolicy: (body: PolicyInput) =>
+    request<Policy>("POST", "/policies", body),
+  updatePolicy: (id: string, body: PolicyInput) =>
+    request<Policy>("PUT", `/policies/${id}`, body),
+  deletePolicy: (id: string) => request<void>("DELETE", `/policies/${id}`),
+  confirmPolicy: (id: string) =>
+    request<Policy>("POST", `/policies/${id}/confirm`),
+  policyStatus: (id: string) =>
+    request<PolicyStatus>("GET", `/policies/${id}/status`),
   maintenanceMachine: (id: string) =>
     request<MaintenanceMachine>("GET", `/maintenance/machines/${id}`),
   renameMachine: (id: string, display_name: string | null) =>
