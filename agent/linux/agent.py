@@ -15,7 +15,7 @@ from agent.shared.runner import main
 
 COLLECTORS = [dpkg.collect, rpm.collect, pip.collect, system.collect]
 JOBS = JobsSupport(
-    executor=linux_jobs.upgrade,
+    executor=linux_jobs.execute,
     install_timer=linux_jobs.install_timer,
     remove_timer=linux_jobs.remove_timer,
     is_privileged=linux_jobs.is_root,

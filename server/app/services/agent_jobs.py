@@ -34,16 +34,18 @@ from app.services import audit, maintenance, signing
 MAX_PENDING_PER_ORG = 50
 # Which operating system each kind of job is for.
 KIND_OS = {"upgrade_packages": "linux", "install_windows_updates": "windows", "winget_upgrade": "windows"}
+SOFTWARE_KINDS = ("install_software", "remove_software")  # item 17: any supported OS; the catalog decides the package name
 OUTPUT_TAIL = 4000
 STUCK_RUNNING_HOURS = 3  # the agent's own limit is 30 minutes; beyond this it has surely died
 MACHINE_FRESH_HOURS = 48
 RETRY_DELAY_MINUTES = 30
 LEVEL_WINDOWS = 2  # agent 0.8.0: understands long-lived signed jobs, restarts and retries
+LEVEL_SOFTWARE = 3  # agent 0.9.0: installs and removes catalog software
 
 _COLUMNS = """j.id, j.agent_id, a.hostname, j.kind, j.params, j.status, j.requested_by, j.requested_by_email,
               j.approved_by_email, j.created_at, j.approved_at, j.started_at, j.finished_at, j.expires_at, j.result,
               j.reboot, j.ignore_window, j.attempt, j.max_attempts, j.not_before, j.org_id, j.ring,
-              up.name AS policy_name"""
+              j.batch_id, j.catalog_item, up.name AS policy_name"""
 _FROM = "FROM jobs j JOIN agents a ON a.id = j.agent_id LEFT JOIN update_policies up ON up.id = j.policy_id"
 
 
@@ -94,7 +96,7 @@ def to_out(r, viewer: UUID | None, admins: int, window: "maintenance.State | Non
         can_approve=_can_approve(r.status, r.requested_by, viewer, admins), result=result,
         reboot=r.reboot, ignore_window=r.ignore_window, attempt=r.attempt, max_attempts=r.max_attempts,
         not_before=r.not_before, waiting_for_window=waiting, window_opens_at=window.opens_at if waiting else None,
-        policy_name=r.policy_name, ring=r.ring,
+        policy_name=r.policy_name, ring=r.ring, batch_id=r.batch_id, catalog_item=r.catalog_item,
     )  # fmt: skip
 
 
@@ -140,6 +142,21 @@ async def get_job(conn: AsyncConnection, org_id: UUID, job_id: UUID, for_update:
 
 
 async def create(conn: AsyncConnection, org: OrgCtx, body: JobCreate) -> JobOut:
+    """One update-now request for one machine (the waiting items are checked against the machine's own list)."""
+    return await create_job(
+        conn, org, agent_id=body.agent_id, kind=body.kind, packages=body.packages, dry_run=body.dry_run,
+        reboot=body.reboot, ignore_window=body.ignore_window, max_attempts=body.max_attempts,
+    )  # fmt: skip
+
+
+async def create_job(
+    conn: AsyncConnection, org: OrgCtx, *, agent_id: UUID, kind: str, packages: list[str], dry_run: bool,
+    reboot: str = "never", ignore_window: bool = False, max_attempts: int = 1, batch_id: UUID | None = None,
+    catalog_item: str | None = None,
+) -> JobOut:
+    """The one place a job is made. Software kinds (item 17) take their package names from the catalog, which the
+    caller has already resolved, so they skip the "must be on the waiting list" check."""
+    software = kind in SOFTWARE_KINDS
     if not signing.configured():
         raise ApiError(503, "JOBS_NOT_CONFIGURED", "Update-now jobs are not switched on for this VRAS server")
     # Serialise requests of one organization so the limits below cannot be raced past.
@@ -152,7 +169,7 @@ async def create(conn: AsyncConnection, org: OrgCtx, body: JobCreate) -> JobOut:
                           (last_seen_at IS NOT NULL AND last_seen_at > now() - make_interval(hours => :h)) AS fresh
                    FROM agents WHERE id = :a AND org_id = :o"""
             ),
-            {"a": body.agent_id, "o": org.org_id, "h": MACHINE_FRESH_HOURS},
+            {"a": agent_id, "o": org.org_id, "h": MACHINE_FRESH_HOURS},
         )
     ).first()
     if m is None:
@@ -161,22 +178,27 @@ async def create(conn: AsyncConnection, org: OrgCtx, body: JobCreate) -> JobOut:
         raise ApiError(409, "MACHINE_INACTIVE", "This machine is no longer active")
     if m.os_type not in ("linux", "windows"):
         raise ApiError(409, "JOBS_UNSUPPORTED_OS", "Update now is available for Linux and Windows machines in this version")
-    if KIND_OS[body.kind] != m.os_type:
-        raise ApiError(409, "JOBS_WRONG_KIND", f"That kind of request is for {KIND_OS[body.kind].title()} machines, not this one")
+    if not software and KIND_OS[kind] != m.os_type:
+        raise ApiError(409, "JOBS_WRONG_KIND", f"That kind of request is for {KIND_OS[kind].title()} machines, not this one")
+    if software and m.job_level < LEVEL_SOFTWARE:
+        raise ApiError(
+            409, "AGENT_TOO_OLD",
+            "Installing and removing software needs agent 0.9.0 or newer on this machine. Update the agent first.",
+        )  # fmt: skip
     if not m.jobs_enabled:
         how = "Run 'vras-agent.exe allow-jobs' (or install.ps1 -AllowJobs) as administrator" if m.os_type == "windows" else "Run 'sudo vras-agent allow-jobs'"
         raise ApiError(409, "JOBS_NOT_ENABLED", f"This machine's owner has not allowed remote updates. {how} on it.")
     if not m.fresh:
         raise ApiError(409, "MACHINE_STALE", "This machine has not reported for two days; it may be off")
-    reboot = "never" if body.dry_run else body.reboot  # a preview never restarts anything
+    reboot = "never" if dry_run else reboot  # a preview never restarts anything
     if reboot == "if_needed" and not m.reboot_enabled:
         how = "'vras-agent.exe allow-jobs --allow-reboot' (or install.ps1 -AllowJobs -AllowReboot)" if m.os_type == "windows" else "'sudo vras-agent allow-jobs --allow-reboot'"
         raise ApiError(409, "REBOOT_NOT_ENABLED", f"This machine's owner has not allowed restarts. Run {how} on it (agent 0.8.0 or newer).")
-    ignore_window = body.ignore_window and not body.dry_run
-    attempts = 1 if body.dry_run else body.max_attempts
+    ignore_window = ignore_window and not dry_run
+    attempts = 1 if dry_run else max_attempts
     now = datetime.now(UTC)
-    windows = (await maintenance.for_machines(conn, org.org_id, [body.agent_id])).get(body.agent_id, [])
-    if windows and not body.dry_run and not ignore_window and m.job_level < LEVEL_WINDOWS:
+    windows = (await maintenance.for_machines(conn, org.org_id, [agent_id])).get(agent_id, [])
+    if windows and not dry_run and not ignore_window and m.job_level < LEVEL_WINDOWS:
         raise ApiError(
             409, "AGENT_TOO_OLD",
             "A maintenance window applies to this machine, but its agent is older than 0.8.0 and cannot wait for one. "
@@ -192,55 +214,57 @@ async def create(conn: AsyncConnection, org: OrgCtx, body: JobCreate) -> JobOut:
     active = (
         await conn.execute(
             text("SELECT status FROM jobs WHERE agent_id = :a AND status IN ('pending_approval','approved','running')"),
-            {"a": body.agent_id},
+            {"a": agent_id},
         )
     ).first()
     if active is not None:
         raise ApiError(409, "JOB_ACTIVE", "This machine already has a request in progress. Wait for it or cancel it.")
-    # Windows reports two kinds of waiting items in one list: Windows Update entries and winget apps (repo = 'winget').
-    pending = {
-        r.name
-        for r in await conn.execute(
-            text(
-                """SELECT name FROM pending_updates WHERE agent_id = :a
-                   AND (:k = 'upgrade_packages' OR (COALESCE(repo, '') = 'winget') = (:k = 'winget_upgrade'))"""
-            ),
-            {"a": body.agent_id, "k": body.kind},
-        )
-    }
-    unknown = [p for p in body.packages if p not in pending]
-    if unknown:
-        raise ApiError(
-            422, "PACKAGE_NOT_PENDING",
-            "These packages have no waiting update on this machine: " + ", ".join(unknown[:10]),
-        )  # fmt: skip
-    params: dict = {"packages": body.packages, "dry_run": body.dry_run}
+    if not software:
+        # Windows reports two kinds of waiting items in one list: Windows Update entries and winget apps (repo = 'winget').
+        pending = {
+            r.name
+            for r in await conn.execute(
+                text(
+                    """SELECT name FROM pending_updates WHERE agent_id = :a
+                       AND (:k = 'upgrade_packages' OR (COALESCE(repo, '') = 'winget') = (:k = 'winget_upgrade'))"""
+                ),
+                {"a": agent_id, "k": kind},
+            )
+        }
+        unknown = [p for p in packages if p not in pending]
+        if unknown:
+            raise ApiError(
+                422, "PACKAGE_NOT_PENDING",
+                "These packages have no waiting update on this machine: " + ", ".join(unknown[:10]),
+            )  # fmt: skip
+    params: dict = {"packages": packages, "dry_run": dry_run}
     if reboot == "if_needed":
         params["reboot"] = "if_needed"  # only present when asked for, so agents before 0.8.0 refuse it instead of ignoring it
     job_id = (
         await conn.execute(
             text(
                 """INSERT INTO jobs (org_id, agent_id, kind, params, requested_by, requested_by_email, reboot,
-                                     ignore_window, max_attempts)
-                   VALUES (:o, :a, :kind, CAST(:p AS jsonb), :u, :e, :rb, :iw, :ma) RETURNING id"""
+                                     ignore_window, max_attempts, batch_id, catalog_item)
+                   VALUES (:o, :a, :kind, CAST(:p AS jsonb), :u, :e, :rb, :iw, :ma, :b, :ci) RETURNING id"""
             ),
             {
-                "o": org.org_id, "a": body.agent_id, "kind": body.kind, "p": json.dumps(params), "u": org.user_id,
-                "e": org.email, "rb": reboot, "iw": ignore_window, "ma": attempts,
+                "o": org.org_id, "a": agent_id, "kind": kind, "p": json.dumps(params), "u": org.user_id,
+                "e": org.email, "rb": reboot, "iw": ignore_window, "ma": attempts, "b": batch_id, "ci": catalog_item,
             },
         )
     ).scalar_one()  # fmt: skip
     await audit.record(
         conn, org.org_id, org.user_id, org.email, "job.request", str(job_id),
         {
-            "hostname": m.hostname, "kind": body.kind, "packages": body.packages, "dry_run": body.dry_run,
+            "hostname": m.hostname, "kind": kind, "packages": packages, "dry_run": dry_run,
+            **({"catalog_item": catalog_item, "batch_id": str(batch_id) if batch_id else None} if software else {}),
             "reboot": reboot, "run_outside_window": ignore_window and bool(windows), "max_attempts": attempts,
         },
     )  # fmt: skip
-    if body.dry_run:
+    if dry_run:
         await _issue(conn, org.org_id, job_id, org.user_id, org.email)
     admins = await _admin_count(conn, org.org_id)
-    bound = not body.dry_run and not ignore_window
+    bound = not dry_run and not ignore_window
     return to_out(await get_job(conn, org.org_id, job_id), org.user_id, admins, maintenance.state(windows, now) if bound else None)
 
 
@@ -409,9 +433,10 @@ async def _schedule_retry(conn: AsyncConnection, org_id: UUID, row, params: dict
         await conn.execute(
             text(
                 """INSERT INTO jobs (org_id, agent_id, kind, params, status, requested_by, requested_by_email, reboot,
-                                     ignore_window, max_attempts, attempt, retry_of, approved_at, policy_id, ring, items)
+                                     ignore_window, max_attempts, attempt, retry_of, approved_at, policy_id, ring, items,
+                                     batch_id, catalog_item)
                    SELECT org_id, agent_id, kind, params, 'approved', requested_by, requested_by_email, reboot,
-                          ignore_window, max_attempts, attempt + 1, id, now(), policy_id, ring, items
+                          ignore_window, max_attempts, attempt + 1, id, now(), policy_id, ring, items, batch_id, catalog_item
                    FROM jobs WHERE id = :i RETURNING id"""
             ),
             {"i": row.id},

@@ -56,6 +56,8 @@ const job = (over: Partial<Job>): Job => ({
   waiting_for_window: false,
   window_opens_at: null,
   policy_name: null,
+  batch_id: null,
+  catalog_item: null,
   ring: null,
   ...over,
 });

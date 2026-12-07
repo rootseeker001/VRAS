@@ -14,7 +14,16 @@ winget_upgrade (packages are winget package ids such as Mozilla.Firefox)
   `winget upgrade --id ID --exact` silently, one app at a time. Never installs a new app, never uninstalls.
   The person who runs 'allow-jobs' agrees to winget's package and source agreements for these upgrades.
 
-Both give up after 30 minutes. The names come from a signed job, are checked again here, and are passed to
+install_software / remove_software (item 17; packages are winget package ids from the administrators' catalog)
+  Installs with `winget install --id ID --exact --source winget --silent` and removes with
+  `winget uninstall --id ID --exact --silent`, one program at a time. An app that is already there is left alone on
+  install (never upgraded), and an app that is not there is left alone on removal. A preview reports what would
+  happen (`winget show` for an install). winget removes only the program itself, never other apps. The result is
+  judged by looking at what is installed afterwards, not only by winget's exit code. Installing means accepting
+  the package's agreement on the machine's behalf, exactly as for winget upgrades above: the owner agreed when
+  they ran 'allow-jobs'.
+
+All kinds give up after 30 minutes. The names come from a signed job, are checked again here, and are passed to
 PowerShell through an environment variable, never pasted into script text.
 
 Needs a real Windows machine to prove end to end: the logic is unit-tested with captured sample output.
@@ -217,11 +226,74 @@ def winget_upgrade(spec: JobSpec, *, run: Runner = run_capture, find: Callable[[
     return JobResult("succeeded", f"Upgraded {changed} of {len(ready)} app(s).{note}", packages, log_out)
 
 
+# winget exit codes that mean "done, but Windows wants a restart to finish"
+_REBOOT_CODES = {0x8A150109, 0x8A15010A}
+
+
+def _exit_text(code: int | None) -> str:
+    return "timed out" if code is None else f"exit {code & 0xFFFFFFFF:#x}"
+
+
+def winget_software(spec: JobSpec, *, run: Runner = run_capture, find: Callable[[], str | None] = winget.find_winget) -> JobResult:
+    action = {"install_software": "install", "remove_software": "remove"}.get(spec.kind)
+    if action is None:
+        return JobResult("failed", f"Refused: this is not a software job ({spec.kind!r}).")
+    if not all(winget.ID_RE.match(p) for p in spec.packages):
+        return JobResult("failed", "Refused: a name is not a plain package id.")
+    exe = find()
+    if not exe:
+        return JobResult("failed", "winget was not found on this machine (it comes with the App Installer from Microsoft).")
+    names = list(spec.packages)
+    before = {n: winget.installed_version(exe, n, run) for n in names}
+    want_present = action == "install"
+    todo = [n for n in names if (before[n] is None) == want_present]
+    left = [n for n in names if n not in todo]
+    rows = [{"name": n, "before": before[n], "after": before[n]} for n in names]
+    if not todo:
+        why = "already installed" if want_present else "not installed on this machine"
+        return JobResult("succeeded", f"Nothing to do: {', '.join(left[:10])} {'is' if len(left) == 1 else 'are'} {why}.", rows)
+    note = f" Left alone ({'already installed' if want_present else 'not installed'}): {', '.join(left[:10])}." if left else ""
+    if spec.dry_run:
+        if action == "install":
+            missing = []
+            for n in todo:
+                code, _ = run([exe, "show", "--id", n, "--exact", "--source", "winget", *winget.COMMON_ARGS], timeout=120)
+                if code != 0:
+                    missing.append(n)
+            if missing:
+                return JobResult("failed", f"Refused: winget does not know {', '.join(missing[:10])}. Nothing was changed.{note}", rows)
+        verb = "install" if action == "install" else "remove"
+        return JobResult("succeeded", f"Preview only, nothing was changed. This would {verb} {', '.join(todo[:10])}.{note}", rows)
+    log_out = ""
+    reboot = False
+    for n in todo:
+        if action == "install":
+            cmd = [exe, "install", "--id", n, "--exact", "--source", "winget", "--silent", "--accept-package-agreements", *winget.COMMON_ARGS]
+        else:
+            cmd = [exe, "uninstall", "--id", n, "--exact", "--silent", *winget.COMMON_ARGS]
+        code, out = run(cmd, timeout=TIMEOUT_SECONDS)
+        log_out += f"\n== {n} ({_exit_text(code)}) ==\n{out[-1500:]}"
+        if code is not None and (code & 0xFFFFFFFF) in _REBOOT_CODES:
+            reboot = True
+    after = {n: winget.installed_version(exe, n, run) for n in names}
+    rows = [{"name": n, "before": before[n], "after": after[n]} for n in names]
+    done = [n for n in todo if (after[n] is not None) == want_present]
+    failed = [n for n in todo if n not in done]
+    past = "Installed" if want_present else "Removed"
+    if failed:
+        return JobResult("failed", f"{past} {len(done)} of {len(todo)} app(s). It did not work for: {', '.join(failed[:10])}.{note}", rows, log_out,
+                         retryable=transient(log_out) and not done)  # fmt: skip
+    return JobResult("succeeded", f"{past} {len(done)} of {len(todo)} app(s)." + (" A restart is needed to finish." if reboot else "") + note, rows, log_out,
+                     True if reboot else None)  # fmt: skip
+
+
 def execute(spec: JobSpec) -> JobResult:
     if spec.kind == "install_windows_updates":
         return install_updates(spec)
     if spec.kind == "winget_upgrade":
         return winget_upgrade(spec)
+    if spec.kind in ("install_software", "remove_software"):
+        return winget_software(spec)
     return JobResult("failed", f"Refused: this is a Windows machine and cannot run a {spec.kind!r} job.")
 
 

@@ -18,6 +18,7 @@ import { Login } from "./pages/Login";
 import { Actions } from "./pages/Actions";
 import { Groups } from "./pages/Groups";
 import { Jobs } from "./pages/Jobs";
+import { Catalog } from "./pages/Catalog";
 import { Maintenance } from "./pages/Maintenance";
 import { Policies } from "./pages/Policies";
 import { Machines } from "./pages/Machines";
@@ -103,6 +104,7 @@ export default function App() {
         <Route path="groups" element={<Groups />} />
         <Route path="jobs" element={<Jobs />} />
         <Route path="maintenance" element={<Maintenance />} />
+        <Route path="catalog" element={<Catalog />} />
         <Route path="policies" element={<Policies />} />
         <Route path="software" element={<Software />} />
         <Route path="machines" element={<Machines />} />

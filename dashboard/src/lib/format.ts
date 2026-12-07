@@ -162,6 +162,9 @@ const AUDIT_TEXT: Record<string, string> = {
   "policy.update": "changed an update policy",
   "policy.confirm": "confirmed that an update policy may approve by itself",
   "policy.delete": "deleted an update policy",
+  "catalog.create": "added a program to the software catalog",
+  "catalog.update": "changed a program in the software catalog",
+  "catalog.delete": "removed a program from the software catalog",
   "maintenance.create": "added a maintenance window",
   "maintenance.update": "changed a maintenance window",
   "maintenance.delete": "deleted a maintenance window",
@@ -184,9 +187,14 @@ const AUDIT_TEXT: Record<string, string> = {
 export function auditLabel(
   e: Pick<AuditEntry, "action" | "target" | "detail">,
 ): string {
-  const base = AUDIT_TEXT[e.action] ?? e.action;
+  let base = AUDIT_TEXT[e.action] ?? e.action;
   const d = e.detail ?? {};
   const bits: string[] = [];
+  if (e.action === "job.request" && d.kind === "install_software")
+    base = "asked a machine to install software";
+  if (e.action === "job.request" && d.kind === "remove_software")
+    base = "asked a machine to remove software";
+  if (typeof d.catalog_item === "string") bits.push(d.catalog_item);
   if (e.action.startsWith("invite.") && e.target) bits.push(e.target);
   if (typeof d.hostname === "string") bits.push(d.hostname);
   if (typeof d.name === "string") bits.push(d.name);

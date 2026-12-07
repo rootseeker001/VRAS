@@ -851,7 +851,8 @@ PACKAGE_NAME_RE = r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$"
 MAX_JOB_PACKAGES = 20
 
 
-JobKind = Literal["upgrade_packages", "install_windows_updates", "winget_upgrade"]
+UpdateJobKind = Literal["upgrade_packages", "install_windows_updates", "winget_upgrade"]  # what POST /jobs accepts
+JobKind = Literal["upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software"]
 KB_NAME_RE = r"^KB\d{4,9}$"
 
 
@@ -860,7 +861,7 @@ class JobCreate(BaseModel):
     # What to act on: package names (Linux), KB numbers (Windows updates) or winget package ids (Windows apps).
     packages: list[Annotated[str, StringConstraints(pattern=PACKAGE_NAME_RE)]] = Field(min_length=1, max_length=MAX_JOB_PACKAGES)
     dry_run: bool = False  # preview only: the machine works out what it would do and changes nothing
-    kind: JobKind = "upgrade_packages"
+    kind: UpdateJobKind = "upgrade_packages"
     reboot: Literal["never", "if_needed"] = "never"  # restart (after a 10 minute warning) when the update says it must
     ignore_window: bool = False  # an admin chose to run now even if a maintenance window is closed
     max_attempts: int = Field(default=1, ge=1, le=3)  # 1 = no automatic retry; temporary failures only
@@ -942,6 +943,84 @@ class JobOut(BaseModel):
     window_opens_at: datetime | None = None
     policy_name: str | None = None  # set when an update policy asked for it
     ring: int | None = None
+    batch_id: UUID | None = None  # set when the request was one of many made together (deploy to a group)
+    catalog_item: str | None = None  # the catalog program an install or removal is about
+
+
+# ---- software catalog and deployment (item 17) ----
+
+PackageId = Annotated[str, StringConstraints(pattern=PACKAGE_NAME_RE)]
+MAX_CATALOG_ITEMS = 100
+MAX_DEPLOY_MACHINES = 100
+
+
+class CatalogIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    apt_name: PackageId | None = None  # Debian, Ubuntu and relatives
+    dnf_name: PackageId | None = None  # Red Hat, Rocky, Alma, Fedora (dnf or yum)
+    winget_id: PackageId | None = None  # Windows, for example Mozilla.Firefox
+    notes: str | None = Field(default=None, max_length=300)
+
+    @field_validator("name")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("A program needs a name")
+        return v
+
+    @model_validator(mode="after")
+    def _one_id(self) -> "CatalogIn":
+        if not (self.apt_name or self.dnf_name or self.winget_id):
+            raise ValueError("Give at least one package name (apt, dnf or winget)")
+        return self
+
+
+class CatalogOut(BaseModel):
+    id: UUID
+    name: str
+    apt_name: str | None
+    dnf_name: str | None
+    winget_id: str | None
+    notes: str | None
+    created_by_email: str | None
+    created_at: datetime
+
+
+class DeployIn(BaseModel):
+    catalog_id: UUID
+    action: Literal["install", "remove"] = "install"
+    agent_ids: list[UUID] = Field(default=[], max_length=MAX_DEPLOY_MACHINES)
+    group_id: UUID | None = None  # every active machine in the group
+    dry_run: bool = False
+    reboot: Literal["never", "if_needed"] = "never"
+    ignore_window: bool = False
+    max_attempts: int = Field(default=1, ge=1, le=3)
+
+    @model_validator(mode="after")
+    def _one_target(self) -> "DeployIn":
+        if bool(self.agent_ids) == (self.group_id is not None):
+            raise ValueError("Choose either machines or one group")
+        self.agent_ids = list(dict.fromkeys(self.agent_ids))
+        return self
+
+
+class DeploySkipped(BaseModel):
+    agent_id: UUID
+    hostname: str
+    code: str
+    reason: str
+
+
+class DeployOut(BaseModel):
+    batch_id: UUID | None = None
+    created: list[JobOut]
+    skipped: list[DeploySkipped]
+
+
+class BatchApproveOut(BaseModel):
+    approved: int
+    skipped: int  # waiting for a second admin, or no longer waiting
 
 
 class JobsResponse(BaseModel):

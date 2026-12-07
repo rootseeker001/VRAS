@@ -2,6 +2,10 @@ import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
   ActionsResponse,
+  CatalogInput,
+  CatalogItem,
+  DeployInput,
+  DeployResult,
   ApiKey,
   ApiKeyCreated,
   Group,
@@ -246,6 +250,19 @@ export const api = {
       ...options,
     }),
   approveJob: (id: string) => request<Job>("POST", `/jobs/${id}/approve`),
+  catalog: () => request<CatalogItem[]>("GET", "/catalog"),
+  addCatalogItem: (body: CatalogInput) =>
+    request<CatalogItem>("POST", "/catalog", body),
+  updateCatalogItem: (id: string, body: CatalogInput) =>
+    request<CatalogItem>("PUT", `/catalog/${id}`, body),
+  deleteCatalogItem: (id: string) => request<void>("DELETE", `/catalog/${id}`),
+  deploy: (body: DeployInput) =>
+    request<DeployResult>("POST", "/catalog/deploy", body),
+  approveBatch: (batchId: string) =>
+    request<{ approved: number; skipped: number }>(
+      "POST",
+      `/catalog/batches/${batchId}/approve`,
+    ),
   rejectJob: (id: string) => request<Job>("POST", `/jobs/${id}/reject`),
   cancelJob: (id: string) => request<Job>("POST", `/jobs/${id}/cancel`),
   maintenanceWindows: () =>

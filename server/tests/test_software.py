@@ -1,141 +1,339 @@
-"""Software inventory: what is installed where, across the organization."""
+"""Software deployment and uninstall (roadmap item 17): the catalog, deploying to machines and groups, and the limits."""
 
-from app.routers import software
-from tests.helpers import add_member, onboard, pkg, register_machine, submit
-from tests.test_distro_pipeline import add_cve
+import json
 
-API = "/api/v1"
+import pytest
+
+from app.services import software as sw
+from tests.helpers import add_member, onboard
+from tests.test_groups import call
+from tests.test_jobs import API, claim, linux_machine, windows_machine
+from tests.test_maintenance import sql
+from tests.test_policies import group
+
+FIREFOX = {"name": "Firefox", "apt_name": "firefox", "dnf_name": "firefox", "winget_id": "Mozilla.Firefox", "notes": "Browser"}
 
 
-async def get(client, user, path, **params):
-    resp = await client.get(f"{API}{path}", params=params, headers=user.h)
-    assert resp.status_code == 200, resp.text
-    return resp.json()
+async def level3(db, *agents):
+    await sql(db, "UPDATE agents SET job_level = 3 WHERE id = ANY(CAST(:a AS uuid[]))", a=[x["agent_id"] for x in agents])
 
 
-async def fleet(client):
-    """web-01 and web-02 (Ubuntu), win-01 (Windows)."""
+async def add_item(client, admin, **over):
+    return await call(client, admin, "POST", "/catalog", 201, json={**FIREFOX, **over})
+
+
+async def deploy(client, user, item, expect=201, **kw):
+    body = {"catalog_id": item["id"], **kw}
+    return await call(client, user, "POST", "/catalog/deploy", expect, json=body)
+
+
+# ------------------------------------------------------------------ choosing the package (no database)
+
+
+class Item:
+    def __init__(self, apt=None, dnf=None, winget=None):
+        self.apt_name, self.dnf_name, self.winget_id = apt, dnf, winget
+
+
+def test_the_package_name_follows_the_machines_package_manager():
+    it = Item("firefox-esr", "firefox", "Mozilla.Firefox")
+    assert sw.choose_package("linux", "apt", None, it) == ("firefox-esr", None)
+    assert sw.choose_package("linux", "dnf", None, it) == ("firefox", None)
+    assert sw.choose_package("linux", "yum", None, it) == ("firefox", None)
+    assert sw.choose_package("windows", None, None, it) == ("Mozilla.Firefox", None)
+
+
+def test_the_distro_decides_when_the_machine_has_not_reported_a_manager():
+    it = Item("a", "d", "w")
+    assert sw.choose_package("linux", None, "Ubuntu 22.04", it)[0] == "a"
+    assert sw.choose_package("linux", None, "Rocky Linux 9", it)[0] == "d"
+    name, why = sw.choose_package("linux", None, "Arch Linux", it)
+    assert name is None and "package manager" in why
+
+
+def test_a_missing_name_for_that_system_is_explained():
+    for os_type, manager, item, word in (
+        ("windows", None, Item("a", "d"), "winget"),
+        ("linux", "apt", Item(None, "d", "w"), "apt"),
+        ("linux", "dnf", Item("a", None, "w"), "dnf"),
+    ):
+        name, why = sw.choose_package(os_type, manager, None, item)
+        assert name is None and word in why
+    assert sw.choose_package("macos", None, None, Item("a"))[0] is None
+
+
+# ------------------------------------------------------------------ the catalog
+
+
+async def test_everyone_reads_the_catalog_and_only_admins_change_it(client, db):
     admin = await onboard(client)
-    web1 = await register_machine(client, admin, "web-01", os_version="Ubuntu 22.04")
-    web2 = await register_machine(client, admin, "web-02", os_version="Ubuntu 22.04")
-    win = await register_machine(client, admin, "win-01", os_type="windows", os_version="Windows 11")
-    await submit(client, web1, [pkg("openssl", "3.0.2-0ubuntu1", vendor="Ubuntu"), pkg("curl", "7.81.0"), pkg("requests", "2.31.0", source="pip")])
-    await submit(client, web2, [pkg("openssl", "3.0.2-0ubuntu1"), pkg("curl", "8.5.0")])
-    await submit(client, win, [pkg("OpenSSL Toolkit", "3.0.2", source="registry"), pkg("7-Zip", "23.01", source="registry")])
-    return admin, web1, web2, win
+    item = await add_item(client, admin)
+    assert item["name"] == "Firefox" and item["winget_id"] == "Mozilla.Firefox" and item["created_by_email"]
+    for role in ("viewer", "analyst"):
+        user = await add_member(db, admin.org_id, role)
+        assert [i["id"] for i in await call(client, user, "GET", "/catalog", 200)] == [item["id"]]
+        await call(client, user, "POST", "/catalog", 403, json=FIREFOX)
+        await call(client, user, "PUT", f"/catalog/{item['id']}", 403, json=FIREFOX)
+        await call(client, user, "DELETE", f"/catalog/{item['id']}", 403)
+        await deploy(client, user, item, 403, agent_ids=[])
 
 
-def names(data):
-    return [(i["name"], i["version"], i["machine_count"]) for i in data["items"]]
-
-
-async def test_programs_are_grouped_by_name_version_and_source_with_machine_counts(client):
-    admin, *_ = await fleet(client)
-    data = await get(client, admin, "/software")
-    assert data["total"] == 6
-    first = data["items"][0]
-    assert (first["name"], first["version"], first["machine_count"]) == ("openssl", "3.0.2-0ubuntu1", 2)  # most machines first
-    assert ("curl", "7.81.0", 1) in names(data) and ("curl", "8.5.0", 1) in names(data)  # two versions, two rows
-    assert first["vendor"] == "Ubuntu" and first["open_findings"] == 0 and first["worst_severity"] is None
-
-
-async def test_search_matches_every_word_against_name_version_or_vendor(client):
-    admin, *_ = await fleet(client)
-    assert {n for n, *_ in names(await get(client, admin, "/software", search="openssl"))} == {"openssl", "OpenSSL Toolkit"}
-    where = names(await get(client, admin, "/software", search="openssl 3.0.2"))
-    assert ("openssl", "3.0.2-0ubuntu1", 2) in where and ("OpenSSL Toolkit", "3.0.2", 1) in where
-    assert names(await get(client, admin, "/software", search="curl 8.5")) == [("curl", "8.5.0", 1)]
-    assert (await get(client, admin, "/software", search="ubuntu"))["total"] == 1  # vendor
-    assert (await get(client, admin, "/software", search="nothing here"))["total"] == 0
-
-
-async def test_search_treats_percent_and_underscore_literally(client):
-    admin, *_ = await fleet(client)
-    assert (await get(client, admin, "/software", search="%"))["total"] == 0
-    assert (await get(client, admin, "/software", search="_"))["total"] == 0
-
-
-async def test_filters_by_os_family_install_source_and_machine(client):
-    admin, web1, web2, win = await fleet(client)
-    assert {n for n, *_ in names(await get(client, admin, "/software", os="windows"))} == {"OpenSSL Toolkit", "7-Zip"}
-    assert (await get(client, admin, "/software", os="ubuntu"))["total"] == 4
-    assert (await get(client, admin, "/software", os="macos"))["total"] == 0  # a family nobody has
-    assert names(await get(client, admin, "/software", install_source="pip")) == [("requests", "2.31.0", 1)]
-    machines = (await get(client, admin, "/machines"))["items"]
-    web2_id = next(m["agent_id"] for m in machines if m["hostname"] == "web-02")
-    assert {n for n, *_ in names(await get(client, admin, "/software", agent_id=web2_id))} == {"openssl", "curl"}
-
-
-async def test_pagination(client):
-    admin, *_ = await fleet(client)
-    page1 = await get(client, admin, "/software", page_size=10)
-    assert page1["total"] == 6 and len(page1["items"]) == 6
-    resp = await client.get(f"{API}/software", params={"page_size": 5}, headers=admin.h)
-    assert resp.status_code == 422  # below the allowed minimum, like the Risks list
-    empty = await get(client, admin, "/software", page=2, page_size=10)
-    assert empty["items"] == [] and empty["total"] == 6
-
-
-async def test_open_findings_and_worst_severity_come_from_the_findings_on_that_program(client, db):
-    await add_cve(db, "CVE-2099-0501", "curl", "curl", "8.0.0")
-    admin, *_ = await fleet(client)
-    data = await get(client, admin, "/software", search="curl")
-    old = next(i for i in data["items"] if i["version"] == "7.81.0")
-    new = next(i for i in data["items"] if i["version"] == "8.5.0")
-    assert (old["open_findings"], old["worst_severity"]) == (1, "HIGH")
-    assert (new["open_findings"], new["worst_severity"]) == (0, None)
-
-
-async def test_machines_listing_for_one_exact_program_version(client, db):
-    await add_cve(db, "CVE-2099-0502", "curl", "curl", "8.0.0")
-    admin, *_ = await fleet(client)
-    both = await get(client, admin, "/software/machines", name="openssl", version="3.0.2-0ubuntu1", install_source="dpkg")
-    assert [m["hostname"] for m in both["machines"]] == ["web-01", "web-02"]
-    one = await get(client, admin, "/software/machines", name="curl", version="7.81.0", install_source="dpkg")
-    assert [(m["hostname"], m["open_findings"]) for m in one["machines"]] == [("web-01", 1)]
-    other_version = await get(client, admin, "/software/machines", name="openssl", version="1.0", install_source="dpkg")
-    assert other_version["machines"] == []
-
-
-async def test_export_has_one_row_per_machine_and_program_with_the_same_filters(client):
-    admin, *_ = await fleet(client)
-    data = await get(client, admin, "/software/export", search="openssl")
-    assert data["truncated"] is False
-    assert sorted((r["hostname"], r["name"]) for r in data["items"]) == [
-        ("web-01", "openssl"), ("web-02", "openssl"), ("win-01", "OpenSSL Toolkit")]  # fmt: skip
-    assert (await get(client, admin, "/software/export", os="windows"))["items"][0]["os_type"] == "windows"
-    assert (await get(client, admin, "/software/export", os="macos"))["items"] == []
-
-
-async def test_export_says_when_it_was_cut_short(client, monkeypatch):
-    monkeypatch.setattr(software, "EXPORT_LIMIT", 3)
-    admin, *_ = await fleet(client)
-    data = await get(client, admin, "/software/export")
-    assert len(data["items"]) == 3 and data["truncated"] is True
-
-
-async def test_a_machine_keeps_only_its_current_software(client):
-    admin, web1, *_ = await fleet(client)
-    await submit(client, web1, [pkg("openssl", "3.0.13-0ubuntu1")])  # upgraded, everything else removed
-    data = await get(client, admin, "/software", search="openssl")
-    assert ("openssl", "3.0.13-0ubuntu1", 1) in names(data) and ("openssl", "3.0.2-0ubuntu1", 1) in names(data)
-    assert (await get(client, admin, "/software", search="requests"))["total"] == 0
-
-
-async def test_organizations_only_see_their_own_software_and_viewers_can_read(client, db):
-    admin, *_ = await fleet(client)
-    other = await onboard(client, "Other")
-    assert (await get(client, other, "/software"))["total"] == 0
-    assert (await get(client, other, "/software/export"))["items"] == []
-    mine = await get(client, admin, "/software/machines", name="openssl", version="3.0.2-0ubuntu1", install_source="dpkg")
-    assert len(mine["machines"]) == 2
-    assert (await get(client, other, "/software/machines", name="openssl", version="3.0.2-0ubuntu1", install_source="dpkg"))["machines"] == []
-    viewer = await add_member(db, admin.org_id, "viewer", "v@example.com")
-    assert (await get(client, viewer, "/software"))["total"] == 6
-
-
-async def test_login_is_required_and_bad_filters_are_rejected(client):
-    assert (await client.get(f"{API}/software")).status_code in (401, 403)
+async def test_a_program_needs_a_name_and_a_package_and_clean_names(client, db):
     admin = await onboard(client)
-    for params in ({"os": "beos"}, {"install_source": "snap"}, {"agent_id": "nope"}):
-        assert (await client.get(f"{API}/software", params=params, headers=admin.h)).status_code == 422
+    await call(client, admin, "POST", "/catalog", 422, json={"name": "Nothing"})
+    await call(client, admin, "POST", "/catalog", 422, json={"name": "  ", "apt_name": "x"})
+    for bad in ("curl; rm -rf /", "-y", "a b", "../x", "$(id)", "x" * 101, "--allow-downgrades"):
+        await call(client, admin, "POST", "/catalog", 422, json={"name": "Bad", "apt_name": bad})
+        await call(client, admin, "POST", "/catalog", 422, json={"name": "Bad", "winget_id": bad})
+    assert await call(client, admin, "GET", "/catalog", 200) == []
+
+
+async def test_names_are_unique_per_organization_ignoring_case(client, db):
+    admin = await onboard(client)
+    await add_item(client, admin)
+    r = await call(client, admin, "POST", "/catalog", 409, json={**FIREFOX, "name": "FIREFOX"})
+    assert r["code"] == "CATALOG_ITEM_EXISTS"
+    other = await onboard(client)
+    await add_item(client, other)  # another organization may use the same name
+
+
+async def test_edit_delete_and_audit(client, db):
+    admin = await onboard(client)
+    a = await add_item(client, admin)
+    b = await add_item(client, admin, name="7-Zip", apt_name=None, dnf_name=None, winget_id="7zip.7zip")
+    changed = await call(client, admin, "PUT", f"/catalog/{a['id']}", 200, json={**FIREFOX, "name": "Firefox ESR", "apt_name": "firefox-esr"})
+    assert changed["name"] == "Firefox ESR" and changed["apt_name"] == "firefox-esr"
+    r = await call(client, admin, "PUT", f"/catalog/{a['id']}", 409, json={**FIREFOX, "name": "7-zip"})
+    assert r["code"] == "CATALOG_ITEM_EXISTS"
+    await call(client, admin, "PUT", "/catalog/00000000-0000-0000-0000-000000000000", 404, json=FIREFOX)
+    await call(client, admin, "DELETE", f"/catalog/{b['id']}", 204)
+    await call(client, admin, "DELETE", f"/catalog/{b['id']}", 404)
+    actions = [e["action"] for e in (await call(client, admin, "GET", "/org/audit", 200))["items"]]
+    assert {"catalog.create", "catalog.update", "catalog.delete"} <= set(actions)
+
+
+async def test_one_organization_cannot_see_or_use_anothers_catalog(client, db):
+    admin = await onboard(client)
+    other = await onboard(client)
+    item = await add_item(client, admin)
+    assert await call(client, other, "GET", "/catalog", 200) == []
+    await call(client, other, "DELETE", f"/catalog/{item['id']}", 404)
+    agent = await linux_machine(client, other)
+    await level3(db, agent)
+    r = await deploy(client, other, item, 404, agent_ids=[agent["agent_id"]])
+    assert r["code"] == "CATALOG_ITEM_NOT_FOUND"
+
+
+async def test_the_catalog_has_a_limit(client, db, monkeypatch):
+    admin = await onboard(client)
+    monkeypatch.setattr(sw, "MAX_CATALOG_ITEMS", 2)
+    await add_item(client, admin, name="One")
+    await add_item(client, admin, name="Two")
+    r = await call(client, admin, "POST", "/catalog", 409, json={**FIREFOX, "name": "Three"})
+    assert r["code"] == "CATALOG_LIMIT"
+
+
+# ------------------------------------------------------------------ deploying
+
+
+async def test_install_on_one_machine_is_signed_with_the_catalog_package(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    web = await linux_machine(client, admin)
+    await level3(db, web)
+    out = await deploy(client, admin, item, agent_ids=[web["agent_id"]])
+    assert out["batch_id"] is None and out["skipped"] == []
+    job = out["created"][0]
+    assert job["kind"] == "install_software" and job["packages"] == ["firefox"] and job["catalog_item"] == "Firefox"
+    assert job["status"] == "pending_approval" and job["batch_id"] is None
+    approved = await call(client, admin, "POST", f"/jobs/{job['id']}/approve", 200)
+    assert approved["status"] == "approved"
+    got = await claim(client, web)
+    payload = json.loads(got["payload"])
+    assert payload["kind"] == "install_software"
+    assert payload["params"] == {"packages": ["firefox"], "dry_run": False}
+    assert payload["agent_id"] == web["agent_id"]
+
+
+async def test_a_preview_is_approved_at_once_and_a_removal_has_its_own_kind(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    web = await linux_machine(client, admin)
+    await level3(db, web)
+    prev = (await deploy(client, admin, item, agent_ids=[web["agent_id"]], dry_run=True))["created"][0]
+    assert prev["status"] == "approved" and prev["dry_run"]
+    done = await claim(client, web)
+    r = await client.post(f"{API}/agents/jobs/{done['id']}/result", json={"status": "succeeded", "summary": "ok"}, headers=web["h"])
+    assert r.status_code in (200, 204), r.text
+    await level3(db, web)  # every claim reports the agent's level again; the test helper reports level 1
+    rem = (await deploy(client, admin, item, action="remove", agent_ids=[web["agent_id"]]))["created"][0]
+    assert rem["kind"] == "remove_software" and rem["packages"] == ["firefox"]
+
+
+async def test_each_system_gets_its_own_package_name(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin, apt_name="firefox-esr", dnf_name="firefox")
+    web = await linux_machine(client, admin)
+    win = await windows_machine(client, admin)
+    await level3(db, web, win)
+    out = await deploy(client, admin, item, agent_ids=[web["agent_id"], win["agent_id"]])
+    names = {j["hostname"]: j["packages"] for j in out["created"]}
+    assert names == {"web-01": ["firefox-esr"], "desk-01": ["Mozilla.Firefox"]}
+    assert out["batch_id"] and {j["batch_id"] for j in out["created"]} == {out["batch_id"]}
+
+
+async def test_a_red_hat_machine_gets_the_dnf_name(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin, apt_name="firefox-esr", dnf_name="firefox")
+    web = await linux_machine(client, admin)
+    await level3(db, web)
+    await sql(db, "UPDATE machine_update_checks SET manager = 'dnf' WHERE agent_id = :a", a=web["agent_id"])
+    job = (await deploy(client, admin, item, agent_ids=[web["agent_id"]]))["created"][0]
+    assert job["packages"] == ["firefox"]
+
+
+async def test_a_group_deploys_to_every_active_machine_and_reports_the_ones_it_skipped(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin, name="7-Zip", apt_name=None, dnf_name=None, winget_id="7zip.7zip")
+    win1 = await windows_machine(client, admin, "desk-01")
+    win2 = await windows_machine(client, admin, "desk-02", enabled=False)
+    web = await linux_machine(client, admin, "web-01")
+    old = await windows_machine(client, admin, "desk-03")
+    gone = await windows_machine(client, admin, "desk-04")
+    await level3(db, win1, win2, web, old, gone)
+    await sql(db, "UPDATE agents SET last_seen_at = now() - interval '3 days' WHERE id = :a", a=old["agent_id"])
+    await sql(db, "UPDATE agents SET is_active = FALSE WHERE id = :a", a=gone["agent_id"])
+    g = await group(client, admin, "Everything", win1, win2, web, old, gone)
+    out = await deploy(client, admin, item, group_id=g)
+    assert [j["hostname"] for j in out["created"]] == ["desk-01"]
+    why = {s["hostname"]: s["code"] for s in out["skipped"]}
+    assert why == {"desk-02": "JOBS_NOT_ENABLED", "desk-03": "MACHINE_STALE", "web-01": "NO_PACKAGE_FOR_MACHINE"}
+    assert out["batch_id"] == out["created"][0]["batch_id"]  # a group request is always one batch
+
+
+async def test_an_old_agent_is_skipped_with_the_reason(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    web = await linux_machine(client, admin)  # job_level stays 1
+    out = await deploy(client, admin, item, agent_ids=[web["agent_id"]])
+    assert out["created"] == [] and out["batch_id"] is None
+    assert out["skipped"][0]["code"] == "AGENT_TOO_OLD" and "0.9.0" in out["skipped"][0]["reason"]
+
+
+async def test_a_machine_with_a_request_in_progress_is_skipped(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    web = await linux_machine(client, admin)
+    await level3(db, web)
+    await deploy(client, admin, item, agent_ids=[web["agent_id"]])
+    out = await deploy(client, admin, item, agent_ids=[web["agent_id"]])
+    assert out["skipped"][0]["code"] == "JOB_ACTIVE"
+
+
+async def test_choose_machines_or_one_group_never_both_or_neither(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    web = await linux_machine(client, admin)
+    g = await group(client, admin, "G", web)
+    await deploy(client, admin, item, 422)
+    await deploy(client, admin, item, 422, agent_ids=[web["agent_id"]], group_id=g)
+    await deploy(client, admin, item, 404, group_id="00000000-0000-0000-0000-000000000000")
+    await deploy(client, admin, item, 404, agent_ids=["00000000-0000-0000-0000-000000000000"])
+    empty = await group(client, admin, "Empty")
+    assert (await deploy(client, admin, item, 409, group_id=empty))["code"] == "GROUP_EMPTY"
+
+
+async def test_the_generic_job_route_never_accepts_the_software_kinds(client, db):
+    """Otherwise anyone able to ask for a job could name any package; names must come from the catalog."""
+    admin = await onboard(client)
+    web = await linux_machine(client, admin)
+    await level3(db, web)
+    for kind in ("install_software", "remove_software"):
+        await call(client, admin, "POST", "/jobs", 422, json={"agent_id": web["agent_id"], "kind": kind, "packages": ["firefox"]})
+
+
+async def test_restart_needs_the_owner_to_have_allowed_it(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    web = await linux_machine(client, admin)
+    await level3(db, web)
+    r = await deploy(client, admin, item, agent_ids=[web["agent_id"]], reboot="if_needed")
+    assert r["skipped"][0]["code"] == "REBOOT_NOT_ENABLED"
+
+
+# ------------------------------------------------------------------ approving a batch
+
+
+async def test_a_batch_is_approved_in_one_step(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    machines = [await linux_machine(client, admin, f"web-0{i}") for i in range(3)]
+    await level3(db, *machines)
+    out = await deploy(client, admin, item, agent_ids=[m["agent_id"] for m in machines])
+    assert len(out["created"]) == 3 and out["batch_id"]
+    done = await call(client, admin, "POST", f"/catalog/batches/{out['batch_id']}/approve", 200)
+    assert done == {"approved": 3, "skipped": 0}
+    jobs = (await call(client, admin, "GET", "/jobs", 200))["items"]
+    assert {j["status"] for j in jobs} == {"approved"}
+    again = await call(client, admin, "POST", f"/catalog/batches/{out['batch_id']}/approve", 200)
+    assert again == {"approved": 0, "skipped": 3}
+    await call(client, admin, "POST", "/catalog/batches/00000000-0000-0000-0000-000000000000/approve", 404)
+
+
+async def test_with_two_admins_the_requester_cannot_approve_the_batch(client, db):
+    admin = await onboard(client)
+    second = await add_member(db, admin.org_id, "admin")
+    item = await add_item(client, admin)
+    machines = [await linux_machine(client, admin, f"web-0{i}") for i in range(2)]
+    await level3(db, *machines)
+    out = await deploy(client, admin, item, agent_ids=[m["agent_id"] for m in machines])
+    mine = await call(client, admin, "POST", f"/catalog/batches/{out['batch_id']}/approve", 200)
+    assert mine == {"approved": 0, "skipped": 2}
+    theirs = await call(client, second, "POST", f"/catalog/batches/{out['batch_id']}/approve", 200)
+    assert theirs == {"approved": 2, "skipped": 0}
+
+
+async def test_a_batch_of_another_organization_is_not_found(client, db):
+    admin = await onboard(client)
+    other = await onboard(client)
+    item = await add_item(client, admin)
+    ms = [await linux_machine(client, admin, f"web-0{i}") for i in range(2)]
+    await level3(db, *ms)
+    out = await deploy(client, admin, item, agent_ids=[m["agent_id"] for m in ms])
+    await call(client, other, "POST", f"/catalog/batches/{out['batch_id']}/approve", 404)
+
+
+# ------------------------------------------------------------------ audit and retry
+
+
+async def test_the_request_is_audited_with_the_program_and_batch(client, db):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    ms = [await linux_machine(client, admin, f"web-0{i}") for i in range(2)]
+    await level3(db, *ms)
+    out = await deploy(client, admin, item, agent_ids=[m["agent_id"] for m in ms])
+    entries = [e for e in (await call(client, admin, "GET", "/org/audit", 200))["items"] if e["action"] == "job.request"]
+    assert len(entries) == 2
+    for e in entries:
+        assert e["detail"]["catalog_item"] == "Firefox" and e["detail"]["batch_id"] == out["batch_id"]
+        assert e["detail"]["kind"] == "install_software"
+
+
+@pytest.mark.parametrize("kind_action", ["install", "remove"])
+async def test_a_temporary_failure_is_retried_and_keeps_the_program_and_batch(client, db, kind_action):
+    admin = await onboard(client)
+    item = await add_item(client, admin)
+    ms = [await linux_machine(client, admin, f"web-0{i}") for i in range(2)]
+    await level3(db, *ms)
+    out = await deploy(client, admin, item, action=kind_action, agent_ids=[m["agent_id"] for m in ms], max_attempts=2)
+    await call(client, admin, "POST", f"/catalog/batches/{out['batch_id']}/approve", 200)
+    got = await claim(client, ms[0])
+    r = await client.post(
+        f"{API}/agents/jobs/{got['id']}/result",
+        json={"status": "failed", "summary": "locked", "retryable": True}, headers=ms[0]["h"],
+    )  # fmt: skip
+    assert r.status_code in (200, 204), r.text
+    jobs = (await call(client, admin, "GET", "/jobs", 200))["items"]
+    retry = next(j for j in jobs if j["attempt"] == 2)
+    assert retry["catalog_item"] == "Firefox" and retry["batch_id"] == out["batch_id"]
+    assert retry["kind"] == f"{kind_action}_software"

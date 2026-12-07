@@ -2072,6 +2072,226 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/catalog:
+    get:
+      tags:
+      - Software catalog
+      summary: List Catalog
+      operationId: list_catalog_api_v1_catalog_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CatalogOut'
+                title: Response List Catalog Api V1 Catalog Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Software catalog
+      summary: Add Item
+      operationId: add_item_api_v1_catalog_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/catalog/{item_id}:
+    put:
+      tags:
+      - Software catalog
+      summary: Update Item
+      operationId: update_item_api_v1_catalog__item_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Software catalog
+      summary: Delete Item
+      operationId: delete_item_api_v1_catalog__item_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/catalog/deploy:
+    post:
+      tags:
+      - Software catalog
+      summary: Deploy
+      description: 'Install or remove one catalog program on chosen machines or on a whole group. One
+        request per machine is made;
+
+        machines that cannot take it are listed with the reason.'
+      operationId: deploy_api_v1_catalog_deploy_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeployIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/catalog/batches/{batch_id}/approve:
+    post:
+      tags:
+      - Software catalog
+      summary: Approve Batch
+      operationId: approve_batch_api_v1_catalog_batches__batch_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Batch Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchApproveOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/api-keys:
     get:
       tags:
@@ -3827,6 +4047,19 @@ components:
       required:
       - items
       title: AuditResponse
+    BatchApproveOut:
+      properties:
+        approved:
+          type: integer
+          title: Approved
+        skipped:
+          type: integer
+          title: Skipped
+      type: object
+      required:
+      - approved
+      - skipped
+      title: BatchApproveOut
     BillingOut:
       properties:
         plan:
@@ -3932,6 +4165,90 @@ components:
       required:
       - interval
       title: BillingPrice
+    CatalogIn:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        apt_name:
+          anyOf:
+          - type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$
+          - type: 'null'
+          title: Apt Name
+        dnf_name:
+          anyOf:
+          - type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$
+          - type: 'null'
+          title: Dnf Name
+        winget_id:
+          anyOf:
+          - type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$
+          - type: 'null'
+          title: Winget Id
+        notes:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Notes
+      type: object
+      required:
+      - name
+      title: CatalogIn
+    CatalogOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        apt_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Apt Name
+        dnf_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Dnf Name
+        winget_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Winget Id
+        notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notes
+        created_by_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By Email
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - name
+      - apt_name
+      - dnf_name
+      - winget_id
+      - notes
+      - created_by_email
+      - created_at
+      title: CatalogOut
     CheckoutOut:
       properties:
         transaction_id:
@@ -3992,6 +4309,103 @@ components:
       - top_cves
       - risk_trend
       title: DashboardSummary
+    DeployIn:
+      properties:
+        catalog_id:
+          type: string
+          format: uuid
+          title: Catalog Id
+        action:
+          type: string
+          enum:
+          - install
+          - remove
+          title: Action
+          default: install
+        agent_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 100
+          title: Agent Ids
+          default: []
+        group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+        dry_run:
+          type: boolean
+          title: Dry Run
+          default: false
+        reboot:
+          type: string
+          enum:
+          - never
+          - if_needed
+          title: Reboot
+          default: never
+        ignore_window:
+          type: boolean
+          title: Ignore Window
+          default: false
+        max_attempts:
+          type: integer
+          maximum: 3.0
+          minimum: 1.0
+          title: Max Attempts
+          default: 1
+      type: object
+      required:
+      - catalog_id
+      title: DeployIn
+    DeployOut:
+      properties:
+        batch_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Batch Id
+        created:
+          items:
+            $ref: '#/components/schemas/JobOut'
+          type: array
+          title: Created
+        skipped:
+          items:
+            $ref: '#/components/schemas/DeploySkipped'
+          type: array
+          title: Skipped
+      type: object
+      required:
+      - created
+      - skipped
+      title: DeployOut
+    DeploySkipped:
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          title: Agent Id
+        hostname:
+          type: string
+          title: Hostname
+        code:
+          type: string
+          title: Code
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - agent_id
+      - hostname
+      - code
+      - reason
+      title: DeploySkipped
     DiskIn:
       properties:
         name:
@@ -4429,6 +4843,8 @@ components:
           - upgrade_packages
           - install_windows_updates
           - winget_upgrade
+          - install_software
+          - remove_software
           title: Kind
         packages:
           items:
@@ -4543,6 +4959,17 @@ components:
           - type: integer
           - type: 'null'
           title: Ring
+        batch_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Batch Id
+        catalog_item:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Catalog Item
       type: object
       required:
       - id

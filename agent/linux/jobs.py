@@ -9,6 +9,13 @@ What this will and will not do, in the order it does it:
   4. Otherwise it upgrades, never answering a prompt (existing configuration files are kept), never rebooting, and
      gives up after 30 minutes.
   5. It reports the version of each package before and after, the tail of the output, and whether a restart is needed.
+
+Item 17 adds two more kinds, each following the same simulate-first pattern:
+  install_software: installs the named packages (from the catalog the administrators keep). Packages that are already
+     installed are left alone, never upgraded. The plan may bring along new dependencies (that is what installing
+     means) but it is refused if it would remove or downgrade anything or touch more than MAX_INSTALL_PACKAGES.
+  remove_software: removes the named packages and NOTHING else. If the plan would also remove any other package (one
+     that depends on them), it stops and changes nothing. No purge of settings, no autoremove of leftovers.
 """
 from __future__ import annotations
 
@@ -28,6 +35,7 @@ log = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 1800
 SIMULATION_TIMEOUT = 600
 MAX_UPGRADES = 50
+MAX_INSTALL_PACKAGES = 60  # a new program plus the libraries it needs
 ENGLISH = {"LC_ALL": "C", "LANG": "C", "LANGUAGE": "C"}
 APT_ENV = {**ENGLISH, "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "l", "APT_LISTCHANGES_FRONTEND": "none"}
 
@@ -202,6 +210,160 @@ def upgrade(
                      pkgs, out, reboot)  # fmt: skip
 
 
+# ---- installing and removing software (item 17) ----
+
+_APT_NOT_FOUND = re.compile(r"unable to locate package (\S+)|(\S+) has no installation candidate|package '?(\S+?)'? has no installation candidate", re.IGNORECASE)
+_RPM_NOT_FOUND = re.compile(r"no match for argument:?\s*(\S+)|unable to find a match:?\s*(\S+)?|no package (\S+) available", re.IGNORECASE)
+
+
+def _not_found(manager: str, out: str) -> str | None:
+    m = (_APT_NOT_FOUND if manager == "apt" else _RPM_NOT_FOUND).search(out)
+    if not m:
+        return None
+    return next((g for g in m.groups() if g), "the package")
+
+
+def read_apt_changes(output: str) -> tuple[list[str], list[str], list[str]]:
+    """(newly installed, upgraded, removed) package names in an `apt-get -s` plan; architecture suffixes dropped."""
+    new, up, gone = [], [], []
+    for line in output.splitlines():
+        if m := _APT_REMOVE.match(line):
+            gone.append(m["name"].split(":")[0])
+        elif m := _APT_INST.match(line):
+            (new if m["old"] is None else up).append(m["name"].split(":")[0])
+    return new, up, gone
+
+
+def read_rpm_changes(output: str) -> dict[str, int]:
+    """Counts from a dnf/yum summary: keys install, upgra, remov, downg, reins (only those that appear)."""
+    counts: dict[str, int] = {}
+    for m in _RPM_COUNT.finditer(output):
+        key = m["what"].lower()[:5]
+        counts[key] = counts.get(key, 0) + int(m["n"])
+    return counts
+
+
+def _plan(manager: str, action: str, names: list[str], run: Runner) -> tuple[str, int]:
+    """Simulate. Returns (the output, how many packages the plan would change). Raises Abort to stop with nothing done."""
+    if manager == "apt":
+        cmd = ["apt-get", "-s", "install", "--no-remove", "--no-upgrade", "-y"] if action == "install" else ["apt-get", "-s", "remove", "-y"]
+        code, out = run([*cmd, "--", *names], timeout=SIMULATION_TIMEOUT, env=APT_ENV)
+        missing = _not_found(manager, out)
+        if code != 0:
+            if missing and action == "install":
+                raise Abort(f"Refused: {missing} is not available from this machine's package sources. Nothing was changed.")
+            raise Abort("The package manager could not plan this (" + _tail(out, 300).strip().replace("\n", " ") + "). Nothing was changed.")
+        new, up, gone = read_apt_changes(out)
+        if action == "install":
+            if gone:
+                raise Abort("Refused: installing this would remove " + ", ".join(gone[:8]) + ". Nothing was changed.")
+            total = len(new) + len(up)
+            if total > MAX_INSTALL_PACKAGES:
+                raise Abort(f"Refused: installing this would touch {total} packages (the limit is {MAX_INSTALL_PACKAGES}). Nothing was changed.")
+            return out, total
+        extra = sorted(set(gone) - set(names))
+        if extra:
+            raise Abort(
+                "Refused: removing this would also remove " + ", ".join(extra[:8])
+                + ", which depend on it. Remove those first if that is what you want. Nothing was changed."
+            )
+        if new or up:
+            raise Abort("Refused: the plan for removing this also installs or upgrades packages. Nothing was changed.")
+        return out, len(gone)
+    # dnf / yum
+    args = [manager, "install", "--assumeno", *names] if action == "install" else [manager, "remove", "--assumeno", "--setopt=clean_requirements_on_remove=False", *names]
+    code, out = run(args, timeout=SIMULATION_TIMEOUT, env=ENGLISH)
+    if code is None:
+        raise Abort("The package manager could not plan this (" + _tail(out, 300).strip().replace("\n", " ") + "). Nothing was changed.")
+    missing = _not_found(manager, out)
+    if missing and action == "install":
+        raise Abort(f"Refused: {missing} is not available from this machine's package sources. Nothing was changed.")
+    counts = read_rpm_changes(out)
+    if re.search(r"nothing to do", out, re.IGNORECASE) and not counts:
+        return out, 0
+    if not counts:
+        raise Abort("Refused: the agent could not read the package manager's plan, so it changed nothing.")
+    if action == "install":
+        risky = {k: v for k, v in counts.items() if k not in ("insta", "upgra") and v > 0}
+        if risky:
+            words = {"remov": "remove packages", "downg": "downgrade packages", "reins": "reinstall packages"}
+            raise Abort("Refused: installing this would " + ", ".join(f"{words.get(k, k)} ({v})" for k, v in risky.items()) + ". Nothing was changed.")
+        total = counts.get("insta", 0) + counts.get("upgra", 0)
+        if total > MAX_INSTALL_PACKAGES:
+            raise Abort(f"Refused: installing this would touch {total} packages (the limit is {MAX_INSTALL_PACKAGES}). Nothing was changed.")
+        return out, total
+    if re.search(r"removing dependent packages", out, re.IGNORECASE) or set(counts) - {"remov"} or counts.get("remov", 0) > len(names):
+        raise Abort("Refused: removing this would also remove other packages that depend on it. Nothing was changed.")
+    return out, counts.get("remov", 0)
+
+
+def software(
+    spec: JobSpec,
+    *,
+    run: Runner = run_capture,
+    which: Callable[[str], str | None] = shutil.which,
+    reboot_flag: Path = Path("/var/run/reboot-required"),
+) -> JobResult:
+    """install_software / remove_software, as described at the top of this file."""
+    action = {"install_software": "install", "remove_software": "remove"}.get(spec.kind)
+    if action is None:
+        return JobResult("failed", f"Refused: this is a Linux machine and cannot run a {spec.kind!r} job.")
+    manager = package_manager(which)
+    if manager is None:
+        return JobResult("failed", "No supported package manager (apt, dnf or yum) was found on this machine.")
+    names = list(spec.packages)
+    before = {n: installed_version(manager, n, run) for n in names}
+    if action == "install":
+        todo = [n for n in names if before[n] is None]
+        skipped = [n for n in names if before[n] is not None]
+        verb, past = "install", "Installed"
+    else:
+        todo = [n for n in names if before[n] is not None]
+        skipped = [n for n in names if before[n] is None]
+        verb, past = "remove", "Removed"
+    rows = [{"name": n, "before": before[n], "after": before[n]} for n in names]
+    if not todo:
+        why = "already installed" if action == "install" else "not installed on this machine"
+        return JobResult("succeeded", f"Nothing to do: {', '.join(skipped[:10])} {'is' if len(skipped) == 1 else 'are'} {why}.", rows)
+    note = f" Left alone ({'already installed' if action == 'install' else 'not installed'}): {', '.join(skipped[:10])}." if skipped else ""
+    out = ""
+    try:
+        out, count = _plan(manager, action, todo, run)
+    except Abort as exc:
+        return JobResult("failed", str(exc), rows, _tail(out), retryable=transient(out))
+    if spec.dry_run:
+        return JobResult("succeeded", f"Preview only, nothing was changed. This would {verb} {', '.join(todo[:10])} ({count} package(s) in all).{note}", rows, out)
+
+    if manager == "apt":
+        if action == "install":
+            cmd = ["apt-get", "install", "--no-remove", "--no-upgrade", "-y",
+                   "-o", "Dpkg::Options::=--force-confold", "-o", "Dpkg::Options::=--force-confdef", "--", *todo]  # fmt: skip
+        else:
+            cmd = ["apt-get", "remove", "-y", "--", *todo]
+        code, out = run(cmd, timeout=TIMEOUT_SECONDS, env=APT_ENV)
+    elif action == "install":
+        code, out = run([manager, "install", "-y", *todo], timeout=TIMEOUT_SECONDS, env=ENGLISH)
+    else:
+        code, out = run([manager, "remove", "-y", "--setopt=clean_requirements_on_remove=False", *todo], timeout=TIMEOUT_SECONDS, env=ENGLISH)
+
+    after = {n: installed_version(manager, n, run) for n in names}
+    rows = [{"name": n, "before": before[n], "after": after[n]} for n in names]
+    done = [n for n in todo if (after[n] is not None) == (action == "install")]
+    reboot = reboot_flag.exists() if manager == "apt" else None
+    if code != 0 or len(done) != len(todo):
+        why = "timed out" if code is None else f"the package manager exited with code {code}"
+        return JobResult("failed", f"Not finished cleanly: {why}. {past} {len(done)} of {len(todo)} package(s).{note}", rows, out, reboot,
+                         retryable=transient(out) and not done)  # fmt: skip
+    return JobResult("succeeded", f"{past} {len(done)} of {len(todo)} package(s).{note}", rows, out, reboot)
+
+
+def execute(spec: JobSpec, **kw) -> JobResult:
+    """What the Linux agent runs for a verified job."""
+    if spec.kind in ("install_software", "remove_software"):
+        return software(spec, **kw)
+    return upgrade(spec, **kw)
+
+
 # ---- restarting (only when the owner allowed it with 'allow-jobs --allow-reboot') ----
 
 RESTART_MINUTES = 10
@@ -275,4 +437,4 @@ def is_root() -> bool:
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
-__all__ = ["upgrade", "install_timer", "remove_timer", "is_root", "read_apt_plan", "read_rpm_plan", "Abort"]
+__all__ = ["upgrade", "software", "execute", "install_timer", "remove_timer", "is_root", "read_apt_plan", "read_rpm_plan", "Abort"]

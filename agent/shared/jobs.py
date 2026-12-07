@@ -26,12 +26,15 @@ from agent.shared.config import AgentConfig
 
 log = logging.getLogger(__name__)
 
-ALLOWED_KINDS = frozenset({"upgrade_packages", "install_windows_updates", "winget_upgrade"})
+ALLOWED_KINDS = frozenset({"upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software"})
 MAX_PACKAGES = 20
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$")
 KB_RE = re.compile(r"^KB\d{4,9}$")
 # What each kind of job may name. A Windows update is named by KB number only; everything else by a plain package name.
-NAME_RULES = {"upgrade_packages": NAME_RE, "install_windows_updates": KB_RE, "winget_upgrade": NAME_RE}
+NAME_RULES = {
+    "upgrade_packages": NAME_RE, "install_windows_updates": KB_RE, "winget_upgrade": NAME_RE,
+    "install_software": NAME_RE, "remove_software": NAME_RE,
+}  # fmt: skip
 # Normally a job is valid for two hours. One that waits for a maintenance window is signed until the end of the next
 # window, which can be most of a week away; nothing legitimate is valid for longer than that.
 MAX_LIFETIME = timedelta(days=9)

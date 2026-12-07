@@ -636,12 +636,20 @@ export const JOB_ACTIVE: JobStatus[] = [
   "running",
 ];
 export type JobKind =
-  "upgrade_packages" | "install_windows_updates" | "winget_upgrade";
+  | "upgrade_packages"
+  | "install_windows_updates"
+  | "winget_upgrade"
+  | "install_software"
+  | "remove_software";
 export const JOB_KIND_LABEL: Record<JobKind, string> = {
   upgrade_packages: "Package upgrade",
   install_windows_updates: "Windows updates",
   winget_upgrade: "App upgrade (winget)",
+  install_software: "Install software",
+  remove_software: "Remove software",
 };
+export const isSoftwareKind = (k: JobKind): boolean =>
+  k === "install_software" || k === "remove_software";
 export interface JobResult {
   summary: string;
   packages: { name: string; before: string | null; after: string | null }[];
@@ -674,6 +682,41 @@ export interface Job {
   window_opens_at: string | null;
   policy_name: string | null;
   ring: number | null;
+  batch_id: string | null;
+  catalog_item: string | null;
+}
+export interface CatalogInput {
+  name: string;
+  apt_name: string | null;
+  dnf_name: string | null;
+  winget_id: string | null;
+  notes: string | null;
+}
+export interface CatalogItem extends CatalogInput {
+  id: string;
+  created_by_email: string | null;
+  created_at: string;
+}
+export interface DeployInput {
+  catalog_id: string;
+  action: "install" | "remove";
+  agent_ids: string[];
+  group_id: string | null;
+  dry_run: boolean;
+  reboot: "never" | "if_needed";
+  ignore_window: boolean;
+  max_attempts: number;
+}
+export interface DeploySkipped {
+  agent_id: string;
+  hostname: string;
+  code: string;
+  reason: string;
+}
+export interface DeployResult {
+  batch_id: string | null;
+  created: Job[];
+  skipped: DeploySkipped[];
 }
 export interface JobOptions {
   reboot?: "never" | "if_needed";

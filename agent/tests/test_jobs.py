@@ -118,7 +118,7 @@ class Server:
         if path.endswith("/agents/jobs/claim"):
             self.claims += 1
             body = json.loads(request.content)
-            assert (body["enabled"], body["job_level"]) == (True, 2)
+            assert (body["enabled"], body["job_level"]) == (True, 3)
             assert isinstance(body["reboot_enabled"], bool)
             job, self.job = self.job, None
             return httpx.Response(200, json={"job": job})
@@ -485,4 +485,4 @@ def test_the_inventory_says_what_the_agent_understands(tmp_path, monkeypatch):
 
     patch_server(monkeypatch, handler)
     assert runner.main([good], "linux", lambda: "x", ["run"], jobs=support([])) == 0
-    assert (seen["jobs_enabled"], seen["job_level"], seen["reboot_enabled"]) == (True, 2, True)
+    assert (seen["jobs_enabled"], seen["job_level"], seen["reboot_enabled"]) == (True, 3, True)

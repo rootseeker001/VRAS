@@ -106,6 +106,14 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Installing and removing software (admins)",
+    body: [
+      "The Software catalog page is the list of programs your admins have approved. For each one you give the exact package name for each kind of machine: apt (Debian, Ubuntu), dnf (Red Hat, Rocky, Alma) and winget id (Windows). Only programs on this list can ever be sent to a machine; nobody can type a package name on the spot.",
+      "Choose Install or Remove on a program, then pick machines or a whole group. VRAS makes one request per machine, using the right package name for each, and tells you which machines it left out and why (not set up, not reporting, agent older than 0.9.0, or no package name for that system). Previews run at once and change nothing. Real requests wait for approval on the Jobs page; when a group is involved, Approve all approves the whole batch. With two or more admins, someone other than the person who asked has to approve.",
+      "Installing leaves an existing copy alone (it never upgrades it) and stops if the plan would remove or downgrade anything or touch more than 60 packages. Removing takes only the named program: if anything else would be removed with it, that machine stops and changes nothing. Settings and personal files are not deleted. On Windows, apps installed for one user only may not be seen by the agent, which runs as the system. Everything follows maintenance windows and is in the audit log.",
+    ],
+  },
+  {
     title: "People and roles",
     body: [
       "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",

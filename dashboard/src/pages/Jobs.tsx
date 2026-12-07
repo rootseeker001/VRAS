@@ -12,7 +12,12 @@ import {
 } from "../components/ui";
 import { api } from "../lib/api";
 import { atLeast, timeAgo } from "../lib/format";
-import { JOB_ACTIVE, JOB_KIND_LABEL, type Job } from "../lib/types";
+import {
+  JOB_ACTIVE,
+  JOB_KIND_LABEL,
+  isSoftwareKind,
+  type Job,
+} from "../lib/types";
 
 type Action = { kind: "approve" | "reject" | "cancel"; job: Job };
 
@@ -131,6 +136,10 @@ export function Jobs() {
       }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["jobs"] }),
   });
+  const batch = useMutation({
+    mutationFn: (id: string) => api.approveBatch(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["jobs"] }),
+  });
   const act = useMutation({
     mutationFn: ({ kind, job }: Action) =>
       kind === "approve"
@@ -198,6 +207,19 @@ export function Jobs() {
               <ErrorBox error={again.error} />
             </div>
           )}
+          {batch.error && (
+            <div className="mb-3">
+              <ErrorBox error={batch.error} />
+            </div>
+          )}
+          {batch.isSuccess && (
+            <p role="status" className="mb-3 text-sm text-emerald-800">
+              Approved {batch.data.approved}
+              {batch.data.skipped > 0 &&
+                `; ${batch.data.skipped} left (waiting for another admin, or no longer waiting)`}
+              .
+            </p>
+          )}
           <ul className="card divide-y divide-slate-100">
             {items.map((j) => (
               <li key={j.id} className="p-4">
@@ -212,6 +234,20 @@ export function Jobs() {
                       {j.dry_run && (
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
                           preview only
+                        </span>
+                      )}
+                      {j.catalog_item && (
+                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
+                          {j.catalog_item}
+                        </span>
+                      )}
+                      {j.batch_id && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+                          {
+                            items.filter((x) => x.batch_id === j.batch_id)
+                              .length
+                          }{" "}
+                          machines in this request
                         </span>
                       )}
                       {j.policy_name && (
@@ -259,6 +295,22 @@ export function Jobs() {
                           Another admin has to approve
                         </span>
                       ))}
+                    {j.status === "pending_approval" &&
+                      j.can_approve &&
+                      j.batch_id &&
+                      items.filter(
+                        (x) =>
+                          x.batch_id === j.batch_id &&
+                          x.status === "pending_approval",
+                      ).length > 1 && (
+                        <button
+                          className="btn-secondary"
+                          disabled={batch.isPending}
+                          onClick={() => batch.mutate(j.batch_id as string)}
+                        >
+                          Approve all in this request
+                        </button>
+                      )}
                     {j.status === "pending_approval" && (
                       <button
                         className="btn-secondary"
@@ -267,15 +319,16 @@ export function Jobs() {
                         Reject
                       </button>
                     )}
-                    {(j.status === "failed" || j.status === "expired") && (
-                      <button
-                        className="btn-secondary"
-                        disabled={again.isPending}
-                        onClick={() => again.mutate(j)}
-                      >
-                        Try again
-                      </button>
-                    )}
+                    {(j.status === "failed" || j.status === "expired") &&
+                      !isSoftwareKind(j.kind) && (
+                        <button
+                          className="btn-secondary"
+                          disabled={again.isPending}
+                          onClick={() => again.mutate(j)}
+                        >
+                          Try again
+                        </button>
+                      )}
                     {(j.status === "pending_approval" ||
                       j.status === "approved") && (
                       <button
@@ -307,9 +360,12 @@ export function Jobs() {
                 <strong>{action.job.hostname}</strong> will{" "}
                 {action.job.dry_run
                   ? "work out (and change nothing)"
-                  : action.job.kind === "install_windows_updates"
+                  : action.job.kind === "install_windows_updates" ||
+                      action.job.kind === "install_software"
                     ? "install"
-                    : "upgrade"}{" "}
+                    : action.job.kind === "remove_software"
+                      ? "remove"
+                      : "upgrade"}{" "}
                 <span className="font-mono">
                   {action.job.packages.join(" ")}
                 </span>{" "}
@@ -324,7 +380,11 @@ export function Jobs() {
                   ? "It stops without changing anything if the update would install or remove other packages."
                   : action.job.kind === "install_windows_updates"
                     ? "It skips any update that needs someone to answer a question or accept a licence."
-                    : "It only upgrades apps that are already installed, and accepts winget's package agreements for them."}
+                    : action.job.kind === "install_software"
+                      ? "A copy that is already installed is left alone. It stops if installing would remove or downgrade anything else, and accepts winget's package agreement on Windows."
+                      : action.job.kind === "remove_software"
+                        ? "It removes only this program. If that would also remove any other package, it stops and changes nothing."
+                        : "It only upgrades apps that are already installed, and accepts winget's package agreements for them."}
                 {action.job.requested_by_email && (
                   <> Requested by {action.job.requested_by_email}.</>
                 )}
