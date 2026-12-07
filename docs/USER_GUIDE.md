@@ -61,6 +61,15 @@ Groups let you look at part of your fleet at a time: Production, one customer, t
 - The pack ends with a **fingerprint**. If anyone changes the numbers later, the fingerprint no longer matches.
 - A pack supports an assessment; it is **not a certification**. Control numbers were written from general knowledge, so check them against the current standard. Every download is recorded in the audit log.
 
+## 3g. Insurer evidence pack (Insurer pack page, admins)
+**Insurer pack** makes one dated page of plain answers to what cyber-insurance questionnaires usually ask, so a broker or insurer can see evidence instead of a form filled in from memory.
+- Each answer is **Yes**, **Partly**, **No** or **Not evidenced by VRAS**, with the numbers behind it: whether you keep an inventory, whether every system runs a supported version, whether critical and high patches are installed within 30 days, whether vulnerabilities attackers are using are fixed, how fast fixes are made, whether libraries are checked, whether admin access is limited, and whether changes are approved and logged.
+- A second list shows what VRAS **cannot** see (multi-factor sign-in, anti-malware, backups, firewalls, e-mail filtering, encryption, training, an incident plan). Answer those from your own records; they are listed so a blank is never read as a yes.
+- **Download PDF** makes the one-page summary. **Download signed file** makes a `.json` copy. **Send both to your broker.** The pack is signed by VRAS: the insurer opens the **Check a VRAS evidence pack** page (no account needed; its address is printed on the PDF), uploads the `.json` file and sees whether it is genuine and unchanged.
+- The pack is dated and valid for 30 days; make a new one for each questionnaire. You can choose the period used for the time-to-fix figures and limit it to one group (the scope is printed on it).
+- If the page says signing is not switched on, the owner of the VRAS server has not set the signing key yet: you can read the pack but not download it.
+- A pack reports what VRAS sees. It is not an audit or a guarantee of security, and you are responsible for the answers you give your insurer.
+
 ## 4. Work through findings
 Each finding has a status: **open**, **acknowledged**, **resolved** or **false positive**. Change it from the Risks page once you have updated the software or decided it does not apply. By default only open findings are shown; use the Status filter to see the rest. Findings that disappear because the software was updated are closed automatically; resolved and false-positive ones are kept as history.
 

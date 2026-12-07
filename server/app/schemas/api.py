@@ -1468,3 +1468,61 @@ class CompliancePack(BaseModel):
     facts: dict[str, Any]
     disclaimer: str
     fingerprint: str
+
+
+# ---- insurer evidence pack ----
+
+
+class InsurerAnswer(BaseModel):
+    id: str
+    topic: str
+    question: str
+    answer: Literal["yes", "partly", "no", "not_evidenced"]
+    detail: str
+
+
+class InsurerHeadline(BaseModel):
+    machines: int
+    reporting: int
+    unsupported_systems: int
+    open_findings: int
+    critical_high_past_deadline: int
+    open_known_exploited: int
+    median_days_to_fix: float | None = None
+
+
+class InsurerPack(BaseModel):
+    type: str
+    version: int
+    organization: str
+    scope: dict[str, str | None]
+    period_days: int
+    generated_at: str
+    valid_until: str
+    headline: InsurerHeadline
+    answers: list[InsurerAnswer]
+    not_evidenced: list[InsurerAnswer]
+    statement: str
+    fingerprint: str
+
+
+class InsurerPackView(BaseModel):
+    pack: InsurerPack
+    signing_configured: bool
+    key_id: str | None = None
+
+
+class EvidenceKey(BaseModel):
+    algorithm: str
+    key_id: str
+    public_key: str
+
+
+class EvidenceVerifyResult(BaseModel):
+    valid: bool
+    reason: str
+    organization: str | None = None
+    generated_at: str | None = None
+    valid_until: str | None = None
+    expired: bool | None = None
+    key_id: str | None = None

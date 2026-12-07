@@ -125,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--full", action="store_true", help="re-download all CVEs, not just changes")
     sub.add_parser("rescore", help="recompute findings for every machine")
     sub.add_parser("gen-job-key", help="make a signing key for update-now jobs (JOB_SIGNING_KEY)")
+    sub.add_parser("gen-evidence-key", help="make a key that signs insurer evidence packs (EVIDENCE_SIGNING_KEY)")
     sub.add_parser("gen-secrets-key", help="make a key that encrypts saved GitHub/Jira tokens (SECRETS_KEY)")
     sub.add_parser("exploit-watch", help="send webhook alerts for CVEs that became more dangerous")
     sub.add_parser("osv-sync", help="check Python package versions against OSV.dev")
@@ -139,6 +140,15 @@ def main(argv: list[str] | None = None) -> int:
         print("Set this on the VRAS API (Render > Environment) as JOB_SIGNING_KEY. Keep it secret; do not commit it:")
         print(f"  JOB_SIGNING_KEY={seed}")
         print(f"(matching public key, which agents pin: {public})")
+        return 0
+    if args.command == "gen-evidence-key":
+        from app.services.signing import generate
+
+        seed, public = generate()
+        print("Set this on the VRAS API (Render > Environment) as EVIDENCE_SIGNING_KEY. Keep it secret; do not commit it.")
+        print("Packs signed with an old key stay checkable offline with the public key printed on them, but the VRAS verify page only accepts the current key:")
+        print(f"  EVIDENCE_SIGNING_KEY={seed}")
+        print(f"(matching public key, which insurers can use to check a pack: {public})")
         return 0
     if args.command == "gen-secrets-key":
         from app.services.secrets_box import generate

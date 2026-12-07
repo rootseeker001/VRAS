@@ -1070,3 +1070,50 @@ export interface CompliancePack {
   disclaimer: string;
   fingerprint: string;
 }
+
+export interface InsurerAnswer {
+  id: string;
+  topic: string;
+  question: string;
+  answer: "yes" | "partly" | "no" | "not_evidenced";
+  detail: string;
+}
+
+export interface InsurerPack {
+  type: string;
+  version: number;
+  organization: string;
+  scope: { group: string | null; label: string };
+  period_days: number;
+  generated_at: string;
+  valid_until: string;
+  headline: {
+    machines: number;
+    reporting: number;
+    unsupported_systems: number;
+    open_findings: number;
+    critical_high_past_deadline: number;
+    open_known_exploited: number;
+    median_days_to_fix: number | null;
+  };
+  answers: InsurerAnswer[];
+  not_evidenced: InsurerAnswer[];
+  statement: string;
+  fingerprint: string;
+}
+
+export interface InsurerPackView {
+  pack: InsurerPack;
+  signing_configured: boolean;
+  key_id: string | null;
+}
+
+export interface EvidenceVerifyResult {
+  valid: boolean;
+  reason: string;
+  organization: string | null;
+  generated_at: string | null;
+  valid_until: string | null;
+  expired: boolean | null;
+  key_id: string | null;
+}

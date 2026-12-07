@@ -41,7 +41,11 @@ export function Layout() {
   const withCompliance = atLeast(org?.role, "analyst")
     ? base.flatMap((n) =>
         n.to === "/report"
-          ? [n, { to: "/compliance", label: "Compliance" }]
+          ? [
+              n,
+              { to: "/compliance", label: "Compliance" },
+              ...(isAdmin ? [{ to: "/insurer", label: "Insurer pack" }] : []),
+            ]
           : [n],
       )
     : base;

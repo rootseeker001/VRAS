@@ -63,6 +63,8 @@ import type {
   Org,
   OrgToken,
   CompliancePack,
+  EvidenceVerifyResult,
+  InsurerPackView,
   PackagesCheckResult,
   PackagesFilters,
   PackagesPage,
@@ -361,6 +363,15 @@ export const api = {
     download(
       `/compliance/${framework}/${kind}${buildQuery({ days, group_id })}`,
     ),
+  insurerPack: (days: number, group_id?: string) =>
+    request<InsurerPackView>(
+      "GET",
+      `/insurer-pack${buildQuery({ days, group_id })}`,
+    ),
+  insurerFile: (kind: "pdf" | "json", days: number, group_id?: string) =>
+    download(`/insurer-pack/${kind}${buildQuery({ days, group_id })}`),
+  verifyEvidence: (envelope: unknown) =>
+    request<EvidenceVerifyResult>("POST", "/evidence/verify", envelope, false),
   createWebhook: (b: WebhookInput) => request<Webhook>("POST", "/webhooks", b),
   setWebhookActive: (id: string, is_active: boolean) =>
     request<Webhook>("PATCH", `/webhooks/${id}`, { is_active }),

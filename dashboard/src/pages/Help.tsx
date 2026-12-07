@@ -46,6 +46,13 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Insurer evidence pack",
+    body: [
+      "The Insurer pack page (admins only) makes one dated page of plain answers to what cyber-insurance questionnaires usually ask: do you keep an inventory, does every system run a supported version, are critical and high patches installed within 30 days, are vulnerabilities attackers are using fixed, how fast are fixes made, are libraries checked, is admin access limited, are changes approved and logged. Each answer is Yes, Partly, No, or Not evidenced by VRAS, with the numbers behind it. Questions VRAS cannot see (multi-factor sign-in, anti-malware, backups, firewalls, e-mail filtering, encryption, training, an incident plan) are listed as not evidenced, so a blank is never read as a yes.",
+      "Download PDF makes the one-page summary and Download signed file makes a .json copy. Send both to your broker or insurer. VRAS signs the pack, so anyone can open the Check a VRAS evidence pack page (it needs no account, at /verify-evidence), upload the .json file and see whether it is genuine and unchanged. A pack is dated and valid for 30 days; make a new one for each questionnaire. It reports what VRAS sees, not your whole security: it is not an audit or a guarantee, and you remain responsible for answering the questions it lists as not evidenced.",
+    ],
+  },
+  {
     title: "Groups",
     body: [
       "Groups let you look at part of your fleet: Production, a customer, the laptops, a test lab. Admins create them on the Groups page and choose which machines belong to each; a machine can be in several. Then pick a group in the Group drop-down on Overview, Risks, Actions, Machines, Software and Report, and the page shows only those machines. The choice is kept in the address, so you can bookmark or share a filtered view.",

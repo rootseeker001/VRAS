@@ -24,6 +24,8 @@ import { Maintenance } from "./pages/Maintenance";
 import { Policies } from "./pages/Policies";
 import { Machines } from "./pages/Machines";
 import { Compliance } from "./pages/Compliance";
+import { InsurerPack } from "./pages/InsurerPack";
+import { VerifyEvidence } from "./pages/VerifyEvidence";
 import { Packages } from "./pages/Packages";
 import { Software } from "./pages/Software";
 import { Onboarding } from "./pages/Onboarding";
@@ -98,6 +100,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/privacy" element={<Privacy />} />
+      <Route path="/verify-evidence" element={<VerifyEvidence />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<Gate />}>
@@ -119,6 +122,7 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
         <Route path="report" element={<Report />} />
         <Route path="compliance" element={<Compliance />} />
+        <Route path="insurer" element={<InsurerPack />} />
         <Route path="subscription" element={<Subscription />} />
         <Route
           path="billing"

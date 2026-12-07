@@ -3621,6 +3621,189 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/insurer-pack:
+    get:
+      tags:
+      - Insurer evidence
+      summary: View Pack
+      description: The pack as data. Not signed until it is downloaded.
+      operationId: view_pack_api_v1_insurer_pack_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 30
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsurerPackView'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/insurer-pack/pdf:
+    get:
+      tags:
+      - Insurer evidence
+      summary: Download Pdf
+      operationId: download_pdf_api_v1_insurer_pack_pdf_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 30
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/insurer-pack/json:
+    get:
+      tags:
+      - Insurer evidence
+      summary: Download Json
+      operationId: download_json_api_v1_insurer_pack_json_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 365
+          minimum: 30
+          default: 90
+          title: Days
+      - name: group_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/evidence/key:
+    get:
+      tags:
+      - Insurer evidence
+      summary: Public Key
+      description: The public half of the key that signs evidence packs. No sign-in needed.
+      operationId: public_key_api_v1_evidence_key_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceKey'
+  /api/v1/evidence/verify:
+    post:
+      tags:
+      - Insurer evidence
+      summary: Verify
+      description: Is this pack genuine and unchanged? No sign-in needed; nothing is stored or logged.
+      operationId: verify_api_v1_evidence_verify_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceVerifyResult'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me:
     get:
       tags:
@@ -5517,6 +5700,61 @@ components:
       - total_gb
       - free_gb
       title: DiskOut
+    EvidenceKey:
+      properties:
+        algorithm:
+          type: string
+          title: Algorithm
+        key_id:
+          type: string
+          title: Key Id
+        public_key:
+          type: string
+          title: Public Key
+      type: object
+      required:
+      - algorithm
+      - key_id
+      - public_key
+      title: EvidenceKey
+    EvidenceVerifyResult:
+      properties:
+        valid:
+          type: boolean
+          title: Valid
+        reason:
+          type: string
+          title: Reason
+        organization:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Organization
+        generated_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Generated At
+        valid_until:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Valid Until
+        expired:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Expired
+        key_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Key Id
+      type: object
+      required:
+      - valid
+      - reason
+      title: EvidenceVerifyResult
     ExploitWatchItem:
       properties:
         cve_id:
@@ -5811,6 +6049,147 @@ components:
       - uptime_seconds
       - reboot_required
       title: HardwareOut
+    InsurerAnswer:
+      properties:
+        id:
+          type: string
+          title: Id
+        topic:
+          type: string
+          title: Topic
+        question:
+          type: string
+          title: Question
+        answer:
+          type: string
+          enum:
+          - 'yes'
+          - partly
+          - 'no'
+          - not_evidenced
+          title: Answer
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - id
+      - topic
+      - question
+      - answer
+      - detail
+      title: InsurerAnswer
+    InsurerHeadline:
+      properties:
+        machines:
+          type: integer
+          title: Machines
+        reporting:
+          type: integer
+          title: Reporting
+        unsupported_systems:
+          type: integer
+          title: Unsupported Systems
+        open_findings:
+          type: integer
+          title: Open Findings
+        critical_high_past_deadline:
+          type: integer
+          title: Critical High Past Deadline
+        open_known_exploited:
+          type: integer
+          title: Open Known Exploited
+        median_days_to_fix:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Median Days To Fix
+      type: object
+      required:
+      - machines
+      - reporting
+      - unsupported_systems
+      - open_findings
+      - critical_high_past_deadline
+      - open_known_exploited
+      title: InsurerHeadline
+    InsurerPack:
+      properties:
+        type:
+          type: string
+          title: Type
+        version:
+          type: integer
+          title: Version
+        organization:
+          type: string
+          title: Organization
+        scope:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Scope
+        period_days:
+          type: integer
+          title: Period Days
+        generated_at:
+          type: string
+          title: Generated At
+        valid_until:
+          type: string
+          title: Valid Until
+        headline:
+          $ref: '#/components/schemas/InsurerHeadline'
+        answers:
+          items:
+            $ref: '#/components/schemas/InsurerAnswer'
+          type: array
+          title: Answers
+        not_evidenced:
+          items:
+            $ref: '#/components/schemas/InsurerAnswer'
+          type: array
+          title: Not Evidenced
+        statement:
+          type: string
+          title: Statement
+        fingerprint:
+          type: string
+          title: Fingerprint
+      type: object
+      required:
+      - type
+      - version
+      - organization
+      - scope
+      - period_days
+      - generated_at
+      - valid_until
+      - headline
+      - answers
+      - not_evidenced
+      - statement
+      - fingerprint
+      title: InsurerPack
+    InsurerPackView:
+      properties:
+        pack:
+          $ref: '#/components/schemas/InsurerPack'
+        signing_configured:
+          type: boolean
+          title: Signing Configured
+        key_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Key Id
+      type: object
+      required:
+      - pack
+      - signing_configured
+      title: InsurerPackView
     InventorySubmitRequest:
       properties:
         packages:
@@ -9143,6 +9522,21 @@ components:
       - msg
       - type
       title: ValidationError
+    VerifyIn:
+      properties:
+        pack:
+          additionalProperties: true
+          type: object
+          title: Pack
+        signature:
+          additionalProperties: true
+          type: object
+          title: Signature
+      type: object
+      required:
+      - pack
+      - signature
+      title: VerifyIn
     WebhookCreate:
       properties:
         name:

@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     job_approval_hours: int = 24  # a request nobody approves expires after this
     jobs_keep_days: int = 180
 
+    # Insurer evidence packs (9g): base64 of a 32-byte Ed25519 seed, kept apart from the job key so rotating one never
+    # breaks the other. Make one with `python -m app.cli gen-evidence-key`. Empty = packs can be viewed but not downloaded.
+    evidence_signing_key: str = ""
+
     # Tickets (9b): base64 of 32 random bytes that encrypts the GitHub / Jira tokens saved for "create the ticket for me".
     # Make one with `python -m app.cli gen-secrets-key`. Empty = those two options are switched off (503).
     secrets_key: str = ""
