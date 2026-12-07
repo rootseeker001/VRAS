@@ -278,7 +278,7 @@ async def list_machines(
     rows = await conn.execute(
         text(
             """SELECT a.id, a.hostname, a.display_name, a.os_type, a.os_version, host(a.ip_address) AS ip_address,
-                      a.last_seen_at, a.is_active, a.jobs_enabled, a.reboot_enabled, h.os_name, h.os_build, h.os_edition,
+                      a.last_seen_at, a.is_active, a.jobs_enabled, a.reboot_enabled, a.scripts_enabled, h.os_name, h.os_build, h.os_edition,
                       uc.checked_at AS upd_checked_at, uc.manager AS upd_manager, uc.total AS upd_total,
                       uc.security_total AS upd_security, uc.security_known AS upd_known,
                       (a.last_seen_at IS NULL OR a.last_seen_at < NOW() - INTERVAL '48 hours') AS stale,
@@ -326,6 +326,7 @@ async def list_machines(
             ),
             jobs_enabled=r.jobs_enabled,
             reboot_enabled=r.reboot_enabled,
+            scripts_enabled=r.scripts_enabled,
             updates=UpdateSummary(
                 total=r.upd_total, security=r.upd_security, security_known=r.upd_known, checked_at=r.upd_checked_at, manager=r.upd_manager
             )

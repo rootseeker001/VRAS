@@ -14,6 +14,9 @@
             Add -AllowReboot to also let an administrator ask for a restart after an update, but only when the update
             says one is needed. It is scheduled 10 minutes ahead and `shutdown /a` cancels it. Off by default; run
             -AllowJobs again without -AllowReboot to turn it off.
+            Add -AllowScripts to also let an administrator run a SAVED SCRIPT here (one that a second admin approved
+            and that is approved again as a job). A script can do anything SYSTEM can, so this is a separate switch.
+            Off by default; run -AllowJobs again without -AllowScripts to turn it off.
   Remove  : -Uninstall deletes the scheduled tasks, the program and the saved credentials from this machine.
             (Delete the machine in the VRAS dashboard too, so its token stops working.)
 
@@ -31,6 +34,7 @@
   # Opt in to "Update now" (after installing, or on a machine that already has the agent)
   .\install.ps1 -AllowJobs
   .\install.ps1 -AllowJobs -AllowReboot
+  .\install.ps1 -AllowJobs -AllowScripts
   .\install.ps1 -RevokeJobs
 
 .EXAMPLE
@@ -48,6 +52,7 @@ param(
     [switch]$Uninstall,
     [switch]$AllowJobs,
     [switch]$AllowReboot,
+    [switch]$AllowScripts,
     [switch]$RevokeJobs
 )
 $ErrorActionPreference = "Stop"
@@ -94,9 +99,14 @@ function Get-VerifiedAgent {
 if ($AllowJobs -or $RevokeJobs) {
     if (-not (Test-Path $exe)) { throw "The agent is not installed here; run the installer first." }
     if ($AllowReboot -and -not $AllowJobs) { throw "-AllowReboot only works together with -AllowJobs." }
+    if ($AllowScripts -and -not $AllowJobs) { throw "-AllowScripts only works together with -AllowJobs." }
     if ($RevokeJobs) { & $exe allow-jobs --revoke }
-    elseif ($AllowReboot) { & $exe allow-jobs --allow-reboot }
-    else { & $exe allow-jobs }
+    else {
+        $jobArgs = @()
+        if ($AllowReboot) { $jobArgs += '--allow-reboot' }
+        if ($AllowScripts) { $jobArgs += '--allow-scripts' }
+        & $exe allow-jobs @jobArgs
+    }
     if ($LASTEXITCODE -ne 0) { throw "allow-jobs failed (exit code $LASTEXITCODE)." }
     return
 }

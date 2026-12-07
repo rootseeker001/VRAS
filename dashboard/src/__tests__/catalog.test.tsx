@@ -63,6 +63,7 @@ const job = (over: Partial<Job> = {}): Job => ({
   ring: null,
   batch_id: null,
   catalog_item: "Firefox",
+  script_name: null,
   ...over,
 });
 

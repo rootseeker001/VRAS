@@ -114,6 +114,15 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Running scripts on machines (admins)",
+    body: [
+      "The Scripts page is a library of saved scripts: bash for Linux machines and PowerShell for Windows machines. Only a saved script can be run; nobody can type one on the spot. Never put passwords, keys or tokens in a script: its text is stored in VRAS and sent to the machines. Scripts take no arguments and cannot ask questions.",
+      "A new script, and every change to its text, has to be approved on the Scripts page before it can run for real. When your organization has two or more admins, someone other than the person who last changed it has to approve it. With one admin, that admin approves their own change. Changing only the name or description does not need approving again. Before it is approved you can still run a preview: the machine checks the script for typing mistakes and runs nothing.",
+      "Each run is then asked for on one or more machines (or a whole group) and approved on the Jobs page like any other request, by a second admin when there are two or more. The exact script text and its fingerprint are signed, and the machine checks both before running it. A machine takes scripts only when its owner switched that on, separately from updates: sudo vras-agent allow-jobs --allow-scripts on Linux, install.ps1 -AllowJobs -AllowScripts on Windows (agent 0.10.0 or newer). Running allow-jobs again without the flag turns it off.",
+      "The script runs once, as root or the system account, with no input and a short list of environment variables. It is stopped when the time limit you chose (30 seconds to 15 minutes) is up. A script is never repeated automatically and VRAS never restarts a machine because of one. The Jobs page shows the exit code and the end of what the script printed (the last 4,000 characters), with anything that looks like a password or token hidden. That hiding is a safety net, not a guarantee: do not make a script print secrets. Everything is in the audit log, with the script's name and fingerprint but not its text.",
+    ],
+  },
+  {
     title: "People and roles",
     body: [
       "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",

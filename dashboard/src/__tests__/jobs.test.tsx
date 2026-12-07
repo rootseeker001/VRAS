@@ -58,6 +58,7 @@ const job = (over: Partial<Job>): Job => ({
   policy_name: null,
   batch_id: null,
   catalog_item: null,
+  script_name: null,
   ring: null,
   ...over,
 });
@@ -79,6 +80,7 @@ const machine = (): Machine => ({
   updates: null,
   jobs_enabled: enabled,
   reboot_enabled: rebootOk,
+  scripts_enabled: false,
 });
 
 const UPDATES: MachineUpdates = {

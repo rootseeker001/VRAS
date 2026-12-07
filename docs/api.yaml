@@ -2292,6 +2292,231 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/scripts:
+    get:
+      tags:
+      - Scripts
+      summary: List Scripts
+      operationId: list_scripts_api_v1_scripts_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScriptOut'
+                title: Response List Scripts Api V1 Scripts Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Scripts
+      summary: Create Script
+      operationId: create_script_api_v1_scripts_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScriptIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/scripts/{script_id}:
+    put:
+      tags:
+      - Scripts
+      summary: Update Script
+      description: Changing the text or the shell makes a new version that has to be approved again.
+      operationId: update_script_api_v1_scripts__script_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: script_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Script Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScriptIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Scripts
+      summary: Delete Script
+      operationId: delete_script_api_v1_scripts__script_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: script_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Script Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/scripts/{script_id}/approve:
+    post:
+      tags:
+      - Scripts
+      summary: Approve Script
+      operationId: approve_script_api_v1_scripts__script_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: script_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Script Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/scripts/{script_id}/run:
+    post:
+      tags:
+      - Scripts
+      summary: Run Script
+      description: Ask machines to run an approved script (or, with dry_run, to only check its syntax).
+      operationId: run_script_api_v1_scripts__script_id__run_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: script_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Script Id
+      - name: x-org-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Org-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScriptRunIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/api-keys:
     get:
       tags:
@@ -4739,6 +4964,10 @@ components:
           type: boolean
           title: Reboot Enabled
           default: false
+        scripts_enabled:
+          type: boolean
+          title: Scripts Enabled
+          default: false
       type: object
       title: JobClaimIn
     JobClaimOut:
@@ -4845,6 +5074,7 @@ components:
           - winget_upgrade
           - install_software
           - remove_software
+          - run_script
           title: Kind
         packages:
           items:
@@ -4970,6 +5200,11 @@ components:
           - type: string
           - type: 'null'
           title: Catalog Item
+        script_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Script Name
       type: object
       required:
       - id
@@ -5153,6 +5388,10 @@ components:
         reboot_enabled:
           type: boolean
           title: Reboot Enabled
+          default: false
+        scripts_enabled:
+          type: boolean
+          title: Scripts Enabled
           default: false
         risk_summary:
           $ref: '#/components/schemas/RiskSummary'
@@ -6547,6 +6786,150 @@ components:
       - ok
       - detail
       title: SavedReportSendResult
+    ScriptIn:
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Name
+        shell:
+          type: string
+          enum:
+          - bash
+          - powershell
+          title: Shell
+        description:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Description
+        body:
+          type: string
+          maxLength: 8000
+          minLength: 1
+          title: Body
+      type: object
+      required:
+      - name
+      - shell
+      - body
+      title: ScriptIn
+    ScriptOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        shell:
+          type: string
+          enum:
+          - bash
+          - powershell
+          title: Shell
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        body:
+          type: string
+          title: Body
+        sha256:
+          type: string
+          title: Sha256
+        version:
+          type: integer
+          title: Version
+        author_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Email
+        approved:
+          type: boolean
+          title: Approved
+        approved_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Approved Version
+        approved_by_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved By Email
+        approved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Approved At
+        can_approve:
+          type: boolean
+          title: Can Approve
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - name
+      - shell
+      - description
+      - body
+      - sha256
+      - version
+      - author_email
+      - approved
+      - approved_version
+      - approved_by_email
+      - approved_at
+      - can_approve
+      - created_at
+      - updated_at
+      title: ScriptOut
+    ScriptRunIn:
+      properties:
+        agent_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 100
+          title: Agent Ids
+          default: []
+        group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Group Id
+        dry_run:
+          type: boolean
+          title: Dry Run
+          default: false
+        ignore_window:
+          type: boolean
+          title: Ignore Window
+          default: false
+        timeout_seconds:
+          type: integer
+          maximum: 900.0
+          minimum: 10.0
+          title: Timeout Seconds
+          default: 300
+      type: object
+      title: ScriptRunIn
     SlaClosed:
       properties:
         total:

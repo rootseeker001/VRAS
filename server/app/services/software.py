@@ -22,7 +22,7 @@ from app.errors import ApiError
 from app.schemas.api import DeployIn, DeployOut, DeploySkipped, JobOut, MAX_CATALOG_ITEMS, MAX_DEPLOY_MACHINES
 from app.services import agent_jobs, osfamily
 
-__all__ = ["MAX_CATALOG_ITEMS", "MAX_DEPLOY_MACHINES", "choose_package", "deploy", "approve_batch"]
+__all__ = ["MAX_CATALOG_ITEMS", "MAX_DEPLOY_MACHINES", "choose_package", "deploy", "approve_batch", "targets"]
 
 
 def choose_package(os_type: str, manager: str | None, os_version: str | None, item) -> tuple[str | None, str | None]:
@@ -47,9 +47,10 @@ def choose_package(os_type: str, manager: str | None, os_version: str | None, it
     return None, "VRAS does not know which package manager this machine uses yet (it has not reported updates)."
 
 
-async def _targets(conn: AsyncConnection, org: OrgCtx, body: DeployIn) -> list:
-    if body.group_id is not None:
-        found = (await conn.execute(text("SELECT 1 FROM machine_groups WHERE id = :g AND org_id = :o"), {"g": body.group_id, "o": org.org_id})).first()
+async def targets(conn: AsyncConnection, org: OrgCtx, agent_ids: list[UUID], group_id: UUID | None) -> list:
+    """The machines a request is about: the ones chosen, or every active machine of a group."""
+    if group_id is not None:
+        found = (await conn.execute(text("SELECT 1 FROM machine_groups WHERE id = :g AND org_id = :o"), {"g": group_id, "o": org.org_id})).first()
         if found is None:
             raise ApiError(404, "GROUP_NOT_FOUND", "Group not found")
         rows = await conn.execute(
@@ -59,7 +60,7 @@ async def _targets(conn: AsyncConnection, org: OrgCtx, body: DeployIn) -> list:
                    LEFT JOIN machine_update_checks u ON u.agent_id = a.id
                    WHERE m.group_id = :g AND a.org_id = :o AND a.is_active ORDER BY lower(a.hostname), a.id"""
             ),
-            {"g": body.group_id, "o": org.org_id},
+            {"g": group_id, "o": org.org_id},
         )
         out = rows.all()
         if not out:
@@ -73,13 +74,12 @@ async def _targets(conn: AsyncConnection, org: OrgCtx, body: DeployIn) -> list:
                FROM agents a LEFT JOIN machine_update_checks u ON u.agent_id = a.id
                WHERE a.org_id = :o AND a.id = ANY(CAST(:ids AS uuid[]))"""
         ),
-        {"o": org.org_id, "ids": [str(i) for i in body.agent_ids]},
+        {"o": org.org_id, "ids": [str(i) for i in agent_ids]},
     )
     found = {r.id: r for r in rows}
-    missing = [i for i in body.agent_ids if i not in found]
-    if missing:
+    if any(i not in found for i in agent_ids):
         raise ApiError(404, "MACHINE_NOT_FOUND", "One of the machines was not found")
-    return [found[i] for i in body.agent_ids]
+    return [found[i] for i in agent_ids]
 
 
 async def deploy(conn: AsyncConnection, org: OrgCtx, body: DeployIn) -> DeployOut:
@@ -91,12 +91,12 @@ async def deploy(conn: AsyncConnection, org: OrgCtx, body: DeployIn) -> DeployOu
     ).first()
     if item is None:
         raise ApiError(404, "CATALOG_ITEM_NOT_FOUND", "That program is not in the catalog")
-    targets = await _targets(conn, org, body)
+    chosen = await targets(conn, org, body.agent_ids, body.group_id)
     kind = "install_software" if body.action == "install" else "remove_software"
-    batch_id = uuid4() if len(targets) > 1 else None
+    batch_id = uuid4() if len(chosen) > 1 else None
     created: list[JobOut] = []
     skipped: list[DeploySkipped] = []
-    for t in targets:
+    for t in chosen:
         package, why = choose_package(t.os_type, t.manager, t.os_version, item)
         if package is None:
             skipped.append(DeploySkipped(agent_id=t.id, hostname=t.hostname, code="NO_PACKAGE_FOR_MACHINE", reason=why or ""))

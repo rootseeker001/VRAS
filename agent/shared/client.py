@@ -232,7 +232,7 @@ def claim_job(
     owns_client = http is None
     http = http or _client()
     try:
-        resp = _post(http, f"{cfg.server_url.rstrip('/')}/agents/jobs/claim", {"enabled": True, "job_level": JOB_LEVEL, "reboot_enabled": cfg.allow_reboot},
+        resp = _post(http, f"{cfg.server_url.rstrip('/')}/agents/jobs/claim", {"enabled": True, "job_level": JOB_LEVEL, "reboot_enabled": cfg.allow_reboot, "scripts_enabled": cfg.allow_scripts},
                      headers=_agent_headers(cfg), max_attempts=max_attempts, sleep=sleep or time.sleep)  # fmt: skip
     finally:
         if owns_client:

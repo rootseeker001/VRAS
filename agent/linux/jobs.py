@@ -27,7 +27,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from agent.shared.jobs import JobResult, JobSpec, transient
+from agent.shared import config, scriptrun
+from agent.shared.jobs import SCRIPT_KIND, JobResult, JobSpec, transient
 from agent.shared.proc import run_capture
 
 log = logging.getLogger(__name__)
@@ -357,8 +358,33 @@ def software(
     return JobResult("succeeded", f"{past} {len(done)} of {len(todo)} package(s).{note}", rows, out, reboot)
 
 
+BASH = "/bin/bash"
+
+
+def _script_env() -> dict[str, str]:
+    """The whole environment a script gets: a safe PATH and English, nothing inherited from the agent."""
+    return {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root" if os.geteuid() == 0 else str(Path.home()),
+            "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TERM": "dumb"}  # fmt: skip
+
+
+SCRIPT_PLATFORM = scriptrun.Platform(
+    shell="bash",
+    suffix=".sh",
+    command=lambda path: [BASH, "--noprofile", "--norc", str(path)],
+    check=lambda path: [BASH, "--noprofile", "--norc", "-n", str(path)],
+    env=_script_env,
+)
+
+
+def run_script(spec: JobSpec, *, workdir: Path | None = None, **kw) -> JobResult:
+    """Run (or only syntax-check) a saved bash script: see agent/shared/scriptrun.py for the rules."""
+    return scriptrun.run(spec, SCRIPT_PLATFORM, workdir or config.default_path().parent / "scripts", **kw)
+
+
 def execute(spec: JobSpec, **kw) -> JobResult:
     """What the Linux agent runs for a verified job."""
+    if spec.kind == SCRIPT_KIND:
+        return run_script(spec, **kw)
     if spec.kind in ("install_software", "remove_software"):
         return software(spec, **kw)
     return upgrade(spec, **kw)

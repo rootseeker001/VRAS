@@ -267,6 +267,7 @@ export interface Machine {
   updates: UpdateSummary | null;
   jobs_enabled: boolean;
   reboot_enabled: boolean;
+  scripts_enabled: boolean;
 }
 export interface MachinesResponse {
   items: Machine[];
@@ -640,16 +641,21 @@ export type JobKind =
   | "install_windows_updates"
   | "winget_upgrade"
   | "install_software"
-  | "remove_software";
+  | "remove_software"
+  | "run_script";
 export const JOB_KIND_LABEL: Record<JobKind, string> = {
   upgrade_packages: "Package upgrade",
   install_windows_updates: "Windows updates",
   winget_upgrade: "App upgrade (winget)",
   install_software: "Install software",
   remove_software: "Remove software",
+  run_script: "Run script",
 };
 export const isSoftwareKind = (k: JobKind): boolean =>
   k === "install_software" || k === "remove_software";
+/** Software and script requests are not offered "Try again": they are never repeated without a fresh request. */
+export const isNoRetryKind = (k: JobKind): boolean =>
+  isSoftwareKind(k) || k === "run_script";
 export interface JobResult {
   summary: string;
   packages: { name: string; before: string | null; after: string | null }[];
@@ -684,6 +690,7 @@ export interface Job {
   ring: number | null;
   batch_id: string | null;
   catalog_item: string | null;
+  script_name: string | null;
 }
 export interface CatalogInput {
   name: string;
@@ -821,4 +828,37 @@ export interface PolicyStatus {
   rings: PolicyRingStatus[];
   held: PolicyHeldItem[];
   jobs_configured: boolean;
+}
+
+export type ScriptShell = "bash" | "powershell";
+export const SCRIPT_SHELL_LABEL: Record<ScriptShell, string> = {
+  bash: "bash (Linux)",
+  powershell: "PowerShell (Windows)",
+};
+export const MAX_SCRIPT_CHARS = 8000;
+export interface ScriptInput {
+  name: string;
+  shell: ScriptShell;
+  description: string;
+  body: string;
+}
+export interface Script extends ScriptInput {
+  id: string;
+  sha256: string;
+  version: number;
+  author_email: string | null;
+  approved: boolean;
+  approved_version: number | null;
+  approved_by_email: string | null;
+  approved_at: string | null;
+  can_approve: boolean;
+  created_at: string;
+  updated_at: string;
+}
+export interface ScriptRunInput {
+  agent_ids: string[];
+  group_id: string | null;
+  dry_run: boolean;
+  ignore_window: boolean;
+  timeout_seconds: number;
 }

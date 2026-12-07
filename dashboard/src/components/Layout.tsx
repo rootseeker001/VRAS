@@ -29,6 +29,7 @@ export function Layout() {
         { to: "/maintenance", label: "Maintenance" },
         { to: "/policies", label: "Policies" },
         { to: "/catalog", label: "Software catalog" },
+        { to: "/scripts", label: "Scripts" },
         ...NAV.slice(4),
       ]
     : [

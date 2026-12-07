@@ -3,7 +3,7 @@
 #
 #   sudo VRAS_SERVER=https://your-app.onrender.com/api/v1 \
 #        VRAS_ORG_TOKEN=vras_org_xxxxxxxx \
-#        ./install.sh [--allow-jobs [--allow-reboot]] [path/to/vras-agent]
+#        ./install.sh [--allow-jobs [--allow-reboot] [--allow-scripts]] [path/to/vras-agent]
 #
 # What it does: installs the binary, registers this machine, and schedules an
 # hourly inventory run with a systemd timer (random 0-5 min delay so a fleet
@@ -17,6 +17,10 @@
 # --allow-reboot (with --allow-jobs) also lets an administrator ask for a restart
 # after an update, but only when the update says one is needed. The restart is
 # scheduled 10 minutes ahead and 'shutdown -c' cancels it. Off by default.
+#
+# --allow-scripts (with --allow-jobs) also lets an administrator run a SAVED SCRIPT here, one that a second admin
+# approved and that is approved again as a job. A script can do anything root can, so this is a separate switch. Off by
+# default; run allow-jobs again without it to turn it off.
 set -euo pipefail
 
 : "${VRAS_SERVER:?Set VRAS_SERVER to the API base URL, e.g. https://host/api/v1}"
@@ -26,11 +30,13 @@ command -v systemctl >/dev/null || { echo "systemd is required." >&2; exit 1; }
 
 ALLOW_JOBS=0
 ALLOW_REBOOT=0
+ALLOW_SCRIPTS=0
 ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --allow-jobs) ALLOW_JOBS=1 ;;
     --allow-reboot) ALLOW_REBOOT=1 ;;
+    --allow-scripts) ALLOW_SCRIPTS=1 ;;
     -*) echo "Unknown option: $arg" >&2; exit 1 ;;
     *) ARGS+=("$arg") ;;
   esac
@@ -79,9 +85,13 @@ systemctl start vras-agent.service || echo "First run failed; check: journalctl 
 if [ "$ALLOW_REBOOT" -eq 1 ] && [ "$ALLOW_JOBS" -ne 1 ]; then
   echo "--allow-reboot only works together with --allow-jobs." >&2; exit 1
 fi
+if [ "$ALLOW_SCRIPTS" -eq 1 ] && [ "$ALLOW_JOBS" -ne 1 ]; then
+  echo "--allow-scripts only works together with --allow-jobs." >&2; exit 1
+fi
 if [ "$ALLOW_JOBS" -eq 1 ]; then
   EXTRA=()
   [ "$ALLOW_REBOOT" -eq 1 ] && EXTRA+=(--allow-reboot)
+  [ "$ALLOW_SCRIPTS" -eq 1 ] && EXTRA+=(--allow-scripts)
   "$BIN" allow-jobs ${EXTRA[@]+"${EXTRA[@]}"} || echo "Could not switch on update-now jobs; run 'sudo vras-agent allow-jobs' to retry." >&2
 fi
 

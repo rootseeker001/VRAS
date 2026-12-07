@@ -124,7 +124,7 @@ async def submit_inventory(
         await updates.save(conn, agent.agent_id, agent.org_id, body.updates)
     if body.jobs_enabled is not None:
         await conn.execute(
-            text("UPDATE agents SET jobs_enabled = :j, job_level = :l, reboot_enabled = :r WHERE id = :a"),
+            text("UPDATE agents SET jobs_enabled = :j, job_level = :l, reboot_enabled = :r, scripts_enabled = (scripts_enabled AND :j) WHERE id = :a"),
             {"j": body.jobs_enabled, "l": body.job_level or 1, "r": bool(body.reboot_enabled) and body.jobs_enabled, "a": agent.agent_id},
         )
     dispatch_processing(background, agent.agent_id)
@@ -148,7 +148,7 @@ async def claim_job(
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> JobClaimOut:
     """The agent asks "anything for me?". It also tells us whether its owner has opted in."""
-    job = await agent_jobs.claim(conn, agent.agent_id, agent.org_id, body.enabled, body.job_level, body.reboot_enabled)
+    job = await agent_jobs.claim(conn, agent.agent_id, agent.org_id, body.enabled, body.job_level, body.reboot_enabled, body.scripts_enabled)
     return JobClaimOut(job=job)
 
 

@@ -15,7 +15,7 @@ import { atLeast, timeAgo } from "../lib/format";
 import {
   JOB_ACTIVE,
   JOB_KIND_LABEL,
-  isSoftwareKind,
+  isNoRetryKind,
   type Job,
 } from "../lib/types";
 
@@ -236,6 +236,11 @@ export function Jobs() {
                           preview only
                         </span>
                       )}
+                      {j.script_name && (
+                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
+                          {j.script_name}
+                        </span>
+                      )}
                       {j.catalog_item && (
                         <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
                           {j.catalog_item}
@@ -320,7 +325,7 @@ export function Jobs() {
                       </button>
                     )}
                     {(j.status === "failed" || j.status === "expired") &&
-                      !isSoftwareKind(j.kind) && (
+                      !isNoRetryKind(j.kind) && (
                         <button
                           className="btn-secondary"
                           disabled={again.isPending}

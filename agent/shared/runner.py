@@ -3,7 +3,7 @@
     vras-agent register --server https://api.example.com/api/v1   (token via VRAS_ORG_TOKEN)
     vras-agent run                  collect + upload (what the timer/task calls)
     vras-agent run --dry-run        collect and print JSON, upload nothing
-    vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows); --allow-reboot also allows restarts
+    vras-agent allow-jobs [--revoke]  let the VRAS server order approved updates on this machine (Linux, Windows); --allow-reboot also allows restarts, --allow-scripts also allows saved scripts
     vras-agent jobs                 ask the server for an approved job and run it (what the 5-minute timer calls)
 
 Exit codes: 0 ok | 1 error | 2 nothing collected | 3 server rejected credentials
@@ -109,6 +109,10 @@ def _parser() -> argparse.ArgumentParser:
         "--allow-reboot", action="store_true",
         help="also let an approved job restart this machine (after a 10 minute warning) when an update needs it",
     )  # fmt: skip
+    allow.add_argument(
+        "--allow-scripts", action="store_true",
+        help="also let an approved job run a saved script on this machine (a separate switch: a script can do anything)",
+    )  # fmt: skip
 
     sub.add_parser("jobs", help="check for an approved job and run it")
     return p
@@ -178,6 +182,7 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
         cfg.jobs_enabled = False
         cfg.job_public_key = ""
         cfg.allow_reboot = False
+        cfg.allow_scripts = False
         config.save(cfg)
         jobs.remove_timer()
         log.info("Update-now jobs are switched off on this machine. The dashboard will notice at the next report.")
@@ -186,6 +191,7 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
     cfg.job_public_key = key
     cfg.jobs_enabled = True
     cfg.allow_reboot = bool(args.allow_reboot) and jobs.restart is not None
+    cfg.allow_scripts = bool(args.allow_scripts)
     config.save(cfg)
     started = jobs.install_timer()
     log.info("Update-now jobs are switched on. Pinned server key fingerprint: %s", jobs_mod.fingerprint(key))
@@ -194,6 +200,10 @@ def _allow_jobs(args, jobs: jobs_mod.JobsSupport | None) -> int:
         log.info("Restarts are ALLOWED: a job that asks for it may restart this machine after a 10 minute warning. Run allow-jobs again without --allow-reboot to turn that off.")
     else:
         log.info("This machine will never be restarted by a job. (Add --allow-reboot to allow it.)")
+    if cfg.allow_scripts:
+        log.info("Scripts are ALLOWED: an administrator can ask this machine to run a saved script, after another admin approved it. Run allow-jobs again without --allow-scripts to turn that off.")
+    else:
+        log.info("This machine will never run a script. (Add --allow-scripts to allow it.)")
     if started:
         log.info("It checks for approved jobs every 5 minutes; the dashboard will show it as ready shortly.")
     else:

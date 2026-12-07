@@ -30,6 +30,9 @@ class AgentConfig:
     # Also set by the owner ("allow-jobs --allow-reboot"): an approved job may restart this machine after an update that
     # needs it. Off unless asked for, and cleared whenever allow-jobs is run without the flag.
     allow_reboot: bool = False
+    # Also set by the owner ("allow-jobs --allow-scripts", agent 0.10.0): an approved job may run a saved script on this
+    # machine. A separate switch because a script can do anything. Cleared whenever allow-jobs is run without the flag.
+    allow_scripts: bool = False
 
 
 def default_path() -> Path:
@@ -73,6 +76,7 @@ def load(path: Path | None = None) -> AgentConfig:
             jobs_enabled=bool(data.get("jobs_enabled", False)),
             job_public_key=str(data.get("job_public_key", "")),
             allow_reboot=bool(data.get("allow_reboot", False)),
+            allow_scripts=bool(data.get("allow_scripts", False)),
         )
     except KeyError as exc:
         raise ConfigError(f"Agent config at {path} is missing {exc}") from exc

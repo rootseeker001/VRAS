@@ -216,6 +216,7 @@ class MachineOut(BaseModel):
     updates: "UpdateSummary | None" = None  # waiting updates (None = this agent has not reported them)
     jobs_enabled: bool = False  # the machine owner opted in to "update now" jobs from the dashboard
     reboot_enabled: bool = False  # ... and allowed those jobs to restart it afterwards
+    scripts_enabled: bool = False  # ... and separately allowed saved scripts to run on it (agent 0.10.0)
     risk_summary: RiskSummary
 
 
@@ -852,7 +853,9 @@ MAX_JOB_PACKAGES = 20
 
 
 UpdateJobKind = Literal["upgrade_packages", "install_windows_updates", "winget_upgrade"]  # what POST /jobs accepts
-JobKind = Literal["upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software"]
+JobKind = Literal[
+    "upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software", "run_script"
+]
 KB_NAME_RE = r"^KB\d{4,9}$"
 
 
@@ -901,6 +904,7 @@ class JobClaimIn(BaseModel):
     enabled: bool = True  # the agent says it is opted in (it would not ask otherwise)
     job_level: int = Field(default=1, ge=1, le=9)
     reboot_enabled: bool = False
+    scripts_enabled: bool = False  # the owner also switched on script runs (allow-jobs --allow-scripts)
 
 
 class JobForAgent(BaseModel):
@@ -945,6 +949,7 @@ class JobOut(BaseModel):
     ring: int | None = None
     batch_id: UUID | None = None  # set when the request was one of many made together (deploy to a group)
     catalog_item: str | None = None  # the catalog program an install or removal is about
+    script_name: str | None = None  # the saved script a script run is about
 
 
 # ---- software catalog and deployment (item 17) ----
@@ -1021,6 +1026,71 @@ class DeployOut(BaseModel):
 class BatchApproveOut(BaseModel):
     approved: int
     skipped: int  # waiting for a second admin, or no longer waiting
+
+
+# ---- saved scripts (item 18) ----
+
+MAX_SCRIPTS = 50
+MAX_SCRIPT_CHARS = 8000
+ScriptShell = Literal["bash", "powershell"]
+
+
+class ScriptIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    shell: ScriptShell
+    description: str | None = Field(default=None, max_length=200)
+    body: str = Field(min_length=1, max_length=MAX_SCRIPT_CHARS)
+
+    @field_validator("name")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("A script needs a name")
+        return v
+
+    @field_validator("body")
+    @classmethod
+    def _body(cls, v: str) -> str:
+        if "\x00" in v:
+            raise ValueError("A script cannot contain a NUL character")
+        v = v.replace("\r\n", "\n").replace("\r", "\n")
+        if not v.strip():
+            raise ValueError("The script is empty")
+        return v
+
+
+class ScriptOut(BaseModel):
+    id: UUID
+    name: str
+    shell: ScriptShell
+    description: str | None
+    body: str
+    sha256: str
+    version: int
+    author_email: str | None
+    approved: bool  # the current version has been approved
+    approved_version: int | None
+    approved_by_email: str | None
+    approved_at: datetime | None
+    can_approve: bool  # the caller may approve it right now (not its last editor when the org has two or more admins)
+    created_at: datetime
+    updated_at: datetime
+
+
+class ScriptRunIn(BaseModel):
+    agent_ids: list[UUID] = Field(default=[], max_length=MAX_DEPLOY_MACHINES)
+    group_id: UUID | None = None
+    dry_run: bool = False  # a preview only checks the script's syntax on the machine and runs nothing
+    ignore_window: bool = False
+    timeout_seconds: int = Field(default=300, ge=10, le=900)
+
+    @model_validator(mode="after")
+    def _one_target(self) -> "ScriptRunIn":
+        if bool(self.agent_ids) == (self.group_id is not None):
+            raise ValueError("Choose either machines or one group")
+        self.agent_ids = list(dict.fromkeys(self.agent_ids))
+        return self
 
 
 class JobsResponse(BaseModel):

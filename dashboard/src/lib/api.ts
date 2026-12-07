@@ -4,6 +4,9 @@ import type {
   ActionsResponse,
   CatalogInput,
   CatalogItem,
+  Script,
+  ScriptInput,
+  ScriptRunInput,
   DeployInput,
   DeployResult,
   ApiKey,
@@ -263,6 +266,15 @@ export const api = {
       "POST",
       `/catalog/batches/${batchId}/approve`,
     ),
+  scripts: () => request<Script[]>("GET", "/scripts"),
+  addScript: (body: ScriptInput) => request<Script>("POST", "/scripts", body),
+  updateScript: (id: string, body: ScriptInput) =>
+    request<Script>("PUT", `/scripts/${id}`, body),
+  deleteScript: (id: string) => request<void>("DELETE", `/scripts/${id}`),
+  approveScript: (id: string) =>
+    request<Script>("POST", `/scripts/${id}/approve`),
+  runScript: (id: string, body: ScriptRunInput) =>
+    request<DeployResult>("POST", `/scripts/${id}/run`, body),
   rejectJob: (id: string) => request<Job>("POST", `/jobs/${id}/reject`),
   cancelJob: (id: string) => request<Job>("POST", `/jobs/${id}/cancel`),
   maintenanceWindows: () =>

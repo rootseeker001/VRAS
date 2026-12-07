@@ -35,8 +35,10 @@ import logging
 import os
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
-from agent.shared.jobs import KB_RE, JobResult, JobSpec, transient
+from agent.shared import config, scriptrun
+from agent.shared.jobs import KB_RE, SCRIPT_KIND, JobResult, JobSpec, transient
 from agent.shared.proc import run_capture
 from agent.windows import winget
 
@@ -287,7 +289,47 @@ def winget_software(spec: JobSpec, *, run: Runner = run_capture, find: Callable[
                      True if reboot else None)  # fmt: skip
 
 
+def _powershell_exe() -> str:
+    root = os.environ.get("SystemRoot", r"C:\Windows")
+    return str(Path(root) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
+
+
+# The syntax check: the PowerShell parser reads the file and reports its errors; nothing in the file is executed.
+# The path is one we made ourselves (a fresh private folder), written as a quoted string with any quote doubled.
+def _parse_check(path: Path) -> str:
+    quoted = str(path).replace("'", "''")
+    return (
+        "$e = $null; $t = $null; "
+        f"[void][System.Management.Automation.Language.Parser]::ParseFile('{quoted}', [ref]$t, [ref]$e); "
+        "if ($e -and $e.Count -gt 0) { $e | ForEach-Object { 'Line ' + $_.Extent.StartLineNumber + ': ' + $_.Message }; exit 1 }; exit 0"
+    )
+
+
+def _script_env() -> dict[str, str]:
+    root = os.environ.get("SystemRoot", r"C:\Windows")
+    return {"SystemRoot": root, "windir": root, "PATH": rf"{root}\System32;{root};{root}\System32\Wbem;{root}\System32\WindowsPowerShell\v1.0",
+            "ProgramData": os.environ.get("ProgramData", r"C:\ProgramData"), "TEMP": os.environ.get("TEMP", rf"{root}\Temp")}  # fmt: skip
+
+
+def script_platform() -> scriptrun.Platform:
+    exe = _powershell_exe()
+    return scriptrun.Platform(
+        shell="powershell",
+        suffix=".ps1",
+        command=lambda path: [exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(path)],
+        check=lambda path: [exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _parse_check(path)],
+        env=_script_env,
+    )
+
+
+def run_script(spec: JobSpec, *, workdir: Path | None = None, **kw) -> JobResult:
+    """Run (or only syntax-check) a saved PowerShell script: see agent/shared/scriptrun.py for the rules."""
+    return scriptrun.run(spec, script_platform(), workdir or config.default_path().parent / "scripts", **kw)
+
+
 def execute(spec: JobSpec) -> JobResult:
+    if spec.kind == SCRIPT_KIND:
+        return run_script(spec)
     if spec.kind == "install_windows_updates":
         return install_updates(spec)
     if spec.kind == "winget_upgrade":

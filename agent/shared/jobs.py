@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import json
 import logging
 import re
@@ -21,12 +22,16 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from agent.shared import client, config, ed25519
+from agent.shared import client, config, ed25519, masking
 from agent.shared.config import AgentConfig
 
 log = logging.getLogger(__name__)
 
-ALLOWED_KINDS = frozenset({"upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software"})
+SCRIPT_KIND = "run_script"
+ALLOWED_KINDS = frozenset({"upgrade_packages", "install_windows_updates", "winget_upgrade", "install_software", "remove_software", SCRIPT_KIND})
+MAX_SCRIPT_CHARS = 8000
+SCRIPT_SHELLS = frozenset({"bash", "powershell"})
+SCRIPT_TIMEOUT = (10, 900)  # seconds
 MAX_PACKAGES = 20
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._\-]{0,99}$")
 KB_RE = re.compile(r"^KB\d{4,9}$")
@@ -54,6 +59,9 @@ class JobSpec:
     packages: tuple[str, ...]
     dry_run: bool
     reboot: bool = False  # restart afterwards if the update says it must (only when the owner allowed restarts)
+    script: str = ""  # run_script only: the text, its shell and its time limit
+    shell: str = ""
+    timeout: int = 0
 
 
 @dataclass
@@ -143,6 +151,11 @@ def verify(cfg: AgentConfig, payload: str, signature: str, *, now: datetime | No
     if expires - approved > MAX_LIFETIME:
         raise Refused("the job's validity period is longer than this agent accepts")
     params = body.get("params")
+    job_id = body.get("job_id")
+    if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", job_id):
+        raise Refused("the job has no valid id")
+    if kind == SCRIPT_KIND:
+        return _script_spec(cfg, job_id.lower(), params)
     if (
         not isinstance(params, dict)
         or set(params) not in ({"packages", "dry_run"}, {"packages", "dry_run", "reboot"})
@@ -160,12 +173,30 @@ def verify(cfg: AgentConfig, payload: str, signature: str, *, now: datetime | No
             raise Refused(f"{str(name)[:40]!r} is not {what}")
     if len(set(packages)) != len(packages):
         raise Refused("a package is named twice")
-    job_id = body.get("job_id")
-    if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-fA-F-]{36}", job_id):
-        raise Refused("the job has no valid id")
     return JobSpec(
         job_id=job_id.lower(), kind=kind, packages=tuple(packages), dry_run=params["dry_run"], reboot="reboot" in params
     )
+
+
+def _script_spec(cfg: AgentConfig, job_id: str, params: object) -> JobSpec:
+    """The checks for a script run. The script is part of the signed text, so what runs is exactly what was approved."""
+    if not cfg.allow_scripts:
+        raise Refused("this machine has not been set up to run scripts (run 'vras-agent allow-jobs --allow-scripts')")
+    if not isinstance(params, dict) or set(params) != {"shell", "script", "sha256", "dry_run", "timeout"}:
+        raise Refused("the job's parameters are not in the expected shape")
+    shell, script, digest, dry_run, timeout = (params[k] for k in ("shell", "script", "sha256", "dry_run", "timeout"))
+    if shell not in SCRIPT_SHELLS:
+        raise Refused(f"unknown script shell {str(shell)[:20]!r}")
+    if not isinstance(script, str) or not script.strip() or len(script) > MAX_SCRIPT_CHARS or "\x00" in script:
+        raise Refused(f"a script must be text of 1 to {MAX_SCRIPT_CHARS} characters")
+    if not isinstance(digest, str) or digest != hashlib.sha256(script.encode("utf-8")).hexdigest():
+        raise Refused("the script does not match its fingerprint")
+    if not isinstance(dry_run, bool):
+        raise Refused("the job's parameters are not in the expected shape")
+    low, high = SCRIPT_TIMEOUT
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or not low <= timeout <= high:
+        raise Refused(f"the time limit must be between {low} and {high} seconds")
+    return JobSpec(job_id=job_id, kind=SCRIPT_KIND, packages=(), dry_run=dry_run, script=script, shell=shell, timeout=timeout)
 
 
 # ---- failures that are worth trying again ----
@@ -280,12 +311,17 @@ def poll(
         log.warning("refused job %s: %s", job_id, exc)
         _report(cfg, job_id, JobResult("failed", f"Refused by the agent: {exc}"), http)
         return Outcome(job_id, "refused", str(exc))
-    log.info("running job %s: %s %s%s", spec.job_id, spec.kind, ", ".join(spec.packages), " (preview)" if spec.dry_run else "")
+    what = f"{spec.shell} script {hashlib.sha256(spec.script.encode()).hexdigest()[:12]}" if spec.kind == SCRIPT_KIND else ", ".join(spec.packages)
+    log.info("running job %s: %s %s%s", spec.job_id, spec.kind, what, " (preview)" if spec.dry_run else "")
     try:
         result = executor(spec)
     except Exception as exc:  # noqa: BLE001 - whatever went wrong, the administrator must hear about it
         log.exception("job %s crashed", spec.job_id)
         result = JobResult("failed", f"The agent hit an unexpected error: {exc.__class__.__name__}: {exc}"[:500])
+    if spec.kind == SCRIPT_KIND:  # whatever the executor did, nothing that looks like a secret leaves the machine
+        result.output = masking.mask_secrets(result.output)[-OUTPUT_KEEP:]
+        result.retryable = False
+        result.reboot_required = None
     _with_restart(cfg, spec, result, restart)
     _report(cfg, spec.job_id, result, http)
     return Outcome(spec.job_id, result.status, result.summary, spec.dry_run)

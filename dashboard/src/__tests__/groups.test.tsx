@@ -23,6 +23,7 @@ const machine = (id: string, hostname: string, ids: string[]): Machine => ({
   updates: null,
   jobs_enabled: false,
   reboot_enabled: false,
+  scripts_enabled: false,
 });
 
 const createGroup = vi.fn(async (name: string) => ({

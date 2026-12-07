@@ -41,6 +41,7 @@ const machine = (
   updates: u,
   jobs_enabled: false,
   reboot_enabled: false,
+  scripts_enabled: false,
 });
 
 const machineUpdates = vi.fn(async (id: string) => {
