@@ -289,3 +289,17 @@ def test_run_uploads_system_details_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setattr(httpx, "Client", lambda **kw: real_client(transport=transport))
     assert runner.main([lambda: PKGS], "linux", lambda: "x", ["run"], hardware=fake_hardware) == 0
     assert seen["system"]["model"] == "Latitude" and seen["packages"]
+
+
+def test_the_disk_readers_load_and_run_where_os_statvfs_does_not_exist(monkeypatch):
+    """Windows has no os.statvfs. A default argument of `os.statvfs` broke importing these modules there, so the
+    release build (which runs the agent tests on Windows too) failed before building anything (0.14.0)."""
+    import inspect
+    import os
+
+    from agent.macos.collectors import hardware as mac_hw
+
+    assert inspect.signature(linux_hw.disks).parameters["statvfs"].default is None
+    assert inspect.signature(mac_hw.disks).parameters["statvfs"].default is None
+    monkeypatch.delattr(os, "statvfs", raising=False)
+    assert linux_hw.disks() == [] and mac_hw.disks() == []

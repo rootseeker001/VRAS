@@ -62,7 +62,11 @@ def parse_macs(output: str | None) -> list[str]:
     return re.findall(r"Ethernet Address:\s*([0-9a-fA-F:]{17})", output or "")
 
 
-def disks(statvfs=os.statvfs) -> list[dict]:
+def disks(statvfs=None) -> list[dict]:
+    # os.statvfs does not exist on Windows: look it up when called so the module still imports there.
+    statvfs = statvfs or getattr(os, "statvfs", None)
+    if statvfs is None:
+        return []
     try:
         st = statvfs(DATA_VOLUME)
     except OSError:

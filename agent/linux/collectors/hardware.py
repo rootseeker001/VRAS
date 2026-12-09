@@ -67,7 +67,11 @@ def uptime(proc_root: Path = Path("/proc")) -> int | None:
         return None
 
 
-def disks(proc_root: Path = Path("/proc"), statvfs=os.statvfs) -> list[dict]:
+def disks(proc_root: Path = Path("/proc"), statvfs=None) -> list[dict]:
+    # os.statvfs does not exist on Windows: look it up when called (not as a default value) so the module still imports there.
+    statvfs = statvfs or getattr(os, "statvfs", None)
+    if statvfs is None:
+        return []
     found: dict[str, dict] = {}
     for line in (_read(proc_root / "mounts") or "").splitlines():
         parts = line.split()

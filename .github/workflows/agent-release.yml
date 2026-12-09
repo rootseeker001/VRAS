@@ -20,6 +20,7 @@ jobs:
     name: Build ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false   # one failing operating system must not hide what the others would say
       matrix:
         include:
           - { os: ubuntu-latest,  name: vras-agent-linux,   entry: agent/entry_linux.py,   out: vras-agent }
