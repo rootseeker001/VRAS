@@ -1,0 +1,37 @@
+﻿framework,control,title,vras_coverage,current_result,item,status,detail
+HIPAA Security Rule,164.308(a)(1)(ii)(A),Risk analysis,Partly evidenced,Needs attention,What VRAS can show,,"VRAS covers one input: known technical vulnerabilities on enrolled machines, with severity and exploit likelihood. A risk analysis also needs assets, threats and people."
+HIPAA Security Rule,164.308(a)(1)(ii)(A),Risk analysis,Partly evidenced,Needs attention,Check,Attention,1 of 2 machines reported in the last 48 hours. Silent: kali.
+HIPAA Security Rule,164.308(a)(1)(ii)(A),Risk analysis,Partly evidenced,Needs attention,Check,Attention,5 open findings are on CISA's list of vulnerabilities being exploited.
+HIPAA Security Rule,164.308(a)(1)(ii)(A),Risk analysis,Partly evidenced,Needs attention,Check,Note,"A dated remediation report for this period is part of this pack (271 findings closed, 1284 open)."
+HIPAA Security Rule,164.308(a)(1)(ii)(B),Risk management,Partly evidenced,Needs attention,What VRAS can show,,"Findings get deadlines, an order to fix them in and a record of time to fix. Decisions on other risks are not recorded."
+HIPAA Security Rule,164.308(a)(1)(ii)(B),Risk management,Partly evidenced,Needs attention,Check,OK,No open finding is past its deadline.
+HIPAA Security Rule,164.308(a)(1)(ii)(B),Risk management,Partly evidenced,Needs attention,Check,Note,"No fixes with a measured start time in this period yet, so time to fix cannot be shown."
+HIPAA Security Rule,164.308(a)(1)(ii)(B),Risk management,Partly evidenced,Needs attention,Check,Attention,1 machine run an operating system that no longer gets security updates: Nadia_Liaquat (Windows 11 24H2).
+HIPAA Security Rule,164.308(a)(1)(ii)(B),Risk management,Partly evidenced,Needs attention,Check,Note,Finding history is kept from 2026-12-08; 1209 findings were already open when it began and have estimated ages.
+HIPAA Security Rule,164.308(a)(1)(ii)(D),Information system activity review,Partly evidenced,Nothing to flag,What VRAS can show,,The audit log of actions in VRAS can be reviewed and exported. Machine and application logs are not collected.
+HIPAA Security Rule,164.308(a)(1)(ii)(D),Information system activity review,Partly evidenced,Nothing to flag,Check,OK,35 actions by 2 people were logged in this period (log kept since 2026-12-05).
+HIPAA Security Rule,164.308(a)(1)(ii)(D),Information system activity review,Partly evidenced,Nothing to flag,Check,Note,The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves.
+HIPAA Security Rule,164.308(a)(5)(ii)(B),Protection from malicious software,Partly evidenced,Nothing to flag,What VRAS can show,,"On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen."
+HIPAA Security Rule,164.308(a)(5)(ii)(B),Protection from malicious software,Partly evidenced,Nothing to flag,Check,Note,No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass.
+HIPAA Security Rule,164.308(a)(7)(i),Contingency plan,Not evidenced by VRAS,Not assessed,What VRAS can show,,VRAS does not see backups or recovery plans. Answer from your backup system and test records.
+HIPAA Security Rule,164.308(a)(8),Evaluation,Partly evidenced,Nothing to flag,What VRAS can show,,This pack and the dated remediation report can be produced for any period and saved as evidence of a review.
+HIPAA Security Rule,164.308(a)(8),Evaluation,Partly evidenced,Nothing to flag,Check,Note,"A dated remediation report for this period is part of this pack (271 findings closed, 1284 open)."
+HIPAA Security Rule,164.308(a)(8),Evaluation,Partly evidenced,Nothing to flag,Check,Note,"No fixes with a measured start time in this period yet, so time to fix cannot be shown."
+HIPAA Security Rule,164.310(d)(1),Device and media controls,Partly evidenced,Needs attention,What VRAS can show,,"VRAS lists enrolled computers with make, model and serial number. It does not track removable media or disposal."
+HIPAA Security Rule,164.310(d)(1),Device and media controls,Partly evidenced,Needs attention,Check,Attention,1 of 2 machines reported in the last 48 hours. Silent: kali.
+HIPAA Security Rule,164.310(d)(1),Device and media controls,Partly evidenced,Needs attention,Check,Attention,Hardware and operating-system details are held for 0 of 2 machines.
+HIPAA Security Rule,164.312(a)(1),Access control,Partly evidenced,Nothing to flag,What VRAS can show,,"VRAS shows roles inside VRAS, and reads whether disk encryption is on for each machine (agent 0.14.0 or newer)."
+HIPAA Security Rule,164.312(a)(1),Access control,Partly evidenced,Nothing to flag,Check,Note,"2 people: 1 admin, 1 analyst, 0 read-only. Roles limit who can change machines, deploy or approve."
+HIPAA Security Rule,164.312(a)(1),Access control,Partly evidenced,Nothing to flag,Check,OK,1 of 2 members have admin rights.
+HIPAA Security Rule,164.312(a)(1),Access control,Partly evidenced,Nothing to flag,Check,Note,"Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+HIPAA Security Rule,164.312(a)(1),Access control,Partly evidenced,Nothing to flag,Check,Note,No machine has reported disk encryption status yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+HIPAA Security Rule,164.312(b),Audit controls,Partly evidenced,Nothing to flag,What VRAS can show,,VRAS logs actions inside VRAS only.
+HIPAA Security Rule,164.312(b),Audit controls,Partly evidenced,Nothing to flag,Check,OK,35 actions by 2 people were logged in this period (log kept since 2026-12-05).
+HIPAA Security Rule,164.312(b),Audit controls,Partly evidenced,Nothing to flag,Check,Note,The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves.
+
+organization,Acme IT
+scope,all machines
+period_days,90
+generated_at,2026-12-09T08:25:00Z
+fingerprint_sha256,33557b6af6396f49697f0f7b611b1488f9308ae79fb024f105a145dd95eb6443
+note,"This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such."

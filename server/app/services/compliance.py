@@ -291,17 +291,31 @@ def c_deadline_policy(max_days: int):
     return check
 
 
+def _estimated_ages_note(f) -> str:
+    """Findings that were already open when history began only have a lower bound for their age."""
+    n = f["findings"]["already_open_at_tracking_start"]
+    if not n:
+        return ""
+    return f" {_plural(n, 'finding')} had to be given an estimated start date, so this may understate until the history covers a full deadline period."
+
+
 def c_no_overdue_high(f):
     fi = f["findings"]["past_deadline_by_severity"]
     n = fi.get("CRITICAL", 0) + fi.get("HIGH", 0)
     return (OK if n == 0 else ATTENTION), (
-        "No critical or high finding is past its deadline." if n == 0 else f"{_plural(n, 'critical or high finding')} {'is' if n == 1 else 'are'} past the deadline."
+        "No critical or high finding is past its deadline." + _estimated_ages_note(f)
+        if n == 0
+        else f"{_plural(n, 'critical or high finding')} {'is' if n == 1 else 'are'} past the deadline."
     )
 
 
 def c_no_overdue(f):
     n = f["findings"]["past_deadline"]
-    return (OK if n == 0 else ATTENTION), ("No open finding is past its deadline." if n == 0 else f"{_plural(n, 'open finding')} {'is' if n == 1 else 'are'} past the deadline.")
+    return (OK if n == 0 else ATTENTION), (
+        "No open finding is past its deadline." + _estimated_ages_note(f)
+        if n == 0
+        else f"{_plural(n, 'open finding')} {'is' if n == 1 else 'are'} past the deadline."
+    )
 
 
 def c_exploited(f):
@@ -334,8 +348,8 @@ def c_supported_os(f):
         return INFO, "No machines."
     if m["os_support_ended"]:
         names = ", ".join(f"{x['machine']} ({x['os']})" for x in m["os_support_ended_list"][:5])
-        return ATTENTION, f"{_plural(m['os_support_ended'], 'machine')} run an operating system that no longer gets security updates: {names}."
-    extra = f" {_plural(m['os_support_ending_soon'], 'machine')} reach end of support within 180 days." if m["os_support_ending_soon"] else ""
+        return ATTENTION, f"{_plural(m['os_support_ended'], 'machine')} {'runs' if m['os_support_ended'] == 1 else 'run'} an operating system that no longer gets security updates: {names}."
+    extra = f" {_plural(m['os_support_ending_soon'], 'machine')} {'reaches' if m['os_support_ending_soon'] == 1 else 'reach'} end of support within 180 days." if m["os_support_ending_soon"] else ""
     return OK, "No machine runs an operating system past its vendor's end of support." + extra
 
 

@@ -190,3 +190,28 @@ async def test_pdf_download_and_audit_trail(client, db):
     lines = [e for e in log["items"] if e["action"] == "compliance.export"]
     assert sorted(e["detail"]["format"] for e in lines) == ["csv", "pdf"] and lines[0]["detail"]["period_days"] in (90, 180)
     assert all(len(e["detail"]["fingerprint"]) == 16 for e in lines)
+
+
+def test_support_ended_sentence_agrees_with_the_count():
+    from app.services import compliance
+
+    one = {"machines": {"total": 2, "os_support_ended": 1, "os_support_ended_list": [{"machine": "pc", "os": "Windows 11 24H2"}], "os_support_ending_soon": 0}}
+    two = {"machines": {"total": 2, "os_support_ended": 2, "os_support_ended_list": [{"machine": "a", "os": "X"}, {"machine": "b", "os": "Y"}], "os_support_ending_soon": 0}}
+    assert "1 machine runs an operating system" in compliance.c_supported_os(one)[1]
+    assert "2 machines run an operating system" in compliance.c_supported_os(two)[1]
+
+
+def test_no_overdue_says_so_when_some_ages_are_only_estimates():
+    from app.services import compliance
+
+    base = {"past_deadline": 0, "past_deadline_by_severity": {}, "already_open_at_tracking_start": 0}
+    result, text = compliance.c_no_overdue({"findings": base})
+    assert text == "No open finding is past its deadline."  # nothing estimated: plain statement
+    est = {**base, "already_open_at_tracking_start": 1209}
+    for fn in (compliance.c_no_overdue, compliance.c_no_overdue_high):
+        result, text = fn({"findings": est})
+        assert result == compliance.OK and "1209 findings had to be given an estimated start date" in text and "may understate" in text
+    # a real overdue finding is still reported plainly
+    late = {**est, "past_deadline": 3, "past_deadline_by_severity": {"CRITICAL": 2, "HIGH": 1}}
+    result, text = compliance.c_no_overdue({"findings": late})
+    assert result == compliance.ATTENTION and text == "3 open findings are past the deadline."

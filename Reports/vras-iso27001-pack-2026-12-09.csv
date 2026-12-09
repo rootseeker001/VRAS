@@ -1,0 +1,48 @@
+﻿framework,control,title,vras_coverage,current_result,item,status,detail
+ISO/IEC 27001:2022 (Annex A),A.5.9,Inventory of information and other associated assets,Partly evidenced,Needs attention,What VRAS can show,,"VRAS keeps an inventory of machines, hardware and installed software. It does not hold information assets, owners or classification."
+ISO/IEC 27001:2022 (Annex A),A.5.9,Inventory of information and other associated assets,Partly evidenced,Needs attention,Check,Attention,1 of 2 machines reported in the last 48 hours. Silent: kali.
+ISO/IEC 27001:2022 (Annex A),A.5.9,Inventory of information and other associated assets,Partly evidenced,Needs attention,Check,Attention,Hardware and operating-system details are held for 0 of 2 machines.
+ISO/IEC 27001:2022 (Annex A),A.5.9,Inventory of information and other associated assets,Partly evidenced,Needs attention,Check,Note,"3,725 installed packages (3,691 distinct programs) are listed per machine."
+ISO/IEC 27001:2022 (Annex A),A.8.8,Management of technical vulnerabilities,Evidenced by VRAS,Needs attention,What VRAS can show,,"Known vulnerabilities are matched to every machine's software, ranked by severity, likelihood of exploitation and CISA's exploited list, with deadlines and a record of time to fix."
+ISO/IEC 27001:2022 (Annex A),A.8.8,Management of technical vulnerabilities,Evidenced by VRAS,Needs attention,Check,OK,No open finding is past its deadline.
+ISO/IEC 27001:2022 (Annex A),A.8.8,Management of technical vulnerabilities,Evidenced by VRAS,Needs attention,Check,Attention,5 open findings are on CISA's list of vulnerabilities being exploited.
+ISO/IEC 27001:2022 (Annex A),A.8.8,Management of technical vulnerabilities,Evidenced by VRAS,Needs attention,Check,Note,"No fixes with a measured start time in this period yet, so time to fix cannot be shown."
+ISO/IEC 27001:2022 (Annex A),A.8.8,Management of technical vulnerabilities,Evidenced by VRAS,Needs attention,Check,Attention,750 library versions checked or listed; 32 have published advisories.
+ISO/IEC 27001:2022 (Annex A),A.8.8,Management of technical vulnerabilities,Evidenced by VRAS,Needs attention,Check,Note,"A dated remediation report for this period is part of this pack (271 findings closed, 1284 open)."
+ISO/IEC 27001:2022 (Annex A),A.8.8,Management of technical vulnerabilities,Evidenced by VRAS,Needs attention,Check,Note,Finding history is kept from 2026-12-08; 1209 findings were already open when it began and have estimated ages.
+ISO/IEC 27001:2022 (Annex A),A.8.9,Configuration management,Partly evidenced,Needs attention,What VRAS can show,,"VRAS records operating system versions, flags unsupported ones and reads a short list of settings (VRAS's own checks, not a baseline you define). It does not compare against your own written baseline."
+ISO/IEC 27001:2022 (Annex A),A.8.9,Configuration management,Partly evidenced,Needs attention,Check,Attention,Hardware and operating-system details are held for 0 of 2 machines.
+ISO/IEC 27001:2022 (Annex A),A.8.9,Configuration management,Partly evidenced,Needs attention,Check,Attention,1 machine run an operating system that no longer gets security updates: Nadia_Liaquat (Windows 11 24H2).
+ISO/IEC 27001:2022 (Annex A),A.8.9,Configuration management,Partly evidenced,Needs attention,Check,Note,No machine has reported system hardening settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+ISO/IEC 27001:2022 (Annex A),A.8.15,Logging,Partly evidenced,Nothing to flag,What VRAS can show,,VRAS keeps an audit log of what people do inside VRAS. It does not collect logs from your machines or applications.
+ISO/IEC 27001:2022 (Annex A),A.8.15,Logging,Partly evidenced,Nothing to flag,Check,OK,31 actions by 2 people were logged in this period (log kept since 2026-12-05).
+ISO/IEC 27001:2022 (Annex A),A.8.15,Logging,Partly evidenced,Nothing to flag,Check,Note,The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves.
+ISO/IEC 27001:2022 (Annex A),A.8.16,Monitoring activities,Not evidenced by VRAS,Not assessed,What VRAS can show,,"VRAS reports vulnerabilities and silent machines, not behaviour. Use a monitoring or SIEM tool for this control."
+ISO/IEC 27001:2022 (Annex A),A.8.19,Installation of software on operational systems,Partly evidenced,Nothing to flag,What VRAS can show,,"VRAS can deploy only items from an approved catalog, with approval, and lists everything installed. It does not stop installs done by others."
+ISO/IEC 27001:2022 (Annex A),A.8.19,Installation of software on operational systems,Partly evidenced,Nothing to flag,Check,Note,Software can only be deployed from an approved catalog (0 items listed); nothing is typed on the spot.
+ISO/IEC 27001:2022 (Annex A),A.8.19,Installation of software on operational systems,Partly evidenced,Nothing to flag,Check,Note,"No update, install or script requests in this period."
+ISO/IEC 27001:2022 (Annex A),A.8.19,Installation of software on operational systems,Partly evidenced,Nothing to flag,Check,Note,"3,725 installed packages (3,691 distinct programs) are listed per machine."
+ISO/IEC 27001:2022 (Annex A),A.8.32,Change management,Partly evidenced,Nothing to flag,What VRAS can show,,"Updates, installs and scripts run through VRAS need approval (a second admin when there are two), follow maintenance windows and are logged. Changes made outside VRAS are not seen."
+ISO/IEC 27001:2022 (Annex A),A.8.32,Change management,Partly evidenced,Nothing to flag,Check,Note,"No update, install or script requests in this period."
+ISO/IEC 27001:2022 (Annex A),A.8.32,Change management,Partly evidenced,Nothing to flag,Check,Note,"Only one admin exists, so requests are approved by the person who made them. Add a second admin to require a second pair of eyes."
+ISO/IEC 27001:2022 (Annex A),A.8.32,Change management,Partly evidenced,Nothing to flag,Check,OK,1 maintenance window and 0 update policies defined.
+ISO/IEC 27001:2022 (Annex A),A.8.32,Change management,Partly evidenced,Nothing to flag,Check,Note,0 of 2 machines allow VRAS to install approved updates; the rest are patched by other means.
+ISO/IEC 27001:2022 (Annex A),A.5.15,Access control,Partly evidenced,Nothing to flag,What VRAS can show,,VRAS shows roles inside VRAS. It does not see access to your systems.
+ISO/IEC 27001:2022 (Annex A),A.5.15,Access control,Partly evidenced,Nothing to flag,Check,Note,"2 people: 1 admin, 1 analyst, 0 read-only. Roles limit who can change machines, deploy or approve."
+ISO/IEC 27001:2022 (Annex A),A.5.15,Access control,Partly evidenced,Nothing to flag,Check,Note,No API keys are active.
+ISO/IEC 27001:2022 (Annex A),A.5.15,Access control,Partly evidenced,Nothing to flag,Check,Note,"Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+ISO/IEC 27001:2022 (Annex A),A.8.2,Privileged access rights,Partly evidenced,Nothing to flag,What VRAS can show,,"Admin rights inside VRAS are limited by role, and changes need a second admin when there are two."
+ISO/IEC 27001:2022 (Annex A),A.8.2,Privileged access rights,Partly evidenced,Nothing to flag,Check,OK,1 of 2 members have admin rights.
+ISO/IEC 27001:2022 (Annex A),A.8.2,Privileged access rights,Partly evidenced,Nothing to flag,Check,Note,"Only one admin exists, so requests are approved by the person who made them. Add a second admin to require a second pair of eyes."
+ISO/IEC 27001:2022 (Annex A),A.8.7,Protection against malware,Partly evidenced,Nothing to flag,What VRAS can show,,"Windows Defender and macOS Gatekeeper settings are read on machines running agent 0.14.0 or newer. Other products, and Linux, are not seen."
+ISO/IEC 27001:2022 (Annex A),A.8.7,Protection against malware,Partly evidenced,Nothing to flag,Check,Note,No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass.
+ISO/IEC 27001:2022 (Annex A),A.8.20,Networks security,Partly evidenced,Nothing to flag,What VRAS can show,,VRAS reads the host firewall and a few network-service settings on each machine. It does not look at network devices.
+ISO/IEC 27001:2022 (Annex A),A.8.20,Networks security,Partly evidenced,Nothing to flag,Check,Note,"No machine has reported the host firewall setting yet. VRAS reads these settings with agent 0.14.0 or newer (Linux, Windows and macOS); a missing result is not a pass."
+ISO/IEC 27001:2022 (Annex A),A.8.20,Networks security,Partly evidenced,Nothing to flag,Check,Note,No machine has reported network service settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+
+organization,Acme IT
+scope,all machines
+period_days,90
+generated_at,2026-12-09T08:24:46Z
+fingerprint_sha256,b72cce9684a361ba8050242bcdfd802134092a21bd3fcc1316d6480252c92ccc
+note,"This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such."

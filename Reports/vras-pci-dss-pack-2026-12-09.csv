@@ -1,0 +1,41 @@
+﻿framework,control,title,vras_coverage,current_result,item,status,detail
+PCI DSS,1.2,Network security controls,Partly evidenced,Nothing to flag,What VRAS can show,,"VRAS reads whether the host firewall is on for each machine. It does not see network firewalls, rules or segmentation."
+PCI DSS,1.2,Network security controls,Partly evidenced,Nothing to flag,Check,Note,"No machine has reported the host firewall setting yet. VRAS reads these settings with agent 0.14.0 or newer (Linux, Windows and macOS); a missing result is not a pass."
+PCI DSS,2.2,System components configured securely,Partly evidenced,Needs attention,What VRAS can show,,"VRAS flags operating systems past end of support, keeps a software inventory and reads a short list of hardening settings (its own checks, not your configuration standard or the CIS Benchmarks)."
+PCI DSS,2.2,System components configured securely,Partly evidenced,Needs attention,Check,Attention,1 machine run an operating system that no longer gets security updates: Nadia_Liaquat (Windows 11 24H2).
+PCI DSS,2.2,System components configured securely,Partly evidenced,Needs attention,Check,Note,"3,725 installed packages (3,691 distinct programs) are listed per machine."
+PCI DSS,2.2,System components configured securely,Partly evidenced,Needs attention,Check,Note,No machine has reported system hardening settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+PCI DSS,2.2,System components configured securely,Partly evidenced,Needs attention,Check,Note,No machine has reported network service settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+PCI DSS,5.2,Malicious software prevented or detected,Partly evidenced,Nothing to flag,What VRAS can show,,"On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen."
+PCI DSS,5.2,Malicious software prevented or detected,Partly evidenced,Nothing to flag,Check,Note,No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass.
+PCI DSS,6.3.1,Security vulnerabilities identified and managed,Evidenced by VRAS,Needs attention,What VRAS can show,,"Every finding is ranked by severity (CVSS), likelihood of exploitation (EPSS), public exploits and CISA's exploited list."
+PCI DSS,6.3.1,Security vulnerabilities identified and managed,Evidenced by VRAS,Needs attention,Check,Attention,5 open findings are on CISA's list of vulnerabilities being exploited.
+PCI DSS,6.3.1,Security vulnerabilities identified and managed,Evidenced by VRAS,Needs attention,Check,Attention,750 library versions checked or listed; 32 have published advisories.
+PCI DSS,6.3.1,Security vulnerabilities identified and managed,Evidenced by VRAS,Needs attention,Check,Note,Finding history is kept from 2026-12-08; 1209 findings were already open when it began and have estimated ages.
+PCI DSS,6.3.2,Inventory of bespoke and custom software and third-party components,Partly evidenced,Needs attention,What VRAS can show,,"VRAS lists installed software and the libraries in project folders you choose, and exports a CycloneDX SBOM. It does not know which software is in scope for your card-data environment."
+PCI DSS,6.3.2,Inventory of bespoke and custom software and third-party components,Partly evidenced,Needs attention,Check,Note,"A CycloneDX software bill of materials can be downloaded from the Packages page for one machine, group or the organization."
+PCI DSS,6.3.2,Inventory of bespoke and custom software and third-party components,Partly evidenced,Needs attention,Check,Attention,750 library versions checked or listed; 32 have published advisories.
+PCI DSS,6.3.3,Known vulnerabilities fixed by patching,Partly evidenced,Nothing to flag,What VRAS can show,,"VRAS tracks open critical and high findings and their deadlines. Time is counted from when VRAS first saw a finding, not from the vendor's release date, so a patch released earlier may be older than VRAS shows."
+PCI DSS,6.3.3,Known vulnerabilities fixed by patching,Partly evidenced,Nothing to flag,Check,OK,"Remediation deadlines are 7 days (critical) and 30 days (high), within the 30 days this framework expects."
+PCI DSS,6.3.3,Known vulnerabilities fixed by patching,Partly evidenced,Nothing to flag,Check,OK,No critical or high finding is past its deadline.
+PCI DSS,6.3.3,Known vulnerabilities fixed by patching,Partly evidenced,Nothing to flag,Check,Note,"No fixes with a measured start time in this period yet, so time to fix cannot be shown."
+PCI DSS,6.3.3,Known vulnerabilities fixed by patching,Partly evidenced,Nothing to flag,Check,Note,No machine reports waiting updates yet (needs a recent agent).
+PCI DSS,6.3.3,Known vulnerabilities fixed by patching,Partly evidenced,Nothing to flag,Check,OK,No machine is waiting for a restart.
+PCI DSS,8.4.2,Multi-factor authentication into the card-data environment,Not evidenced by VRAS,Not assessed,What VRAS can show,,VRAS does not see how people sign in to your systems. Answer from your identity provider.
+PCI DSS,10.2,Audit logs capture events,Partly evidenced,Nothing to flag,What VRAS can show,,VRAS keeps an audit log of actions inside VRAS only.
+PCI DSS,10.2,Audit logs capture events,Partly evidenced,Nothing to flag,Check,OK,33 actions by 2 people were logged in this period (log kept since 2026-12-05).
+PCI DSS,10.2,Audit logs capture events,Partly evidenced,Nothing to flag,Check,Note,The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves.
+PCI DSS,11.3.1,Internal vulnerability scans,Partly evidenced,Needs attention,What VRAS can show,,"VRAS matches each machine's installed software to known vulnerabilities daily. It does not scan the network or probe services, so ask your assessor whether this satisfies the requirement."
+PCI DSS,11.3.1,Internal vulnerability scans,Partly evidenced,Needs attention,Check,Attention,1 of 2 machines reported in the last 48 hours. Silent: kali.
+PCI DSS,11.3.1,Internal vulnerability scans,Partly evidenced,Needs attention,Check,OK,No open finding is past its deadline.
+PCI DSS,11.3.1,Internal vulnerability scans,Partly evidenced,Needs attention,Check,Note,"No fixes with a measured start time in this period yet, so time to fix cannot be shown."
+PCI DSS,12.5.1,Inventory of system components in scope,Partly evidenced,Needs attention,What VRAS can show,,VRAS keeps a live inventory of enrolled machines. Groups can mark which machines are in scope; VRAS does not decide scope.
+PCI DSS,12.5.1,Inventory of system components in scope,Partly evidenced,Needs attention,Check,Attention,1 of 2 machines reported in the last 48 hours. Silent: kali.
+PCI DSS,12.5.1,Inventory of system components in scope,Partly evidenced,Needs attention,Check,Attention,Hardware and operating-system details are held for 0 of 2 machines.
+
+organization,Acme IT
+scope,all machines
+period_days,90
+generated_at,2026-12-09T08:24:53Z
+fingerprint_sha256,e1b7ac2f4cf73fb923d4b29892924c671a0564f42afd71c25f0d899c51d36594
+note,"This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such."

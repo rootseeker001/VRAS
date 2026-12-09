@@ -1,0 +1,34 @@
+﻿framework,control,title,vras_coverage,current_result,item,status,detail
+Cyber Essentials,CE-FW,Firewalls,Partly evidenced,Nothing to flag,What VRAS can show,,"VRAS reads whether the firewall built into each machine is switched on (agent 0.14.0 or newer). It does not see your router or network firewall, or any rules."
+Cyber Essentials,CE-FW,Firewalls,Partly evidenced,Nothing to flag,Check,Note,"No machine has reported the host firewall setting yet. VRAS reads these settings with agent 0.14.0 or newer (Linux, Windows and macOS); a missing result is not a pass."
+Cyber Essentials,CE-SC,Secure configuration,Partly evidenced,Needs attention,What VRAS can show,,"VRAS lists all installed software, flags operating systems the vendor no longer supports and reads a short list of hardening settings on machines running agent 0.14.0 or newer (VRAS's own plain-language checks, not a full benchmark). It does not check passwords or most settings."
+Cyber Essentials,CE-SC,Secure configuration,Partly evidenced,Needs attention,Check,Attention,1 of 2 machines reported in the last 48 hours. Silent: kali.
+Cyber Essentials,CE-SC,Secure configuration,Partly evidenced,Needs attention,Check,Note,"3,725 installed packages (3,691 distinct programs) are listed per machine."
+Cyber Essentials,CE-SC,Secure configuration,Partly evidenced,Needs attention,Check,Attention,1 machine run an operating system that no longer gets security updates: Nadia_Liaquat (Windows 11 24H2).
+Cyber Essentials,CE-SC,Secure configuration,Partly evidenced,Needs attention,Check,Note,No machine has reported system hardening settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+Cyber Essentials,CE-SC,Secure configuration,Partly evidenced,Needs attention,Check,Note,No machine has reported network service settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,What VRAS can show,,"VRAS finds known vulnerabilities per machine, sets a deadline for each, and records when each was fixed. Time is counted from when VRAS first saw the finding, which can be later than the vendor's release."
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,Attention,Remediation deadlines are 7 days (critical) and 30 days (high); this framework expects no more than 14 days.
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,OK,No critical or high finding is past its deadline.
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,Attention,5 open findings are on CISA's list of vulnerabilities being exploited.
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,Note,"No fixes with a measured start time in this period yet, so time to fix cannot be shown."
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,Attention,1 machine run an operating system that no longer gets security updates: Nadia_Liaquat (Windows 11 24H2).
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,Note,No machine reports waiting updates yet (needs a recent agent).
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,OK,No machine is waiting for a restart.
+Cyber Essentials,CE-SUM,Security update management,Evidenced by VRAS,Needs attention,Check,Note,Finding history is kept from 2026-12-08; 1209 findings were already open when it began and have estimated ages.
+Cyber Essentials,CE-UAC,User access control,Partly evidenced,Nothing to flag,What VRAS can show,,"VRAS shows who has access to VRAS itself and at what role, and reads a few account settings on machines running agent 0.14.0 or newer (guest and empty-password accounts, root login over SSH). It does not list your users."
+Cyber Essentials,CE-UAC,User access control,Partly evidenced,Nothing to flag,Check,Note,"2 people: 1 admin, 1 analyst, 0 read-only. Roles limit who can change machines, deploy or approve."
+Cyber Essentials,CE-UAC,User access control,Partly evidenced,Nothing to flag,Check,OK,1 of 2 members have admin rights.
+Cyber Essentials,CE-UAC,User access control,Partly evidenced,Nothing to flag,Check,Note,No API keys are active.
+Cyber Essentials,CE-UAC,User access control,Partly evidenced,Nothing to flag,Check,Note,"Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+Cyber Essentials,CE-UAC,User access control,Partly evidenced,Nothing to flag,Check,Note,No machine has reported account settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+Cyber Essentials,CE-UAC,User access control,Partly evidenced,Nothing to flag,Check,Note,No machine has reported remote access settings yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass.
+Cyber Essentials,CE-MP,Malware protection,Partly evidenced,Nothing to flag,What VRAS can show,,"On Windows VRAS reads whether Microsoft Defender protection is on and its definitions are recent; on macOS whether Gatekeeper is on. It does not see other anti-malware products, and has no check on Linux."
+Cyber Essentials,CE-MP,Malware protection,Partly evidenced,Nothing to flag,Check,Note,No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass.
+
+organization,Acme IT
+scope,all machines
+period_days,90
+generated_at,2026-12-09T08:24:38Z
+fingerprint_sha256,badede180fbafdfde6e01fa927b97d854bd384a95c6fb7e56741313a8315ce96
+note,"This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such."
