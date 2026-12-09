@@ -4175,8 +4175,8 @@ paths:
       tags:
       - MSP partner
       summary: Set Branding
-      description: Name, accent colour and the optional hiding of the "Powered by VRAS" credit. Empty
-        values clear a field.
+      description: Name, accent colour and the optional hiding of the "Powered by VRAS" credit. All three
+        fields are required; send null or "" to clear one.
       operationId: set_branding_api_v1_partner_branding_put
       requestBody:
         content:
@@ -8737,9 +8737,16 @@ components:
         hide_vras_credit:
           type: boolean
           title: Hide Vras Credit
-          default: false
       type: object
+      required:
+      - brand_name
+      - brand_color
+      - hide_vras_credit
       title: PartnerBrandingUpdate
+      description: 'All three fields are required: this call replaces the whole look, so a body that leaves
+        one out (or is empty)
+
+        is refused instead of silently clearing it. Send null (or "") to clear a field on purpose.'
     PartnerClient:
       properties:
         id:

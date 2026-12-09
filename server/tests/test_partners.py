@@ -149,7 +149,7 @@ async def test_staff_roles_limit_what_they_can_do(client, db, auth_users):
     assert (await client.get(f"{API}/partner", headers=viewer.h)).status_code == 200
     assert (await client.post(f"{API}/partner/clients", json={"name": "X"}, headers=viewer.h)).status_code == 403
     assert (await client.post(f"{API}/partner/staff", json={"email": "a@b.co"}, headers=viewer.h)).status_code == 403
-    assert (await client.put(f"{API}/partner/branding", json={}, headers=viewer.h)).status_code == 403
+    assert (await client.put(f"{API}/partner/branding", json={"brand_name": None, "brand_color": None, "hide_vras_credit": False}, headers=viewer.h)).status_code == 403
     # a viewer is a viewer inside every client as well
     roles = {o["id"]: o["role"] for o in (await client.get(f"{API}/me", headers=viewer.h)).json()["orgs"]}
     assert roles[a] == "viewer"
@@ -353,8 +353,13 @@ async def test_branding_settings_and_logo(client, db, auth_users):
     assert r.status_code == 200
     assert r.json()["brand_name"] == "Acme IT" and r.json()["brand_color"] == "#1d4ed8" and r.json()["hide_vras_credit"] is True
     for bad in ("red", "#12345", "#gggggg", "1d4ed8"):
-        assert (await client.put(f"{API}/partner/branding", json={"brand_color": bad}, headers=boss.h)).status_code == 400
-    assert (await client.put(f"{API}/partner/branding", json={"brand_name": "x" * 61}, headers=boss.h)).status_code == 422
+        assert (await client.put(f"{API}/partner/branding", json={"brand_name": None, "brand_color": bad, "hide_vras_credit": False}, headers=boss.h)).status_code == 400
+    assert (await client.put(f"{API}/partner/branding", json={"brand_name": "x" * 61, "brand_color": None, "hide_vras_credit": False}, headers=boss.h)).status_code == 422
+    # a body that leaves a field out (or is empty) is refused, so a partial call can never wipe the look
+    before = (await client.get(f"{API}/partner/branding", headers=boss.h)).json()
+    for partial in ({}, {"brand_name": "Only a name"}, {"hide_vras_credit": False}, {"brand_name": None, "brand_color": None}):
+        assert (await client.put(f"{API}/partner/branding", json=partial, headers=boss.h)).status_code == 422
+    assert (await client.get(f"{API}/partner/branding", headers=boss.h)).json() == before
 
     big = png(2000, 900)
     r = await client.post(f"{API}/partner/logo", content=big, headers={**boss.h, "Content-Type": "image/png"})
@@ -384,7 +389,7 @@ async def test_branding_settings_and_logo(client, db, auth_users):
     r = await client.delete(f"{API}/partner/logo", headers=boss.h)
     assert r.status_code == 200 and r.json()["logo_data_url"] is None
     # clearing the fields empties the look completely
-    await client.put(f"{API}/partner/branding", json={}, headers=boss.h)
+    await client.put(f"{API}/partner/branding", json={"brand_name": None, "brand_color": None, "hide_vras_credit": False}, headers=boss.h)
     b = (await client.get(f"{API}/branding", headers=as_org(boss, a))).json()
     assert b["brand_name"] is None and b["brand_color"] is None and b["hide_vras_credit"] is False
 
@@ -408,7 +413,7 @@ async def test_branding_for_org_is_empty_until_something_is_set(client, db, auth
     a = await new_client(client, boss, "Client A")
     async with db.connect() as conn:
         assert await partners.branding_for_org(conn, a) is None
-    await client.put(f"{API}/partner/branding", json={"hide_vras_credit": True}, headers=boss.h)
+    await client.put(f"{API}/partner/branding", json={"brand_name": None, "brand_color": None, "hide_vras_credit": True}, headers=boss.h)
     async with db.connect() as conn:
         br = await partners.branding_for_org(conn, a)
     assert br is not None and br.hide_credit is True and br.display_name == "SecureOps MSP" and br.accent == partners.DEFAULT_COLOR
@@ -463,7 +468,7 @@ async def test_insurer_pdf_carries_the_partner_look_but_not_the_signature(client
     _, boss, _ = await make_partner(client, db)
     a = await new_client(client, boss, "Client A")
     h = as_org(boss, a)
-    await client.put(f"{API}/partner/branding", json={"brand_name": "Acme IT", "hide_vras_credit": True}, headers=boss.h)
+    await client.put(f"{API}/partner/branding", json={"brand_name": "Acme IT", "brand_color": None, "hide_vras_credit": True}, headers=boss.h)
     r = await client.get(f"{API}/insurer-pack/pdf", headers=h)
     assert r.status_code == 200
     assert b"Acme IT insurer evidence summary" in r.content and b"Powered by VRAS" not in r.content
@@ -509,7 +514,7 @@ async def test_saved_report_email_uses_the_partner_look_end_to_end(client, db, a
     monkeypatch.setattr(report_schedules, "email_configured", lambda s: True)
     _, boss, _ = await make_partner(client, db)
     a = await new_client(client, boss, "Client A")
-    await client.put(f"{API}/partner/branding", json={"brand_name": "Acme IT", "hide_vras_credit": True}, headers=boss.h)
+    await client.put(f"{API}/partner/branding", json={"brand_name": "Acme IT", "brand_color": None, "hide_vras_credit": True}, headers=boss.h)
     member = await add_member(db, a, "viewer", email="reader@client.example")
     h = as_org(boss, a)
     r = await client.post(

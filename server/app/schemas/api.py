@@ -1700,9 +1700,12 @@ class PartnerBranding(BaseModel):
 
 
 class PartnerBrandingUpdate(BaseModel):
-    brand_name: str | None = Field(default=None, max_length=60)
-    brand_color: str | None = Field(default=None, max_length=7)
-    hide_vras_credit: bool = False
+    """All three fields are required: this call replaces the whole look, so a body that leaves one out (or is empty)
+    is refused instead of silently clearing it. Send null (or "") to clear a field on purpose."""
+
+    brand_name: str | None = Field(max_length=60)
+    brand_color: str | None = Field(max_length=7)
+    hide_vras_credit: bool
 
 
 class PartnerLogItem(BaseModel):

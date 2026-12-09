@@ -181,7 +181,7 @@ async def set_branding(
     p: PartnerCtx = Depends(require_partner_role("admin")),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> PartnerBranding:
-    """Name, accent colour and the optional hiding of the "Powered by VRAS" credit. Empty values clear a field."""
+    """Name, accent colour and the optional hiding of the "Powered by VRAS" credit. All three fields are required; send null or "" to clear one."""
     name = (body.brand_name or "").strip() or None
     color = partners.clean_color(body.brand_color)
     await conn.execute(
