@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.config import get_settings
 from app.db import get_conn
-from app.deps import OrgCtx, UserCtx, current_user, require_role
+from app.deps import OrgCtx, UserCtx, current_user, higher_role, require_role
 from app.errors import ApiError
 from app.schemas.api import MeResponse, OrgCreate, OrgOut, OrgTokenCreated, PartnerRef, PendingInvite
 from app.services import audit, partners
@@ -29,11 +29,13 @@ def make_slug(name: str) -> str:
 async def _orgs_for(conn: AsyncConnection, user_id) -> list[OrgOut]:
     rows = await conn.execute(
         text(
-            """SELECT o.id, o.name, o.slug, o.plan, m.role, false AS via_partner, m.joined_at AS sort_at
+            """SELECT o.id, o.name, o.slug, o.plan, m.role, pm.role AS partner_role, false AS via_partner,
+                      m.joined_at AS sort_at
                FROM org_members m JOIN organizations o ON o.id = m.org_id
+               LEFT JOIN partner_members pm ON pm.partner_id = o.partner_id AND pm.user_id = m.user_id
                WHERE m.user_id = :u
                UNION ALL
-               SELECT o.id, o.name, o.slug, o.plan, pm.role, true, o.created_at
+               SELECT o.id, o.name, o.slug, o.plan, pm.role, NULL, true, o.created_at
                FROM partner_members pm JOIN organizations o ON o.partner_id = pm.partner_id
                WHERE pm.user_id = :u
                  AND NOT EXISTS (SELECT 1 FROM org_members x WHERE x.org_id = o.id AND x.user_id = :u)
@@ -41,7 +43,14 @@ async def _orgs_for(conn: AsyncConnection, user_id) -> list[OrgOut]:
         ),
         {"u": user_id},
     )
-    return [OrgOut(id=r.id, name=r.name, slug=r.slug, plan=r.plan, role=r.role, via_partner=r.via_partner) for r in rows]
+    out = []
+    for r in rows:
+        role, via = r.role, r.via_partner
+        # A direct member who is also staff of the client's partner keeps the higher role.
+        if r.partner_role is not None and higher_role(role, r.partner_role) != role:
+            role, via = r.partner_role, True
+        out.append(OrgOut(id=r.id, name=r.name, slug=r.slug, plan=r.plan, role=role, via_partner=via))
+    return out
 
 
 @router.get("/me", response_model=MeResponse)

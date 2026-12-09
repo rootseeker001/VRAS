@@ -168,6 +168,38 @@ async def test_staff_roles_limit_what_they_can_do(client, db, auth_users):
     assert (await client.get(f"{API}/org", headers=as_org(viewer, a))).status_code == 403
 
 
+async def test_a_direct_membership_never_lowers_the_partner_role(client, db, auth_users):
+    _, boss, _ = await make_partner(client, db)
+    a = await new_client(client, boss, "Client A")
+    # the same person was also made an analyst of that client directly (for example invited by the client earlier)
+    async with db.begin() as conn:
+        await conn.execute(
+            text("INSERT INTO org_members (org_id, user_id, role, email) VALUES (:o, :u, 'analyst', :e)"),
+            {"o": a, "u": boss.id, "e": "boss@msp.example"},
+        )
+    orgs = (await client.get(f"{API}/me", headers=boss.h)).json()["orgs"]
+    assert [(o["id"], o["role"], o["via_partner"]) for o in orgs] == [(a, "admin", True)]
+    for headers in (boss.h, as_org(boss, a)):  # with and without naming the client
+        assert (await client.post(f"{API}/org/tokens", headers=headers)).status_code == 201  # admin only
+
+    # the other way round: partner viewer, direct admin of the client: the direct admin role stays
+    viewer = await signed_up(db, "junior@msp.example")
+    await client.post(f"{API}/partner/staff", json={"email": "junior@msp.example", "role": "viewer"}, headers=boss.h)
+    async with db.begin() as conn:
+        await conn.execute(
+            text("INSERT INTO org_members (org_id, user_id, role, email) VALUES (:o, :u, 'admin', :e)"),
+            {"o": a, "u": viewer.id, "e": "junior@msp.example"},
+        )
+    orgs = (await client.get(f"{API}/me", headers=viewer.h)).json()["orgs"]
+    assert [(o["role"], o["via_partner"]) for o in orgs] == [("admin", False)]
+    assert (await client.post(f"{API}/org/tokens", headers=as_org(viewer, a))).status_code == 201
+
+    # a member of a client that has no partner is untouched
+    solo = await onboard(client, "Solo Org")
+    orgs = (await client.get(f"{API}/me", headers=solo.h)).json()["orgs"]
+    assert orgs[0]["role"] == "admin" and orgs[0]["via_partner"] is False
+
+
 async def test_adding_staff_needs_an_existing_account_and_one_partner_per_person(client, db, auth_users):
     _, boss, _ = await make_partner(client, db)
     r = await client.post(f"{API}/partner/staff", json={"email": "nobody@msp.example", "role": "viewer"}, headers=boss.h)

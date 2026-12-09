@@ -20,6 +20,11 @@ bearer = HTTPBearer(auto_error=False)
 ROLE_RANK = {"viewer": 1, "analyst": 2, "admin": 3}
 
 
+def higher_role(a: str, b: str) -> str:
+    """The more powerful of two roles."""
+    return a if ROLE_RANK.get(a, 0) >= ROLE_RANK.get(b, 0) else b
+
+
 @dataclass(frozen=True)
 class AgentCtx:
     agent_id: UUID
@@ -212,6 +217,20 @@ async def current_org(
             raise ApiError(400, "BAD_ORG_ID", "X-Org-Id must be a UUID") from exc
         sql += " AND m.org_id = :o"
     row = (await conn.execute(text(sql + " ORDER BY m.joined_at LIMIT 1"), params)).first()
+    role = row.role if row is not None else None
+    if row is not None:
+        # A partner's staff member who also has a direct role in a client keeps the higher of the two.
+        prow = (
+            await conn.execute(
+                text(
+                    "SELECT pm.role FROM partner_members pm JOIN organizations o ON o.partner_id = pm.partner_id"
+                    " WHERE pm.user_id = :u AND o.id = :o"
+                ),
+                {"u": user.user_id, "o": row.org_id},
+            )
+        ).first()
+        if prow is not None:
+            role = higher_role(role, prow.role)
     if row is None:
         # Staff of an MSP partner reach every client organization of that partner at their partner role.
         psql = (
@@ -221,11 +240,12 @@ async def current_org(
         if "o" in params:
             psql += " AND o.id = :o"
         row = (await conn.execute(text(psql + " ORDER BY o.name LIMIT 1"), dict(params))).first()
+        role = row.role if row is not None else None
     if row is None:
         raise ApiError(403, "NO_ORG", "You do not belong to an organization yet")
     if row.suspended_at is not None:
         raise ApiError(403, "ORG_SUSPENDED", "This organization is suspended. Contact the VRAS owner.")
-    return OrgCtx(user_id=user.user_id, org_id=row.org_id, role=row.role, email=user.email)
+    return OrgCtx(user_id=user.user_id, org_id=row.org_id, role=role, email=user.email)
 
 
 async def platform_admin(
