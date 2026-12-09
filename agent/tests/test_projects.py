@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -269,7 +270,8 @@ def test_scan_paths_add_list_remove_clear(tmp_path, monkeypatch, capsys):
     assert config.load(path).scan_paths == [str(b.resolve())]
     assert main("clear") == 0
     assert config.load(path).scan_paths == []
-    assert oct(path.stat().st_mode & 0o777) == "0o600"
+    if sys.platform != "win32":  # Windows has no POSIX permission bits
+        assert oct(path.stat().st_mode & 0o777) == "0o600"
 
 
 def test_scan_paths_refuses_bad_input_and_needs_privilege(tmp_path, monkeypatch):

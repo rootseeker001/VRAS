@@ -221,7 +221,13 @@ def test_windows_collect_still_reports_when_powershell_fails(monkeypatch):
 
 
 def test_windows_registry_reader_is_harmless_off_windows():
-    assert win_hw._registry() == {}  # no winreg module here: returns nothing instead of crashing
+    import sys
+
+    result = win_hw._registry()
+    if sys.platform == "win32":
+        assert isinstance(result, dict)  # winreg exists: real values, never a crash
+    else:
+        assert result == {}  # no winreg module here: returns nothing instead of crashing
 
 
 # ---------- runner and client ----------
