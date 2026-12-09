@@ -10,6 +10,7 @@
 |---|---|---|
 | Dashboard spins for ~30 s, then works | Render free plan woke up | Normal. Starter plan removes it |
 | Dashboard shows "Network error" everywhere | API down or `CORS_ORIGINS` wrong | Open `/health`; check Render logs; check `CORS_ORIGINS` equals the dashboard URL exactly (no trailing slash) |
+| One kind of **Save** button says "Cannot reach the server" while pages still load | The browser blocked the request before it left (CORS): the HTTP method is missing from `allow_methods` in `app/main.py`. PUT was missing until 9k (branding, deadlines, groups, maintenance windows, policies, scripts, catalog, saved reports) | Render log shows `OPTIONS ... 400 Bad Request` for that path. Add the method; `tests/test_cors.py` reads the dashboard's `api.ts` and fails when it uses a method the server does not allow |
 | Everything returns 401 after a while | Supabase JWT secret/URL env changed | Check `SUPABASE_URL` and JWT settings in Render match the Supabase project |
 | 429 "Too many requests" | Per-IP throttle (30 failed logins / 5 min, 60 registrations / 10 min) | Wait for `Retry-After` seconds, or raise `RATE_LIMIT_*` env vars |
 | Agent says `HTTP 401 Invalid or revoked agent token` | Machine was deleted in dashboard | Create a new install token and reinstall the agent |
