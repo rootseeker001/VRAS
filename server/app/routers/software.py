@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.db import get_conn
-from app.deps import OrgCtx, current_org
+from app.deps import OrgCtx, current_org, require_export
 from app.routers.dashboard import _like_pattern
 from app.schemas.api import (
     SoftwareExport,
@@ -180,7 +180,7 @@ async def export_software(
     install_source: str | None = Query(default=None, pattern=_SOURCES),
     agent_id: UUID | None = None,
     group_id: UUID | None = None,
-    org: OrgCtx = Depends(current_org),
+    org: OrgCtx = Depends(require_export),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> SoftwareExport:
     """One row per machine and program, for a CSV file (same filters as the list)."""

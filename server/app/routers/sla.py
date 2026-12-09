@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.db import get_conn
-from app.deps import OrgCtx, current_org, require_role
+from app.deps import OrgCtx, current_org, require_export, require_role
 from app.errors import ApiError
 from app.schemas.api import RemediationExport, RemediationReport, SlaPolicyIn, SlaPolicyOut
 from app.services import audit, sla
@@ -72,7 +72,7 @@ async def remediation(
 async def remediation_export(
     days: int = Query(default=90, ge=7, le=400),
     group_id: UUID | None = None,
-    org: OrgCtx = Depends(current_org),
+    org: OrgCtx = Depends(require_export),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> RemediationExport:
     """One row per finding open now or closed in the period, for a CSV file."""

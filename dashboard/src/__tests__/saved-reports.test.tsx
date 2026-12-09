@@ -199,7 +199,18 @@ describe("Saved reports page", () => {
     await screen.findByText("Weekly vulnerabilities");
     for (const t of ["New saved report", "Edit", "Delete", "Send now"])
       expect(screen.queryByText(t)).not.toBeInTheDocument();
+    // a viewer reads the list but cannot take the data away
+    expect(screen.queryByText("Download")).not.toBeInTheDocument();
+    expect(screen.queryByText("Download CSV")).not.toBeInTheDocument();
+  });
+
+  it("lets an analyst download but not change anything", async () => {
+    role = "analyst";
+    show();
+    await screen.findByText("Weekly vulnerabilities");
     expect(screen.getByText("Download")).toBeInTheDocument();
+    expect(screen.getByText("Download CSV")).toBeInTheDocument();
+    expect(screen.queryByText("New saved report")).not.toBeInTheDocument();
   });
 
   it("checks the form before saving, then saves what was chosen", async () => {

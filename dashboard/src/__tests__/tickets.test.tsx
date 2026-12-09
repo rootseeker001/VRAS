@@ -87,20 +87,14 @@ beforeEach(() => {
 });
 
 describe("Create ticket menu", () => {
-  it("copies the ticket text for anyone, including viewers", async () => {
-    role = "viewer";
+  it("copies the ticket text, but only analysts and admins get this far", async () => {
+    role = "analyst";
     wrap(<TicketMenu actionKey="abc" groupId="g1" />);
     fireEvent.click(screen.getByRole("button", { name: "Copy as text" }));
     await waitFor(() => expect(copyText).toHaveBeenCalled());
     expect(ticketText).toHaveBeenCalledWith("abc", "g1");
     expect(copyText.mock.calls[0][0]).toBe("T [HIGH]\n\nBody **x**");
     expect(await screen.findByText(/Ticket text copied/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Send to/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/Analysts and admins can send/),
-    ).toBeInTheDocument();
   });
 
   it("builds a mailto link from the short text", () => {

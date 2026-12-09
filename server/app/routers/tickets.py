@@ -173,7 +173,7 @@ async def _org_name(conn: AsyncConnection, org_id: UUID) -> str:
 async def ticket_text(
     key: str,
     group_id: UUID | None = Query(default=None),
-    org: OrgCtx = Depends(current_org),
+    org: OrgCtx = Depends(require_role("analyst")),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
     settings: Settings = Depends(get_settings),
 ) -> TicketTextOut:

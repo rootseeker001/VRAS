@@ -15,7 +15,7 @@ If **Continue with Google** or **Continue with GitHub** is shown on the sign-in 
 ## 3. Read the Risks page
 - Each row is one vulnerability (CVE) on one machine; `#` is just a row number.
 - **Score 0-100** combines severity (CVSS), how likely it is to be exploited soon (EPSS) and whether a public exploit exists. 80+ is Critical, 60+ High, 30+ Medium.
-- Filter by severity, status, machine, or **OS family** (Windows, Linux, Debian-based, Ubuntu, Kali, Red Hat, macOS). Export the filtered list as CSV.
+- Filter by severity, status, machine, or **OS family** (Windows, Linux, Debian-based, Ubuntu, Kali, Red Hat, macOS). Analysts and admins can export the filtered list as CSV; viewers can read the page but not download it.
 - Software from the same source package (for example the several `libssl` packages from OpenSSL) is shown once.
 - Fixes your Linux vendor already backported are not reported as vulnerable. This covers Debian, Ubuntu and Kali, and the Red Hat family (RHEL, AlmaLinux, Rocky Linux and CentOS Stream, version 8 and newer, from the free AlmaLinux and Rocky security errata). Older systems (for example CentOS 7), Oracle Linux, Amazon Linux, Fedora and SUSE are not covered yet: for those, VRAS compares the upstream version number only, so a patched machine can still be listed. On a Red Hat family machine the **How to fix** version is the build your vendor shipped the fix in (for example `1:3.0.7-28.el9_4`; the leading `1:` is the package epoch and can be ignored).
 - Click a row to see **How to fix**: the version to update to (when known), a command you can copy for that package type (apt, dnf, pip, npm or winget) and a link to the advisory. Read a command before you run it. A version marked as the project's own release may be numbered differently by your vendor; if no version is shown, install the newest update your vendor offers.
@@ -27,14 +27,14 @@ The **Actions** page turns the long list into a short one: each card is one upda
 - **No fix released yet** lists packages where your vendor has not published an update. Nothing to install today; check again later or reduce exposure.
 - The same top three appear on the Overview page under **Fix this first**.
 - **How to do this safely** (under each card) opens guidance written for that update: what to do before you start, the steps (with commands you can copy), what could break, how to check it worked, and how to go back. VRAS writes it from its own rules about the kind of package (a kernel, an encryption library, a web server, a database, a browser and so on), so it can tell you when a service or the machine needs a restart. It does not know your setup: for anything important read the vendor's notes and try one machine first.
-- **Create ticket** (under each card) turns the update into a ticket: title, severity, CISA deadline, machines, CVEs and the command to run. **Copy as text** and **E-mail** work for everyone. Analysts and admins also see **Send to ...** buttons for the destinations an admin set up under Alerts (see *Ticket destinations*). VRAS does not check whether a ticket for the same update already exists.
+- **Create ticket** (under each card) turns the update into a ticket: title, severity, CISA deadline, machines, CVEs and the command to run. Only analysts and admins see **Create ticket**: **Copy as text**, **E-mail** and **Send to ...** buttons for the destinations an admin set up under Alerts (see *Ticket destinations*). Viewers read the Actions page but do not hand tickets off. VRAS does not check whether a ticket for the same update already exists.
 
 ## 3c. Find software (Software page)
 The **Software** page lists everything installed on your machines, one row per program and version, with how many machines have it and how many open findings it has.
 - Type what you are looking for in **Search**: a program, a version, or both ("openssl 3.0.2"). Every word must match.
 - Filter by operating system, kind (Linux packages, Python, Windows programs...) or one machine.
 - Click a row to see which machines have exactly that version.
-- **Export CSV** gives one line per machine and program, using the same filters.
+- **Export CSV** (analysts and admins) gives one line per machine and program, using the same filters.
 
 ## 3d. Groups
 Groups let you look at part of your fleet at a time: Production, one customer, the laptops, a test lab.
@@ -155,7 +155,7 @@ Off by default: a machine only accepts requests from VRAS after someone on that 
 ## 5. Manage machines (admins)
 - **Rename** gives a machine a friendly name shown everywhere.
 - **Delete** removes the machine and its findings; its agent stops working.
-- Roles: *viewer* reads, *analyst* resolves findings, *admin* manages machines, install tokens, people and settings.
+- Roles: *viewer* reads the screens (no downloads, CSV exports or ticket hand-off), *analyst* also resolves findings and downloads or exports data, *admin* manages machines, install tokens, people and settings.
 
 ## 6. Alerts
 On the **Alerts** page create a rule such as "email me when a CRITICAL appears". Emails are sent only if the operator has configured the email key; otherwise alerts are still recorded in the log on that page.
@@ -200,11 +200,11 @@ The Remediation speed section on the Report page shows how fast findings get fix
 - It lists how many open findings are past their deadline and the ones furthest past, how many were fixed in the chosen period (30, 90, 180 or 365 days), the middle time to fix, the time within which nine in ten were fixed, and the share fixed on time. A week-by-week list shows new against fixed findings.
 - **Only fixes count as fixes**: software updated or removed, or a finding someone marked resolved. False positives and findings that disappeared because the vulnerability data changed are listed apart.
 - **Early figures are small and partly estimated.** VRAS records history from phase 8c on. Findings that were already open then show "at least N days" and are left out of time-to-fix, because their true age is longer.
-- **Export CSV** gives one row per finding (open now or closed in the period) with its deadline and whether it was fixed on time or late, for spreadsheets or auditors.
+- **Export CSV** (analysts and admins) gives one row per finding (open now or closed in the period) with its deadline and whether it was fixed on time or late, for spreadsheets or auditors.
 
 ## 8b. Saved reports
 The **Saved reports** page turns your data into spreadsheets, and can e-mail them to your team on a schedule.
-- **Download a report now**: choose the report, optionally a group, and press **Download CSV**. The six reports are *Open vulnerabilities* (one row per finding, with the fixed version and whether CISA says it is being exploited), *Machines and their open findings*, *Installed software*, and *Remediation deadlines and time to fix* (one row per finding with its deadline and whether it was fixed on time), *Hardware and end-of-support* (one row per machine: model, serial number, processor, memory, disk space, uptime, restart needed and the vendor support date), and *Missing updates* (one row per waiting update per machine, security first, with the findings it clears). Files open in Excel or Google Sheets and hold up to 20,000 rows.
+- **Download a report now** (analysts and admins; viewers can read the list of saved reports but not download): choose the report, optionally a group, and press **Download CSV**. The six reports are *Open vulnerabilities* (one row per finding, with the fixed version and whether CISA says it is being exploited), *Machines and their open findings*, *Installed software*, and *Remediation deadlines and time to fix* (one row per finding with its deadline and whether it was fixed on time), *Hardware and end-of-support* (one row per machine: model, serial number, processor, memory, disk space, uptime, restart needed and the vendor support date), and *Missing updates* (one row per waiting update per machine, security first, with the findings it clears). Files open in Excel or Google Sheets and hold up to 20,000 rows.
 - **Save a report** (admins): press **New saved report**, name it, choose what goes in it, and choose to e-mail it every day, week or month. Pick the people to send it to from your team (invite others under Settings, Team first). The e-mail goes out in the morning UTC (09:30 in Pakistan) with the file attached. Choose *Never* to keep it saved just for one-click download.
 - **Send now** e-mails a saved report immediately. **Edit** changes it; untick *Active* to pause the e-mails. If an e-mail could not be sent, the reason is shown on the report and VRAS tries again at the next daily run.
 - Someone who is removed from your team stops receiving reports. Deleting a group also deletes the saved reports that were limited to it.

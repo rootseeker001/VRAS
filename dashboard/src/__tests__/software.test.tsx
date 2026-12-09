@@ -33,9 +33,10 @@ const softwareExport = vi.fn(async () => ({
   truncated: true,
 }));
 const downloaded: unknown[] = [];
+let role = "analyst";
 
 vi.mock("../auth/AuthProvider", () => ({
-  useAuth: () => ({ org: { id: "o1", name: "Acme", role: "viewer" } }),
+  useAuth: () => ({ org: { id: "o1", name: "Acme", role } }),
 }));
 vi.mock("../lib/api", () => ({
   api: {
@@ -66,6 +67,7 @@ function show(url = "/software") {
 }
 
 beforeEach(() => {
+  role = "analyst";
   vi.clearAllMocks();
   downloaded.length = 0;
   page = {
@@ -134,6 +136,15 @@ describe("Software page", () => {
       "dpkg",
       "",
     );
+  });
+
+  it("does not offer the CSV export to a viewer", async () => {
+    role = "viewer";
+    show();
+    await screen.findByText("openssl");
+    expect(
+      screen.queryByRole("button", { name: "Export CSV" }),
+    ).not.toBeInTheDocument();
   });
 
   it("exports a CSV and says when it was cut short", async () => {

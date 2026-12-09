@@ -200,13 +200,15 @@ export function Risks() {
         title="Risks"
         subtitle="Findings are ranked by risk score: CVSS severity, exploit likelihood (EPSS) and public exploits combined."
         actions={
-          <button
-            className="btn-secondary"
-            onClick={() => void exportCsv()}
-            disabled={exporting || !data || data.total === 0}
-          >
-            {exporting ? "Exporting…" : "Export CSV"}
-          </button>
+          canEdit ? (
+            <button
+              className="btn-secondary"
+              onClick={() => void exportCsv()}
+              disabled={exporting || !data || data.total === 0}
+            >
+              {exporting ? "Exporting…" : "Export CSV"}
+            </button>
+          ) : undefined
         }
       />
 

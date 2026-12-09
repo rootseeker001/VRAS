@@ -16,6 +16,7 @@ import {
 } from "../components/ui";
 import { api } from "../lib/api";
 import {
+  atLeast,
   downloadCsv,
   machineDetail,
   machineLabels,
@@ -188,13 +189,15 @@ export function Software() {
         title="Software"
         subtitle="Everything installed on your machines. Search for a program or a version to see where it is."
         actions={
-          <button
-            className="btn-secondary"
-            onClick={() => void exportCsv()}
-            disabled={exporting || !data || data.total === 0}
-          >
-            {exporting ? "Exporting…" : "Export CSV"}
-          </button>
+          atLeast(org?.role, "analyst") ? (
+            <button
+              className="btn-secondary"
+              onClick={() => void exportCsv()}
+              disabled={exporting || !data || data.total === 0}
+            >
+              {exporting ? "Exporting…" : "Export CSV"}
+            </button>
+          ) : undefined
         }
       />
       {exportNote && (

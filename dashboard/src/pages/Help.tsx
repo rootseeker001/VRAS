@@ -174,7 +174,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "People and roles",
     body: [
       "Under Settings, Team, admins can invite colleagues by e-mail, change roles and remove people. The invited person signs up or signs in with that same e-mail address and accepts the invitation. An organization always keeps at least one admin.",
-      "Viewers can look but not change anything; analysts can also change finding status; admins can also manage machines, people and settings.",
+      "Viewers can look but not change anything, and cannot download or export (no CSV, report download or ticket hand-off); analysts can also change finding status, download and export; admins can also manage machines, people and settings.",
     ],
   },
   {

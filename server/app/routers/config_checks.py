@@ -11,7 +11,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.db import get_conn
-from app.deps import OrgCtx, current_org
+from app.deps import OrgCtx, current_org, require_export
 from app.schemas.api import ConfigCheckDetailOut, ConfigMachineOut, ConfigOverviewOut
 from app.services import config_checks
 
@@ -33,7 +33,7 @@ async def overview(
 async def export(
     group_id: UUID | None = None,
     os_type: Literal["linux", "windows", "macos"] | None = None,
-    org: OrgCtx = Depends(current_org),
+    org: OrgCtx = Depends(require_export),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> Response:
     """Every result, one row per machine and check, with the fix for each failure."""

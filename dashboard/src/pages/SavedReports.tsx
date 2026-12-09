@@ -342,11 +342,13 @@ function ReportForm({
 function ReportCard({
   r,
   isAdmin,
+  canDownload,
   onEdit,
   onDelete,
 }: {
   r: SavedReport;
   isAdmin: boolean;
+  canDownload: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -406,13 +408,15 @@ function ReportCard({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            className="btn-secondary"
-            disabled={get.isPending}
-            onClick={() => get.mutate()}
-          >
-            Download
-          </button>
+          {canDownload && (
+            <button
+              className="btn-secondary"
+              disabled={get.isPending}
+              onClick={() => get.mutate()}
+            >
+              Download
+            </button>
+          )}
           {isAdmin && r.recipients.length > 0 && (
             <button
               className="btn-secondary"
@@ -482,7 +486,7 @@ export function SavedReports() {
           ) : undefined
         }
       />
-      <DownloadNow />
+      {atLeast(org?.role, "analyst") && <DownloadNow />}
       <h2 className="mb-2 text-base font-semibold">Your saved reports</h2>
       {list.isLoading && <Spinner />}
       {list.error && (
@@ -501,6 +505,7 @@ export function SavedReports() {
             key={r.id}
             r={r}
             isAdmin={isAdmin}
+            canDownload={atLeast(org?.role, "analyst")}
             onEdit={() => setEditing(r)}
             onDelete={() => setRemoving(r)}
           />

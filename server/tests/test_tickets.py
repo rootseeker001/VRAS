@@ -317,7 +317,9 @@ async def test_the_text_comes_from_the_current_action_and_a_gone_action_is_a_404
     gone = await call(client, admin, "GET", "/actions/deadbeef0000/ticket", 404)
     assert gone["code"] == "ACTION_NOT_FOUND"
     viewer = await add_member(db, admin.org_id, "viewer")
-    await call(client, viewer, "GET", f"/actions/{a['key']}/ticket", 200)  # reading is open to every member
+    await call(client, viewer, "GET", f"/actions/{a['key']}/ticket", 403)  # a viewer reads the screen, not the hand-off
+    analyst = await add_member(db, admin.org_id, "analyst")
+    await call(client, analyst, "GET", f"/actions/{a['key']}/ticket", 200)
 
 
 async def test_the_ticket_lists_the_machines_of_the_group_the_page_was_filtered_to(client, db):

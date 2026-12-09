@@ -105,10 +105,12 @@ def test_csv_cells_are_escaped_and_typed():
     assert row == ["'-1+1", "yes", "", "3.1", 'say "hi", ok']
 
 
-async def test_everyone_in_the_organization_can_download_but_not_other_organizations(client, db):
+async def test_analysts_can_download_but_viewers_and_other_organizations_cannot(client, db):
     admin, *_ = await fleet(client, db)
     viewer = await add_member(db, admin.org_id, "viewer", "v@example.com")
-    assert len(rows_of(await client.get(f"{API}/reports/download?report_type=software", headers=viewer.h))) == 4
+    analyst = await add_member(db, admin.org_id, "analyst", "a@example.com")
+    assert (await client.get(f"{API}/reports/download?report_type=software", headers=viewer.h)).status_code == 403
+    assert len(rows_of(await client.get(f"{API}/reports/download?report_type=software", headers=analyst.h))) == 4
     other = await onboard(client, "Other")
     assert len(rows_of(await client.get(f"{API}/reports/download?report_type=software", headers=other.h))) == 1  # header only
     bad = await client.get(f"{API}/reports/download?report_type=secrets", headers=admin.h)

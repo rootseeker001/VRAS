@@ -289,6 +289,15 @@ def require_partner_role(minimum: str):
     return _check
 
 
+async def require_export(org: OrgCtx = Depends(current_org)) -> OrgCtx:
+    """Downloading a file (CSV export, report download) needs the analyst role. A viewer can read the screens but not take
+    the data away. A read-only API key is the exception: an admin made it on purpose for scripts, and it can only reach
+    the few routes in API_KEY_ROUTES."""
+    if org.api_key_id is None and ROLE_RANK.get(org.role, 0) < ROLE_RANK["analyst"]:
+        raise ApiError(403, "FORBIDDEN", "Downloading exports needs the 'analyst' role or higher")
+    return org
+
+
 def require_role(minimum: str):
     """Dependency factory: require at least this role (viewer < analyst < admin)."""
 

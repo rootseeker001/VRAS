@@ -48,9 +48,10 @@ const nofix: Action = {
   worst_severity: "HIGH",
 };
 let data: ActionsResponse;
+let role = "viewer";
 
 vi.mock("../auth/AuthProvider", () => ({
-  useAuth: () => ({ org: { id: "o1", name: "Acme", role: "viewer" } }),
+  useAuth: () => ({ org: { id: "o1", name: "Acme", role } }),
 }));
 vi.mock("../lib/api", () => ({
   api: { actions: vi.fn(async () => data) },
@@ -60,7 +61,7 @@ import { Actions } from "../pages/Actions";
 
 function show() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
         <Actions />
@@ -70,6 +71,7 @@ function show() {
 }
 
 beforeEach(() => {
+  role = "viewer";
   data = {
     actions: [curl],
     no_fix: [nofix],
@@ -100,6 +102,23 @@ describe("Actions page", () => {
     expect(
       screen.getByText(/first 1 action removes about 42% of your open risk/),
     ).toBeTruthy();
+  });
+
+  it("keeps ticket hand-off away from viewers, and offers it to analysts", async () => {
+    role = "viewer";
+    const { unmount } = show();
+    await screen.findAllByText(/curl/);
+    expect(screen.queryByText("Create ticket")).not.toBeInTheDocument();
+    expect(screen.getAllByText("How to do this safely").length).toBeGreaterThan(
+      0,
+    );
+    unmount();
+    role = "analyst";
+    show();
+    expect(
+      (await screen.findAllByText("Create ticket")).length,
+    ).toBeGreaterThan(0);
+    role = "viewer";
   });
 
   it("links to the matching findings", async () => {

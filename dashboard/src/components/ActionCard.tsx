@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../auth/AuthProvider";
 import type { Action } from "../lib/types";
-import { dueLabel } from "../lib/format";
+import { atLeast, dueLabel } from "../lib/format";
 import { CopyBlock } from "./CopyBlock";
 import { GuidePanel } from "./GuidePanel";
 import { TicketMenu } from "./TicketMenu";
@@ -24,6 +25,8 @@ export function ActionCard({
   action: Action;
   groupId?: string;
 }) {
+  const { org } = useAuth();
+  const canTicket = atLeast(org?.role, "analyst");
   const [ticket, setTicket] = useState(false);
   const [guide, setGuide] = useState(false);
   const due = a.kev_due ? dueLabel(a.kev_due) : null;
@@ -100,17 +103,21 @@ export function ActionCard({
         >
           {guide ? "Hide the guide" : "How to do this safely"}
         </button>
-        <button
-          type="button"
-          className="text-sky-700 hover:underline"
-          aria-expanded={ticket}
-          onClick={() => setTicket((v) => !v)}
-        >
-          {ticket ? "Hide ticket options" : "Create ticket"}
-        </button>
+        {canTicket && (
+          <button
+            type="button"
+            className="text-sky-700 hover:underline"
+            aria-expanded={ticket}
+            onClick={() => setTicket((v) => !v)}
+          >
+            {ticket ? "Hide ticket options" : "Create ticket"}
+          </button>
+        )}
       </p>
       {guide && <GuidePanel actionKey={a.key} groupId={groupId} />}
-      {ticket && <TicketMenu actionKey={a.key} groupId={groupId} />}
+      {canTicket && ticket && (
+        <TicketMenu actionKey={a.key} groupId={groupId} />
+      )}
     </li>
   );
 }

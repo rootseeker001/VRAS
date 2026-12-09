@@ -247,9 +247,11 @@ export function Remediation({ group }: { group?: string }) {
               </option>
             ))}
           </select>
-          <button className="btn" onClick={() => void exportCsv()}>
-            Export CSV
-          </button>
+          {atLeast(org?.role, "analyst") && (
+            <button className="btn" onClick={() => void exportCsv()}>
+              Export CSV
+            </button>
+          )}
         </div>
       </div>
       {note && (

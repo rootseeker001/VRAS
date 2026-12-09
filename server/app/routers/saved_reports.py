@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.config import Settings, get_settings
 from app.db import get_conn
-from app.deps import OrgCtx, current_org, require_role
+from app.deps import OrgCtx, current_org, require_export, require_role
 from app.errors import ApiError
 from app.schemas.api import ReportType, SavedReportIn, SavedReportOut, SavedReportSendResult
 from app.services import audit, report_schedules, reports
@@ -143,7 +143,7 @@ async def delete_saved_report(
 @router.get("/saved-reports/{report_id}/download")
 async def download_saved_report(
     report_id: UUID,
-    org: OrgCtx = Depends(current_org),
+    org: OrgCtx = Depends(require_export),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> Response:
     row = await _one(conn, org, report_id)
@@ -170,7 +170,7 @@ async def download_report(
     report_type: ReportType,
     group_id: UUID | None = None,
     days: int = Query(default=90, ge=7, le=400),
-    org: OrgCtx = Depends(current_org),
+    org: OrgCtx = Depends(require_export),
     conn: AsyncConnection = Depends(get_conn, scope="function"),
 ) -> Response:
     """A report as a CSV file, without saving it."""
