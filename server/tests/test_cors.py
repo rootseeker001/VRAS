@@ -50,3 +50,9 @@ def test_every_method_in_the_dashboard_client_is_allowed():
     used = set(re.findall(r'request(?:<[^(]*>)?\(\s*"([A-Z]+)"', api_ts.read_text(encoding="utf-8")))
     assert used, "the pattern no longer finds any request calls in api.ts"
     assert used <= set(METHODS), f"the dashboard uses {sorted(used - set(METHODS))}: add it to the CORS allow_methods and to METHODS here"
+
+
+async def test_the_file_name_of_a_download_is_readable_by_the_dashboard(client):
+    """Without this the browser hides Content-Disposition and every download is saved as vras-report.csv."""
+    r = await client.get("/health", headers={"Origin": _origin()})
+    assert "content-disposition" in r.headers["access-control-expose-headers"].lower()

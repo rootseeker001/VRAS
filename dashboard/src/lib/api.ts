@@ -213,7 +213,15 @@ async function download(
   const match = /filename="([^"]+)"/.exec(
     res.headers.get("Content-Disposition") ?? "",
   );
-  return { blob: await res.blob(), filename: match?.[1] ?? "vras-report.csv" };
+  const blob = await res.blob();
+  // Without a name from the server, at least keep the right kind of file.
+  const type = blob.type;
+  const fallback = type.includes("pdf")
+    ? "vras-report.pdf"
+    : type.includes("json")
+      ? "vras-report.json"
+      : "vras-report.csv";
+  return { blob, filename: match?.[1] ?? fallback };
 }
 
 /** Sends a file as the request body (the partner logo). */
