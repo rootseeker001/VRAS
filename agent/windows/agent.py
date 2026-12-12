@@ -24,8 +24,19 @@ JOBS = JobsSupport(
 )
 
 
+def os_label(system: str, release: str, version: str) -> str:
+    """"Windows 11 (10.0.26100)". Python still says release "10" on Windows 11 (build 22000 and newer), so say 11."""
+    try:
+        build = int(version.split(".")[2])
+    except (IndexError, ValueError):
+        build = 0
+    if release == "10" and build >= 22000:
+        release = "11"
+    return f"{system} {release} ({version})"
+
+
 def os_version() -> str:
-    return f"{platform.system()} {platform.release()} ({platform.version()})"
+    return os_label(platform.system(), platform.release(), platform.version())
 
 
 if __name__ == "__main__":

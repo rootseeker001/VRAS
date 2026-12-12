@@ -309,3 +309,14 @@ def test_the_disk_readers_load_and_run_where_os_statvfs_does_not_exist(monkeypat
     assert inspect.signature(mac_hw.disks).parameters["statvfs"].default is None
     monkeypatch.delattr(os, "statvfs", raising=False)
     assert linux_hw.disks() == [] and mac_hw.disks() == []
+
+
+def test_windows_11_is_named_as_such_even_though_python_says_release_10():
+    from agent.windows.agent import os_label
+
+    assert os_label("Windows", "10", "10.0.26100") == "Windows 11 (10.0.26100)"
+    assert os_label("Windows", "10", "10.0.22000") == "Windows 11 (10.0.22000)"
+    assert os_label("Windows", "10", "10.0.19045") == "Windows 10 (10.0.19045)"
+    assert os_label("Windows", "2022Server", "10.0.20348") == "Windows 2022Server (10.0.20348)"
+    assert os_label("Windows", "10", "weird") == "Windows 10 (weird)"
+    assert os_label("Windows", "11", "10.0.26100") == "Windows 11 (10.0.26100)"

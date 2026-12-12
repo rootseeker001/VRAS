@@ -102,7 +102,7 @@ def firewall(env: Env) -> Result:
         probes += 1
         if any(line.strip().lower() == "enabled=yes" for line in ufw.splitlines()):
             return ok("ufw is enabled")
-    out = env.cmd("systemctl", "is-active", "firewalld", ok_codes=(0, 3))
+    out = env.cmd("systemctl", "is-active", "firewalld", ok_codes=(0, 3, 4))  # 4: no such unit
     if out is not None:
         probes += 1
         if out.strip() == "active":
@@ -169,7 +169,7 @@ def auto_updates(env: Env) -> Result:
         return bad("unattended-upgrades is not switched on")
     if env.exists("/usr/bin/dnf") or env.exists("/usr/bin/yum"):
         for unit in ("dnf-automatic-install.timer", "dnf5-automatic.timer", "dnf-automatic.timer"):
-            state = env.cmd("systemctl", "is-enabled", unit, ok_codes=(0, 1))
+            state = env.cmd("systemctl", "is-enabled", unit, ok_codes=(0, 1, 4))
             if state and state.strip() == "enabled":
                 conf = env.read("/etc/dnf/automatic.conf") or ""
                 applies = unit.endswith("install.timer") or any(
