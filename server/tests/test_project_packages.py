@@ -175,8 +175,9 @@ async def test_check_now_asks_about_project_libraries_of_every_ecosystem(client,
     out = await call(client, admin, "POST", "/packages/check", 200)
     assert out["asked"] == 5 and out["recorded"] == 5 and out["skipped"] == 0  # requests (shared with pip), mux, log4j, serde, left-pad
     async with db.begin() as conn:
-        rows = (await conn.execute(text("SELECT ecosystem, name, version FROM osv_checks ORDER BY ecosystem, name"))).all()
-    assert [tuple(r) for r in rows] == [
+        rows = (await conn.execute(text("SELECT ecosystem, name, version FROM osv_checks"))).all()
+    # sorted here, not by the database: its collation (CI's en_US sorts "crates.io" before "Go") is not ours to rely on
+    assert sorted(tuple(r) for r in rows) == [
         ("Go", "github.com/gorilla/mux", "1.8.0"),
         ("Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"),
         ("PyPI", "requests", "2.19.0"),
