@@ -23,7 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.errors import ApiError
 from app.services import osv
 from app.services.groups import add_group_filter, require_group
+from app.services.hardware import display_os
 
+APP_VERSION = "1.0.0"  # the API's own version (also in main.py); named in the SBOM as the tool that made it
 SEV_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "UNKNOWN": 0}
 MAX_MACHINES_LISTED = 10
 MAX_FOLDERS_LISTED = 5
@@ -149,12 +151,14 @@ async def list_packages(
                     "id": r.osv_id,
                     "summary": r.summary,
                     "severity": r.severity,
-                    "aliases": [a for a in r.aliases if a != r.osv_id][:8],
+                    "aliases": [a for a in r.aliases if a != r.osv_id],
                     "fixed_version": fix,
                     "known_exploited": any(a in exploited for a in r.aliases),
                     "url": OSV_URL + r.osv_id,
                 }
             )
+        for key, listed in advisories.items():
+            advisories[key] = [{**a, "aliases": a["aliases"][:8]} for a in _merge_duplicates(listed)]
 
     items = []
     for key, g in groups.items():
@@ -228,6 +232,41 @@ async def _exploited(conn: AsyncConnection, cves: set[str]) -> set[str]:
         return set()
     rows = await conn.execute(text("SELECT cve_id FROM kev_catalog WHERE cve_id = ANY(:ids)"), {"ids": sorted(cves)})
     return {r.cve_id for r in rows}
+
+
+def _merge_duplicates(advs: list[dict]) -> list[dict]:
+    """The same vulnerability is often listed under several ids (a GitHub GHSA, a PYSEC and the CVE, each naming the others
+    as aliases). Count and show it once: advisories that share an id or alias become one entry, led by the most severe."""
+    parent: dict[str, str] = {}
+
+    def find(x: str) -> str:
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a in advs:
+        for token in {a["id"], *a["aliases"]}:
+            parent[find(token)] = find(a["id"])
+    groups: dict[str, list[dict]] = {}
+    for a in advs:
+        groups.setdefault(find(a["id"]), []).append(a)
+    merged = []
+    for members in groups.values():
+        members.sort(key=lambda a: (-SEV_RANK[a["severity"]], not a["known_exploited"], a["id"]))
+        rep = dict(members[0])
+        tokens = {t for m in members for t in (m["id"], *m["aliases"])} - {rep["id"]}
+        rep["aliases"] = sorted(tokens, key=lambda t: (not t.startswith("CVE-"), t))
+        best = None
+        for m in members:
+            f = m["fixed_version"]
+            if f and (best is None or osv.compare_versions(f, best) > 0):
+                best = f
+        rep["fixed_version"] = best
+        rep["known_exploited"] = any(m["known_exploited"] for m in members)
+        merged.append(rep)
+    return merged
 
 
 async def check_now(conn: AsyncConnection, org_id: UUID, *, transport=None, resolver=None) -> dict:
@@ -304,6 +343,17 @@ def _slug(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")[:40] or "all"
 
 
+def _os_version(label: str, build: str | None, signed_up_as: str | None) -> str | None:
+    """A version for an operating-system entry: the build the machine reports, else the number in its name."""
+    if build and build.strip():
+        return build.strip()[:60]
+    for text_ in (signed_up_as or "", label):
+        m = re.search(r"\((\d+(?:\.\d+)+)\)\s*$", text_) or re.search(r"\b(\d+(?:\.\d+)+)\b", text_)
+        if m:
+            return m.group(1)
+    return "rolling" if label.lower().endswith("rolling") else None
+
+
 async def build_sbom(
     conn: AsyncConnection,
     org_id: UUID,
@@ -318,7 +368,8 @@ async def build_sbom(
     machines = (
         await conn.execute(
             text(
-                "SELECT a.id, COALESCE(a.display_name, a.hostname) AS hostname, a.os_type, a.os_version FROM agents a WHERE "
+                """SELECT a.id, COALESCE(a.display_name, a.hostname) AS hostname, a.os_type, a.os_version, h.os_name, h.os_build
+                   FROM agents a LEFT JOIN machine_hardware h ON h.agent_id = a.id WHERE """
                 + " AND ".join(where)
             ),
             params,
@@ -399,14 +450,16 @@ async def build_sbom(
 
     oses: dict[str, dict] = {}
     for m in machines:
-        label = (m.os_version or m.os_type).strip()
+        label = (display_os(m.os_version, m.os_name) or m.os_type).strip()
         ref = f"os:{m.os_type}:{label}"
         entry = oses.setdefault(
-            ref, {"type": "operating-system", "bom-ref": ref, "name": label, "properties": [], "_n": 0}
+            ref, {"type": "operating-system", "bom-ref": ref, "name": label, "version": None, "properties": [], "_n": 0}
         )
         entry["_n"] += 1
+        entry["version"] = entry["version"] or _os_version(label, m.os_build, m.os_version)
     for ref, entry in oses.items():
         entry["properties"] = [{"name": "vras:machines", "value": str(entry.pop("_n"))}]
+        entry["version"] = entry["version"] or "unknown"
         components[ref] = entry
     for ref, who in machines_of.items():
         components[ref]["properties"].append({"name": "vras:machines", "value": str(len(who))})
@@ -436,21 +489,35 @@ async def build_sbom(
         refs_for = {}
         for ref, key in keys_by_ref.items():
             refs_for.setdefault(key, []).append(ref)
+        by_key: dict[tuple[str, str, str], list[dict]] = {}
         for h in hits:
-            fix = osv.pick_fix((h.fixed or {}).get(h.name), h.version)
-            base = {
-                "source": {"name": "OSV", "url": OSV_URL + h.osv_id},
-                "description": h.summary or h.osv_id,
-                "ratings": [{"source": {"name": "OSV"}, "severity": h.severity.lower(), "method": "other"}],
-                "properties": [{"name": "vras:known-exploited", "value": "true" if any(a in exploited for a in h.aliases) else "false"}],
-            }
-            cves = [a for a in h.aliases if a.startswith("CVE-")]
-            if cves:
-                base["references"] = [{"id": c, "source": {"name": "NVD", "url": f"https://nvd.nist.gov/vuln/detail/{c}"}} for c in cves[:8]]
-            if fix:
-                base["recommendation"] = f"Upgrade to {fix} or later."
-            for ref in refs_for.get((h.ecosystem, h.name, h.version), []):
-                add_vuln(h.osv_id, base, ref, h.version)
+            by_key.setdefault((h.ecosystem, h.name, h.version), []).append(
+                {
+                    "id": h.osv_id,
+                    "summary": h.summary,
+                    "severity": h.severity,
+                    "aliases": [a for a in h.aliases if a != h.osv_id],
+                    "fixed_version": osv.pick_fix((h.fixed or {}).get(h.name), h.version),
+                    "known_exploited": any(a in exploited for a in h.aliases),
+                }
+            )
+        for key, listed in by_key.items():
+            for adv in _merge_duplicates(listed):
+                base = {
+                    "source": {"name": "OSV", "url": OSV_URL + adv["id"]},
+                    "description": adv["summary"] or adv["id"],
+                    "ratings": [{"source": {"name": "OSV"}, "severity": adv["severity"].lower(), "method": "other"}],
+                    "properties": [{"name": "vras:known-exploited", "value": "true" if adv["known_exploited"] else "false"}],
+                }
+                cves = [a for a in adv["aliases"] if a.startswith("CVE-")]
+                if adv["id"].startswith("CVE-"):
+                    cves.insert(0, adv["id"])
+                if cves:
+                    base["references"] = [{"id": c, "source": {"name": "NVD", "url": f"https://nvd.nist.gov/vuln/detail/{c}"}} for c in cves[:8]]
+                if adv["fixed_version"]:
+                    base["recommendation"] = f"Upgrade to {adv['fixed_version']} or later."
+                for ref in refs_for.get(key, []):
+                    add_vuln(adv["id"], base, ref, key[2])
 
     # open VRAS findings for everything else
     findings = (
@@ -500,8 +567,10 @@ async def build_sbom(
         "version": 1,
         "metadata": {
             "timestamp": stamp.isoformat().replace("+00:00", "Z"),
-            "tools": {"components": [{"type": "application", "name": "VRAS", "publisher": "VRAS"}]},
-            "component": {**subject, "bom-ref": "vras:subject"},
+            "lifecycles": [{"phase": "operations"}],
+            "authors": [{"name": org_name}],
+            "tools": {"components": [{"type": "application", "name": "VRAS", "version": APP_VERSION, "publisher": "VRAS"}]},
+            "component": {**subject, "version": stamp.date().isoformat(), "bom-ref": "vras:subject"},
             "properties": [{"name": "vras:machines", "value": str(len(machines))}],
         },
         "components": sorted(components.values(), key=lambda c: (c["name"].lower(), c.get("version", ""), c["bom-ref"])),

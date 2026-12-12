@@ -332,6 +332,10 @@ async def test_sbom_for_the_whole_organization(client, db, monkeypatch):
     assert {"name": "vras:machines", "value": "2"} in req["properties"]  # on both machines, listed once
     assert by_ref["pkg:deb/ubuntu/curl@7.81.0"]["purl"] == "pkg:deb/ubuntu/curl@7.81.0"
     assert by_ref["os:linux:Ubuntu 22.04"]["type"] == "operating-system"
+    assert by_ref["os:linux:Ubuntu 22.04"]["version"] == "22.04"  # every component says what version it is
+    meta = doc["metadata"]
+    assert meta["authors"] == [{"name": "Acme Corp"}] and meta["lifecycles"] == [{"phase": "operations"}]
+    assert meta["tools"]["components"][0]["version"] and meta["component"]["version"]
     assert {"name": "vras:machines", "value": "2"} in by_ref["os:linux:Ubuntu 22.04"]["properties"]
     vulns = {v["id"]: v for v in doc["vulnerabilities"]}
     # OSV advisories for the Python packages, VRAS findings for everything else
@@ -354,7 +358,8 @@ async def test_sbom_for_one_machine_or_group(client, db, monkeypatch):
     admin, web1, web2 = await checked_fleet(client, db, monkeypatch)
     resp, doc = await get_sbom(client, admin, f"?agent_id={web2}")
     assert 'vras-sbom-web-02-' in resp.headers["content-disposition"]
-    assert doc["metadata"]["component"] == {"type": "device", "name": "web-02", "bom-ref": "vras:subject"}
+    subject = doc["metadata"]["component"]
+    assert (subject["type"], subject["name"], subject["bom-ref"]) == ("device", "web-02", "vras:subject") and subject["version"]
     names = {c["name"] for c in doc["components"]}
     assert "requests" in names and "curl" not in names and "Flask" not in names
     assert {v["id"] for v in doc["vulnerabilities"]} == {"GHSA-aaaa-bbbb-cccc"}
@@ -386,3 +391,38 @@ async def test_windows_programs_have_no_purl_but_are_listed(client, db):
     _, doc = await get_sbom(client, admin)
     z = next(c for c in doc["components"] if c["name"] == "7-Zip")
     assert "purl" not in z and z["type"] == "application" and z["publisher"] == "Igor Pavlov" and z["bom-ref"] == "registry:7-Zip@23.01"
+
+
+# ------------------------------------------------------------------ one vulnerability, several ids
+
+
+def _adv(osv_id, aliases, severity="HIGH", fix=None, exploited=False):
+    return {"id": osv_id, "summary": osv_id, "severity": severity, "aliases": aliases, "fixed_version": fix, "known_exploited": exploited, "url": ""}
+
+
+def test_the_same_vulnerability_under_several_ids_is_listed_once():
+    from app.services.packages import _merge_duplicates
+
+    merged = _merge_duplicates(
+        [
+            _adv("GHSA-aaaa", ["CVE-2026-1", "PYSEC-2026-1"], "MEDIUM", "1.2"),
+            _adv("PYSEC-2026-1", ["CVE-2026-1", "GHSA-aaaa"], "CRITICAL", "1.2.1", True),
+            _adv("GHSA-other", [], "LOW", "2.0"),
+        ]
+    )
+    assert len(merged) == 2
+    one = next(m for m in merged if m["id"] == "PYSEC-2026-1")  # led by the most severe entry
+    assert one["severity"] == "CRITICAL" and one["known_exploited"] is True and one["fixed_version"] == "1.2.1"
+    assert one["aliases"] == ["CVE-2026-1", "GHSA-aaaa"]  # CVE first, nothing lost
+    assert next(m for m in merged if m["id"] == "GHSA-other")["fixed_version"] == "2.0"
+    assert _merge_duplicates([]) == []
+
+
+def test_an_operating_system_entry_gets_a_version():
+    from app.services.packages import _os_version
+
+    assert _os_version("Windows 11 Pro", "10.0.26100.9711", "Windows 10 (10.0.26100)") == "10.0.26100.9711"
+    assert _os_version("Windows 10", None, "Windows 10 (10.0.19045)") == "10.0.19045"
+    assert _os_version("Ubuntu 22.04.5 LTS", None, "Ubuntu 22.04.5 LTS") == "22.04.5"
+    assert _os_version("Kali GNU/Linux Rolling", None, "Kali GNU/Linux Rolling") == "rolling"
+    assert _os_version("Something odd", None, None) is None
