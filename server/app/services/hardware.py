@@ -8,6 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.schemas.api import SystemInfoIn
 
+def display_os(os_version: str | None, os_name: str | None) -> str | None:
+    """The operating system as a person reads it. The sign-up string can be wrong (Python reports a Windows 11 PC as
+    "Windows 10"), while os_name is read from the machine on every report, so it wins once there is one."""
+    name = (os_name or "").strip()
+    if name.lower().startswith("microsoft "):
+        name = name[len("microsoft "):]
+    return name or os_version
+
+
 FIELDS = (
     "os_name", "os_build", "os_edition", "manufacturer", "model", "serial_number", "cpu_model", "cpu_cores",
     "ram_mb", "mac_addresses", "uptime_seconds", "reboot_required",

@@ -26,6 +26,7 @@ from app.schemas.api import (
     UpdateSummary,
 )
 from app.services import audit, lifecycle, updates
+from app.services.hardware import display_os
 from app.services.groups import add_group_filter, require_group
 from app.services.osfamily import FAMILIES, families
 from app.services.remediation import fix_command, safe_url
@@ -315,7 +316,7 @@ async def list_machines(
             display_name=r.display_name,
             os_families=families(r.os_type, r.os_version),
             os_type=r.os_type,
-            os_version=r.os_version,
+            os_version=display_os(r.os_version, r.os_name),  # what is shown; filters and support use the raw values
             ip_address=r.ip_address,
             last_seen_at=r.last_seen_at,
             is_active=r.is_active,

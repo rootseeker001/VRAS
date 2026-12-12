@@ -124,6 +124,26 @@ async def test_hardware_is_stored_and_shown(client, db):
     assert got["mac_addresses"] == ["aa:bb:cc:dd:ee:01"]
 
 
+def test_the_os_shown_in_lists_prefers_what_the_machine_reports_now():
+    from app.services.hardware import display_os
+
+    assert display_os("Windows 10 (10.0.26100)", "Microsoft Windows 11 Pro") == "Windows 11 Pro"
+    assert display_os("Kali GNU/Linux Rolling", None) == "Kali GNU/Linux Rolling"
+    assert display_os("Windows 10 (10.0.19045)", "  ") == "Windows 10 (10.0.19045)"
+    assert display_os(None, "macOS 15.1") == "macOS 15.1"
+    assert display_os(None, None) is None
+
+
+async def test_the_machines_list_shows_windows_11_once_the_machine_has_reported_it(client, db):
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, "pc-1")
+    before = (await call(client, admin, "GET", "/machines", 200))["items"][0]["os_version"]
+    system = {**SYSTEM, "os_name": "Microsoft Windows 11 Pro", "os_build": "10.0.26100.9711"}
+    assert (await send(client, agent, system)).status_code == 202
+    got = (await call(client, admin, "GET", "/machines", 200))["items"][0]
+    assert got["os_version"] == "Windows 11 Pro" and before != got["os_version"]
+
+
 async def test_agents_before_0_3_send_no_system_block_and_nothing_breaks(client, db):
     admin = await onboard(client)
     agent = await register_machine(client, admin)
