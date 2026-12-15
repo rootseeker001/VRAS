@@ -104,7 +104,10 @@ def run_config(collect: ConfigCollector | None) -> dict | None:
 def run_projects(paths: Sequence[str]) -> dict:
     """The dependency files in the folders the owner opted in. Never allowed to stop the package upload."""
     try:
-        return depfiles.scan(paths).to_dict()
+        found = depfiles.scan(paths).to_dict()
+        if paths:
+            log.info("project folders: read %d dependency file(s), found %d libraries", found.get("files", 0), len(found.get("items", [])))
+        return found
     except Exception:  # noqa: BLE001 - a bonus, like hardware
         log.exception("dependency-file scan crashed; continuing without project dependencies")
         return {"items": [], "files": 0, "truncated": False, "skipped": 0}

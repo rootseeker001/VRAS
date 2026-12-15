@@ -111,6 +111,38 @@ def read_apt_plan(output: str) -> list[tuple[str, str | None, str]]:
     return upgrades
 
 
+def _apt_block(output: str, header: str) -> list[str]:
+    """The package names under an apt heading such as "The following packages will be REMOVED:" (indented lines)."""
+    names: list[str] = []
+    lines = output.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith(header):
+            for follow in lines[i + 1 :]:
+                if not follow.startswith(" "):
+                    break
+                names += [n.rstrip("*") for n in follow.split()]
+            break
+    return names
+
+
+def explain_apt_failure(output: str, wanted: list[str]) -> str | None:
+    """apt (with --no-remove) refuses a plan that needs removals and prints a wall of text. Say it in one sentence."""
+    removed = _apt_block(output, "The following packages will be REMOVED:")
+    new = _apt_block(output, "The following NEW packages will be installed:")
+    if not removed and "remove is disabled" not in output:
+        return None
+    parts = []
+    if removed:
+        parts.append(f"remove {len(removed)} package(s) ({', '.join(removed[:6])}{', ...' if len(removed) > 6 else ''})")
+    if new:
+        parts.append(f"install {len(new)} new one(s) ({', '.join(new[:6])}{', ...' if len(new) > 6 else ''})")
+    what = " and ".join(parts) or "remove packages"
+    return (
+        f"Refused: upgrading {', '.join(wanted[:5])} would also {what}. VRAS only upgrades packages in place, so it "
+        "changed nothing. Do this one with your normal update process (for example apt full-upgrade) after reading what it removes."
+    )
+
+
 _RPM_COUNT = re.compile(
     r"^\s*(?P<what>Install(?:ing)?|Upgrad(?:e|ing)|Remov(?:e|ing)|Downgrad(?:e|ing)|Reinstall(?:ing)?)\b[:\s]+(?P<n>\d+)\s+Packages?",
     re.IGNORECASE | re.MULTILINE,
@@ -166,6 +198,8 @@ def upgrade(
             cmd = ["apt-get", "-s", "install", "--only-upgrade", "--no-remove", "-y", "--", *names]
             code, out = run(cmd, timeout=SIMULATION_TIMEOUT, env=APT_ENV)
             if code != 0:
+                if explained := explain_apt_failure(out, names):
+                    raise Abort(explained)
                 raise Abort("The package manager could not plan the update (" + _tail(out, 300).strip().replace("\n", " ") + "). Nothing was changed.")
             planned = read_apt_plan(out)
             count = len(planned)

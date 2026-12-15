@@ -305,3 +305,30 @@ def test_a_real_error_is_not_retryable():
     fake = Fake(run_code=1)
     r = go(fake)
     assert r.status == "failed" and r.retryable is False
+
+
+WOULD_REMOVE = """Reading package lists...
+The following packages will be REMOVED:
+  pyqt6-dev-tools python3-pyqt6 python3-pyqt6.sip
+The following NEW packages will be installed:
+  freerdp3-x11 layer-shell-qt libfalcosecurity0.23
+The following packages will be upgraded:
+  wireshark wireshark-common
+E: Packages need to be removed but remove is disabled.
+"""
+
+
+def test_a_plan_that_needs_removals_is_explained_in_one_sentence_and_changes_nothing():
+    class Refuses(Fake):
+        def __call__(self, args, timeout=0, env=None):
+            if args[0] == "apt-get" and "-s" in args:
+                self.calls.append((list(args), env))
+                return 100, WOULD_REMOVE
+            return super().__call__(args, timeout, env)
+
+    fake = Refuses()
+    r = go(fake)
+    assert r.status == "failed" and r.retryable is False and fake.real_commands() == []
+    assert "would also remove 3 package(s) (pyqt6-dev-tools, python3-pyqt6, python3-pyqt6.sip)" in r.summary
+    assert "install 3 new one(s) (freerdp3-x11, layer-shell-qt, libfalcosecurity0.23)" in r.summary
+    assert "Nothing" not in r.summary.split("(")[0] and "changed nothing" in r.summary
