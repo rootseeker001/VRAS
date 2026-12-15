@@ -452,3 +452,10 @@ async def test_a_flood_of_tickets_is_stopped(client, db, monkeypatch):
 
 def test_api_keys_stay_out_of_the_ticket_routes():
     assert not any("ticket" in route for route in API_KEY_ROUTES)
+
+
+def test_a_tiny_share_of_the_open_risk_is_not_written_as_zero_percent():
+    out = build_actions([row("web-01"), row("web-02")])
+    action = {**out["actions"][0], "risk_removed_pct": 0.3}
+    assert "under 1% of the open risk" in tickets.build(action, "Acme", None).body
+    assert "about 5% of the open risk" in tickets.build({**action, "risk_removed_pct": 4.6}, "Acme", None).body

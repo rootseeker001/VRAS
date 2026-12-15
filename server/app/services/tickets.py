@@ -56,7 +56,11 @@ def build(action: dict, org_name: str, dashboard_url: str | None, machine_limit:
         f"**Severity:** {action['worst_severity']} (highest risk score {action['top_score']:g} of 100)",
         (
             f"**Clears:** {_plural(action['findings_cleared'], 'finding')} {on}"
-            + (f", about {round(action['risk_removed_pct'])}% of the open risk" if action["risk_removed_pct"] > 0 else "")
+            + (
+                (f", about {round(action['risk_removed_pct'])}% of the open risk" if round(action["risk_removed_pct"]) >= 1 else ", under 1% of the open risk")
+                if action["risk_removed_pct"] > 0
+                else ""
+            )
             if target
             else f"**Open:** {_plural(action['findings_remaining'], 'finding')} {on}, none with a released fix"
         ),

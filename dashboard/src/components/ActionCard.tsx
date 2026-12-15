@@ -57,7 +57,9 @@ export function ActionCard({
         Clears {plural(a.findings_cleared, "finding")} on{" "}
         {plural(a.machine_count, "machine")}
         {a.target_version && a.risk_removed_pct > 0
-          ? `, about ${Math.round(a.risk_removed_pct)}% of your open risk`
+          ? Math.round(a.risk_removed_pct) >= 1
+            ? `, about ${Math.round(a.risk_removed_pct)}% of your open risk`
+            : ", under 1% of your open risk"
           : ""}
         .
         {a.findings_remaining > 0 && a.target_version && (
