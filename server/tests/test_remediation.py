@@ -172,7 +172,9 @@ async def test_windows_and_pip_findings_get_their_own_commands(client, db):
     items = {i["cve_id"]: i for i in (await risks(client, admin))["items"]}
     assert items["CVE-2099-0104"]["fix_command"] == 'winget upgrade --name "Mozilla Firefox (x64 en-US)"'
     assert items["CVE-2099-0104"]["fixed_version"] == "200.0"
-    assert items["CVE-2099-0105"]["fix_command"] == 'py -m pip install --upgrade "requests>=2.32.0"'
+    # NVD's 2.32.0 is the upstream project's number and may not exist on PyPI: no version is pinned until OSV answers
+    assert items["CVE-2099-0105"]["fixed_version"] is None
+    assert items["CVE-2099-0105"]["fix_command"] == "py -m pip install --upgrade requests"
 
 
 async def test_a_rescore_after_new_distro_data_updates_the_fix(client, db):
@@ -211,10 +213,82 @@ async def test_the_database_keeps_a_fixed_version_and_its_source_together(client
     await add_cve(db, "CVE-2099-0109", "acme", "widget", "9.0")
     admin = await onboard(client)
     agent = await register_machine(client, admin, os_version="CentOS Linux 7")
-    await submit(client, agent, [pkg("widget", "1.0", source="pip")])
+    await submit(client, agent, [pkg("widget", "1.0", source="dpkg")])
     with pytest.raises(DBAPIError):
         async with db.begin() as conn:
             await conn.execute(text("UPDATE risk_scores SET fix_source = NULL WHERE fixed_version IS NOT NULL"))
     with pytest.raises(DBAPIError):
         async with db.begin() as conn:
             await conn.execute(text("UPDATE risk_scores SET fix_source = 'made-up'"))
+
+
+async def add_osv(db, name, version, osv_id, aliases, fixed, ecosystem="PyPI"):
+    async with db.begin() as conn:
+        await conn.execute(
+            text("INSERT INTO osv_checks (ecosystem, name, version) VALUES (:e, :n, :v) ON CONFLICT DO NOTHING"),
+            {"e": ecosystem, "n": name, "v": version},
+        )
+        if osv_id:
+            await conn.execute(
+                text("INSERT INTO osv_vulns (osv_id, aliases, fixed) VALUES (:i, :a, CAST(:f AS jsonb))"),
+                {"i": osv_id, "a": aliases, "f": json.dumps(fixed)},
+            )
+            await conn.execute(
+                text("INSERT INTO osv_hits (ecosystem, name, version, osv_id) VALUES (:e, :n, :v, :i)"),
+                {"e": ecosystem, "n": name, "v": version, "i": osv_id},
+            )
+
+
+async def test_a_pip_fix_comes_from_osv_not_from_nvds_upstream_version(client, db):
+    """Brotli: NVD says the C library is fixed in 1.2.7, but the PyPI package's own fix is 1.2.1 (1.2.7 does not exist)."""
+    await add_cve(db, "CVE-2099-0201", "google", "brotli", "1.2.7")
+    await add_osv(db, "brotli", "1.2.0", "GHSA-aaaa-bbbb-0201", ["CVE-2099-0201"], {"brotli": ["1.2.1"]})
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="Kali GNU/Linux Rolling")
+    await submit(client, agent, [pkg("Brotli", "1.2.0", source="pip")])
+    item = await one(client, admin)
+    assert item["fixed_version"] == "1.2.1"
+    assert item["fix_command"].endswith('install --upgrade "Brotli>=1.2.1"')
+
+
+async def test_a_pip_finding_osv_does_not_confirm_is_dropped_once_osv_has_checked_the_version(client, db):
+    await add_cve(db, "CVE-2099-0202", "acme", "widget", "9.0")
+    await add_osv(db, "widget", "1.0", None, [], {})  # OSV looked and found nothing
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="Kali GNU/Linux Rolling")
+    await submit(client, agent, [pkg("widget", "1.0", source="pip")])
+    assert (await risks(client, admin))["total"] == 0
+
+
+async def test_a_pip_finding_before_osv_has_looked_names_no_version(client, db):
+    await add_cve(db, "CVE-2099-0203", "acme", "gadget", "9.0")
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="Kali GNU/Linux Rolling")
+    await submit(client, agent, [pkg("gadget", "1.0", source="pip")])
+    item = await one(client, admin)
+    assert item["fixed_version"] is None
+    assert item["fix_command"].endswith("install --upgrade gadget")
+
+
+async def test_npm_fixes_also_come_from_osv(client, db):
+    await add_cve(db, "CVE-2099-0204", "acme", "left-pad", "7.0.0")
+    await add_osv(db, "left-pad", "1.0.0", "GHSA-cccc-dddd-0204", ["CVE-2099-0204"], {"left-pad": ["1.3.1"]}, ecosystem="npm")
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="Ubuntu 22.04")
+    await submit(client, agent, [pkg("left-pad", "1.0.0", source="npm")])
+    item = await one(client, admin)
+    assert item["fixed_version"] == "1.3.1"
+
+
+async def test_rescoring_after_osv_fixes_a_finding_made_before_osv_had_answered(client, db):
+    from app.services.pipeline import rescore_language_machines
+    from app.config import get_settings
+
+    await add_cve(db, "CVE-2099-0205", "google", "brotli", "1.2.7")
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="Kali GNU/Linux Rolling")
+    await submit(client, agent, [pkg("Brotli", "1.2.0", source="pip")])
+    assert (await one(client, admin))["fixed_version"] is None
+    await add_osv(db, "brotli", "1.2.0", "GHSA-aaaa-bbbb-0205", ["CVE-2099-0205"], {"brotli": ["1.2.1"]})
+    assert await rescore_language_machines(db, get_settings()) == 1
+    assert (await one(client, admin))["fixed_version"] == "1.2.1"

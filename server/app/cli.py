@@ -30,7 +30,7 @@ from app.config import get_settings
 from app.db import make_engine
 from app.services import sync
 from app.services.history import prune_history
-from app.services.pipeline import rescore_all
+from app.services.pipeline import rescore_all, rescore_language_machines
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -68,10 +68,11 @@ async def _run(args: argparse.Namespace) -> int:
                 res = await osv.check_versions(conn, targets)
                 refreshed = await osv.refresh_old_vulns(conn)
                 pruned = await osv.prune(conn)
+            rescored = await rescore_language_machines(engine, settings)
             print(
                 f"osv: asked about {res.asked} package version(s), {res.recorded} answered "
                 f"({res.with_advisories} with advisories), {res.skipped} left for next time; "
-                f"{res.advisories_fetched} new and {refreshed} refreshed advisory record(s); {pruned} old row(s) dropped"
+                f"{res.advisories_fetched} new and {refreshed} refreshed advisory record(s); {pruned} old row(s) dropped; {rescored} machine(s) re-scored with it"
             )
             return 0
         if args.command == "rescore":

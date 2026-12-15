@@ -324,3 +324,7 @@ Users turn it on themselves. Once on, the API refuses password-only sessions (40
 
 ## Rotating secrets
 Change the value in Render (or GitHub Actions secrets), then redeploy. To revoke one machine: delete it in the dashboard (its agent token stops working immediately). `JOB_SIGNING_KEY` is special: see *Update-now jobs*, since opted-in machines must pin the new key. `SECRETS_KEY` is special too: see *Ticket hand-off*, since saved GitHub and Jira tokens must be added again.
+
+## Fix versions for Python and npm packages (9v)
+
+Findings on `pip` and `npm` packages take `fixed_version` only from OSV (`pipeline._apply_osv`), never from NVD's CPE ranges, because NVD describes the upstream project and its version numbers can differ from PyPI/npm (Brotli: NVD 1.2.7, PyPI newest 1.2.1). With no OSV answer the version is NULL and the command is the unpinned upgrade. When OSV has checked the exact version, only CVEs that an OSV advisory lists (id or alias) are kept. `python -m app.cli osv-sync` ends by re-scoring machines that report pip/npm packages (`rescore_language_machines`), so the daily workflow applies new OSV answers the same day. To correct existing data at once: run the "Sync threat feeds" workflow manually after the deploy.

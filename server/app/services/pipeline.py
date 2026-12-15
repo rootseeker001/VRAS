@@ -15,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.config import Settings, get_settings
-from app.services import notifier, webhooks
+from app.services import notifier, osv, webhooks
 from app.services.cpe import parse_cpe23
 from app.services.distro import drop_fixed, find_entry, fixed_version, lookup_names, parse_distro
 from app.services.osv import normalize_name
@@ -233,6 +233,57 @@ _UPSERT_RISKS = text(
 )
 
 
+async def _apply_osv(
+    conn: AsyncConnection, lang: dict[UUID, PackageRef], matches: dict[UUID, list[str]]
+) -> tuple[dict[UUID, list[str]], dict[tuple[UUID, str], str]]:
+    """Python and npm packages: NVD describes the upstream project, whose version numbers need not exist on PyPI or npm
+    (NVD said Brotli was fixed in 1.2.7; the PyPI package stops at 1.2.1). OSV knows the ecosystem's own versions. Once OSV
+    has answered for this exact version, keep only the CVEs it confirms and take the fix from it. Until it has, keep the
+    finding (it may be real) but name no version, so the advice is to upgrade to the latest release.
+    Returns (the matches to keep, {(package id, CVE): fixed version})."""
+    keys = {}
+    for pid, pkg in lang.items():
+        eco = "PyPI" if pkg.install_source == "pip" else "npm"
+        keys[pid] = (eco, osv.normalize_name(eco, pkg.name), pkg.version)
+    wanted = sorted(set(keys.values()))
+    rows = await conn.execute(
+        text(
+            """SELECT c.ecosystem, c.name, c.version, h.osv_id, v.aliases, v.fixed
+               FROM osv_checks c
+               LEFT JOIN osv_hits h ON (h.ecosystem, h.name, h.version) = (c.ecosystem, c.name, c.version)
+               LEFT JOIN osv_vulns v ON v.osv_id = h.osv_id
+               WHERE (c.ecosystem, c.name, c.version) IN (
+                   SELECT x.e, x.n, x.v FROM unnest(CAST(:e AS text[]), CAST(:n AS text[]), CAST(:v AS text[])) AS x(e, n, v))"""
+        ),
+        {"e": [k[0] for k in wanted], "n": [k[1] for k in wanted], "v": [k[2] for k in wanted]},
+    )
+    answered: dict[tuple[str, str, str], dict[str, str | None]] = {}
+    for r in rows:
+        known = answered.setdefault((r.ecosystem, r.name, r.version), {})
+        if r.osv_id is None:
+            continue  # checked, and nothing found
+        fix = osv.pick_fix((r.fixed or {}).get(r.name), r.version)
+        for alias in (r.osv_id, *r.aliases):
+            if alias.startswith("CVE-"):
+                best = known.get(alias)
+                known[alias] = fix if fix and (best is None or osv.compare_versions(fix, best) > 0) else best
+    kept = dict(matches)
+    fixes: dict[tuple[UUID, str], str] = {}
+    for pid, key in keys.items():
+        known = answered.get(key)
+        if known is None:
+            continue  # OSV has not looked at this version yet
+        confirmed = [c for c in matches[pid] if c in known]
+        if confirmed:
+            kept[pid] = confirmed
+        else:
+            del kept[pid]
+        for c in confirmed:
+            if known[c]:
+                fixes[(pid, c)] = known[c]
+    return kept, fixes
+
+
 def _pick_fix(
     pkg: PackageRef,
     cve_id: str,
@@ -327,6 +378,11 @@ async def process_agent(
                 if suppressed:
                     log.info("%s: %d findings already fixed by %s", agent.hostname, suppressed, distro.id)
 
+        language = {i: by_id[i] for i in matches if by_id[i].install_source in ("pip", "npm")}
+        osv_fixes: dict[tuple[UUID, str], str] = {}
+        if language:
+            matches, osv_fixes = await _apply_osv(conn, language, matches)
+
         all_cves = sorted({c for cves in matches.values() for c in cves})
         signals = await _load_cve_signals(conn, all_cves) if all_cves else {}
 
@@ -338,7 +394,11 @@ async def process_agent(
                 sig = signals.get(cve_id)
                 if sig is None:
                     continue
-                fix_version, fix_source = _pick_fix(pkg, cve_id, distro, distro_fixes, upstream)
+                if pkg.install_source in ("pip", "npm"):
+                    fix_version = osv_fixes.get((pkg_id, cve_id))
+                    fix_source = "upstream" if fix_version else None
+                else:
+                    fix_version, fix_source = _pick_fix(pkg, cve_id, distro, distro_fixes, upstream)
                 score = compute_score(sig["cvss"], sig["epss"], sig["has_exploit"], settings)
                 payload.append(
                     {
@@ -467,6 +527,27 @@ async def rescore_all(engine: AsyncEngine, settings: Settings | None = None) -> 
     """Re-run matching for every active machine (after a feed update). Returns machines processed."""
     async with engine.begin() as conn:
         ids = [r.id for r in await conn.execute(text("SELECT id FROM agents WHERE is_active"))]
+    for agent_id in ids:
+        try:
+            await process_agent(engine, agent_id, settings)
+        except Exception:
+            log.exception("Processing agent %s failed", agent_id)
+    return len(ids)
+
+
+async def rescore_language_machines(engine: AsyncEngine, settings: Settings | None = None) -> int:
+    """After OSV has answered: re-run matching for machines that report Python or npm packages, so their fixes and
+    findings follow what OSV says (the daily feed sync runs before OSV is asked). Returns machines processed."""
+    async with engine.begin() as conn:
+        ids = [
+            r.id
+            for r in await conn.execute(
+                text(
+                    """SELECT a.id FROM agents a WHERE a.is_active AND EXISTS (
+                           SELECT 1 FROM installed_packages p WHERE p.agent_id = a.id AND p.install_source IN ('pip', 'npm'))"""
+                )
+            )
+        ]
     for agent_id in ids:
         try:
             await process_agent(engine, agent_id, settings)
