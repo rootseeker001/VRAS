@@ -103,6 +103,16 @@ const UPDATES: MachineUpdates = {
   })),
 };
 
+let bigList = false;
+const BIG_UPDATES: MachineUpdates = {
+  ...UPDATES,
+  total: 40,
+  items: Array.from({ length: 40 }, (_, i) => ({
+    ...UPDATES.items[1],
+    name: i === 33 ? "libneedle1" : `pkg-${String(i).padStart(2, "0")}`,
+  })),
+};
+
 const WINDOWS_UPDATES: MachineUpdates = {
   ...UPDATES,
   manager: "wua",
@@ -174,7 +184,7 @@ vi.mock("../lib/api", () => ({
     machines: vi.fn(async () => ({ items: [machine()], total: 1 })),
     machineHardware: vi.fn(async () => null),
     machineUpdates: vi.fn(async () =>
-      osType === "windows" ? WINDOWS_UPDATES : UPDATES,
+      osType === "windows" ? WINDOWS_UPDATES : bigList ? BIG_UPDATES : UPDATES,
     ),
     jobs: vi.fn(async () => ({ items: jobList, jobs_configured: true })),
     maintenanceMachine: vi.fn(async () => windowState),
@@ -204,6 +214,7 @@ beforeEach(() => {
   osType = "linux";
   jobList = [];
   rebootOk = false;
+  bigList = false;
   windowState = {
     restricted: false,
     open_now: true,
@@ -344,6 +355,43 @@ describe("Windows machines", () => {
         {},
       ),
     );
+  });
+
+  it("selects all listed updates and clears the selection", async () => {
+    osType = "linux";
+    const dlg = await openDetails();
+    fireEvent.click(await within(dlg).findByText(/Select all shown/));
+    expect(within(dlg).getByText(/Update selected now \(2\)/)).toBeTruthy();
+    fireEvent.click(within(dlg).getByText(/Clear selection \(2\)/));
+    expect(within(dlg).getByText(/Update selected now/).textContent).toBe(
+      "Update selected now",
+    );
+  });
+
+  it("selects only one kind at a time on Windows", async () => {
+    osType = "windows";
+    const dlg = await openDetails();
+    fireEvent.click(await within(dlg).findByText(/Select all shown/));
+    expect(within(dlg).getByText(/Update selected now \(2\)/)).toBeTruthy();
+    expect(within(dlg).queryByRole("alert")).toBeNull();
+  });
+
+  it("finds an update beyond the first few shown, and selects what was found", async () => {
+    osType = "linux";
+    bigList = true;
+    const dlg = await openDetails();
+    const box = await within(dlg).findByLabelText("Find an update");
+    expect(within(dlg).queryByText("libneedle1")).toBeNull();
+    fireEvent.change(box, { target: { value: "needle" } });
+    expect(within(dlg).getByText("libneedle1")).toBeTruthy();
+    expect(within(dlg).queryByText("pkg-00")).toBeNull();
+    fireEvent.click(within(dlg).getByLabelText("Select libneedle1"));
+    expect(within(dlg).getByText(/Update selected now \(1\)/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "pkg-0" } });
+    fireEvent.click(within(dlg).getByText(/Select all found/));
+    expect(within(dlg).getByText(/Update selected now \(11\)/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "zzz" } });
+    expect(within(dlg).getByText(/No update matches/)).toBeTruthy();
   });
 
   it("will not mix Windows updates and apps in one request", async () => {

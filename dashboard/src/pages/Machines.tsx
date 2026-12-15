@@ -522,6 +522,7 @@ function WaitingUpdates({
   const { org } = useAuth();
   const qc = useQueryClient();
   const [all, setAll] = useState(false);
+  const [find, setFind] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [sent, setSent] = useState<Job | null>(null);
@@ -595,7 +596,15 @@ function WaitingUpdates({
       </section>
     );
   }
-  const items = all ? u.items : u.items.slice(0, SHOWN_UPDATES);
+  const term = find.trim().toLowerCase();
+  // Searching looks through every listed update, not only the first few that are shown.
+  const items = term
+    ? u.items.filter((i) =>
+        `${i.name} ${i.title ?? ""}`.toLowerCase().includes(term),
+      )
+    : all
+      ? u.items
+      : u.items.slice(0, SHOWN_UPDATES);
   const windows = u.manager === "wua";
   const mac = u.manager === "softwareupdate";
   // Linux: every item is a package. Windows: a KB number is a Windows update, repo "winget" is an app. Mac: repo
@@ -632,6 +641,17 @@ function WaitingUpdates({
     setPicked((p) =>
       p.includes(name) ? p.filter((x) => x !== name) : [...p, name],
     );
+  // "Select all shown" takes the listed updates of one kind (the kind already picked, else the first one listed),
+  // because a request holds only one kind, and never more than the request limit.
+  const selectable = items.filter((i) => kindOf(i) !== null);
+  const wantKind = pickedKind ?? (selectable[0] ? kindOf(selectable[0]) : null);
+  const selectAll = () =>
+    setPicked((p) => {
+      const add = selectable
+        .filter((i) => kindOf(i) === wantKind && !p.includes(i.name))
+        .map((i) => i.name);
+      return [...p, ...add].slice(0, MAX_PICKED);
+    });
   return (
     <section className="mt-4 border-t border-slate-100 pt-3">
       <h3 className="text-sm font-semibold">Waiting updates</h3>
@@ -647,8 +667,42 @@ function WaitingUpdates({
               : `Checked ${timeAgo(u.checked_at)} with ${u.manager}, from the package lists the machine already has.`}
         </span>
       </p>
+      {u.items.length > 8 && (
+        <input
+          type="search"
+          className="mt-2 w-full rounded border border-slate-300 px-2 py-1 text-sm"
+          placeholder={`Find among ${u.items.length} updates (name or title)`}
+          aria-label="Find an update"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+        />
+      )}
+      {canAsk && !active && selectable.length > 1 && (
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+          <button
+            className="text-sky-700 hover:underline"
+            onClick={selectAll}
+            disabled={wantKind === null}
+          >
+            Select all {term ? "found" : "shown"} (up to {MAX_PICKED})
+          </button>
+          {picked.length > 0 && (
+            <button
+              className="text-sky-700 hover:underline"
+              onClick={() => setPicked([])}
+            >
+              Clear selection ({picked.length})
+            </button>
+          )}
+        </div>
+      )}
+      {term && items.length === 0 && (
+        <p className="mt-2 text-xs text-slate-500">
+          No update matches “{find.trim()}”.
+        </p>
+      )}
       {items.length > 0 && (
-        <ul className="mt-2 divide-y divide-slate-100 text-sm">
+        <ul className="mt-2 max-h-80 divide-y divide-slate-100 overflow-y-auto text-sm">
           {items.map((i) => (
             <li key={`${i.name}/${i.arch ?? ""}`} className="py-1.5">
               {canAsk && !active && kindOf(i) !== null && (
@@ -743,7 +797,7 @@ function WaitingUpdates({
           ))}
         </ul>
       )}
-      {!all && u.items.length > SHOWN_UPDATES && (
+      {!term && !all && u.items.length > SHOWN_UPDATES && (
         <button
           className="mt-2 text-xs text-sky-700 hover:underline"
           onClick={() => setAll(true)}
