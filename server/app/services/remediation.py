@@ -17,6 +17,16 @@ _SAFE_BREW = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._@-]{0,99}$")
 _SAFE_NPM = re.compile(r"^(?:@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*$")
 # Windows display names have spaces and brackets ("Mozilla Firefox (x64 en-US)"); they go inside double quotes.
 _SAFE_WIN_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 +._()#,-]{0,99}$")
+# Windows drivers and firmware: winget's catalog has none of them ("No available upgrade found"), so no command is given
+DRIVER_PATTERN = (
+    r"(\bdrivers?\b|\bfirmware\b|\bchipset\b|\bbios\b|^realtek\b|^nvidia (graphics|geforce|physx|hd audio)"
+    r"|^intel\(r\) (management engine|rapid storage|wireless|graphics|ethernet|chipset)|^amd (software|chipset|radeon))"
+)
+_DRIVER = re.compile(DRIVER_PATTERN, re.I)
+
+
+def is_windows_driver(name: str) -> bool:
+    return bool(_DRIVER.search(name))
 _SAFE_VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+._~-]{0,59}$")  # for "name>=version"
 
 
@@ -43,7 +53,7 @@ def fix_command(
         if _SAFE_BREW.fullmatch(name):
             return f"brew upgrade {name}"
     elif install_source in ("registry", "wmi"):
-        if _SAFE_WIN_NAME.fullmatch(name):
+        if _SAFE_WIN_NAME.fullmatch(name) and not is_windows_driver(name):
             return f'winget upgrade --name "{name}"'
     return None  # 'manual' (kernel, OS) and anything unusual: no command
 

@@ -310,3 +310,11 @@ async def test_a_finding_whose_fix_is_in_another_numbering_scheme_is_dropped_as_
     agent = await register_machine(client, admin, os_version="CentOS Linux 7")
     await submit(client, agent, [pkg("widget", "9.7-2", source="rpm"), pkg("gadget", "9.0", source="rpm")])
     assert [i["cve_id"] for i in (await risks(client, admin))["items"]] == ["CVE-2099-0302"]
+
+
+def test_windows_drivers_get_no_winget_command_but_programs_do():
+    assert fix_command("registry", "Realtek High Definition Audio Driver", None, "windows") is None
+    assert fix_command("registry", "NVIDIA Graphics Driver 551.23", None, "windows") is None
+    assert fix_command("registry", "Dell BIOS Update", None, "windows") is None
+    assert fix_command("registry", "7-Zip 23.01", None, "windows") == 'winget upgrade --name "7-Zip 23.01"'
+    assert fix_command("registry", "Mozilla Firefox (x64 en-US)", None, "windows") == 'winget upgrade --name "Mozilla Firefox (x64 en-US)"'

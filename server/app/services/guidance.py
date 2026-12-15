@@ -12,7 +12,7 @@ nothing from an untrusted package name is ever pasted into a shell line.
 import re
 from dataclasses import dataclass, field
 
-from app.services.remediation import _SAFE_BREW, _SAFE_NAME, _SAFE_NPM, _SAFE_WIN_NAME
+from app.services.remediation import _SAFE_BREW, _SAFE_NAME, _SAFE_NPM, _SAFE_WIN_NAME, DRIVER_PATTERN
 
 _DEB_VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+.:_~-]{0,79}$")  # epochs (1:2.3) and tildes are legal in dpkg versions
 
@@ -111,6 +111,11 @@ FAMILIES: tuple[Family, ...] = (
         "A newer runtime version can break an application that depends on older behaviour."],
        ["Find the applications that depend on it and check whether any is pinned to a version."],
        ["Restart those applications and run their own tests or a basic check."]),
+    _f("driver", "Windows driver or firmware", DRIVER_PATTERN, "medium", "reboot",
+       ["A wrong or badly matched driver can break sound, display, network or sleep on that PC; Windows can usually roll a driver back.",
+        "Drivers from the chip maker's site are generic: laptop and PC makers customise them, and the generic one can be refused or lose features."],
+       ["Make a restore point (search Windows for \"Create a restore point\") before installing a driver."],
+       ["Restart if asked, then check the device works (play a sound, connect to the network, wake from sleep)."]),
     _f("sudo", "Privilege tools", r"^(sudo.*|su|doas|polkitd|pkexec)$", "low", "none",
        ["A broken sudo can lock you out of administrator tasks."],
        ["Keep a root shell open (`sudo -i`) until you have confirmed `sudo` still works in a second shell."], ()),
@@ -208,9 +213,9 @@ _SOURCE_NOTES = {
     "npm": ["Change the version in `package.json` and commit the new `package-lock.json`, or the next install brings the old one back.",
             "Run the project's tests before deploying: `npm` upgrades can move other packages along."],
     "brew": ["`brew upgrade` may also upgrade programs that depend on this one; `brew upgrade --dry-run NAME` shows the plan first."],
-    "registry": ["`winget` only knows programs from its catalog. If it says no package matched, download the new version from the vendor's own site.",
+    "registry": ["`winget` only knows programs from its catalog. If it says no package matched, or 'No available upgrade found', its catalog has nothing newer: update the program from its own updater or download the new version from the vendor's own site.",
                  "If winget says several installed packages match, it prints a list with an Id column: run `winget upgrade --id <Id> --exact` with the one you mean (`winget upgrade` alone lists everything that has an update)."],
-    "wmi": ["`winget` only knows programs from its catalog. If it says no package matched, download the new version from the vendor's own site.",
+    "wmi": ["`winget` only knows programs from its catalog. If it says no package matched, or 'No available upgrade found', its catalog has nothing newer: update the program from its own updater or download the new version from the vendor's own site.",
             "If winget says several installed packages match, it prints a list with an Id column: run `winget upgrade --id <Id> --exact` with the one you mean (`winget upgrade` alone lists everything that has an update)."],
     "app": ["Quit the application, then update it from its own updater or the vendor's site."],
 }
@@ -233,6 +238,10 @@ def build(action: dict) -> Guide:
         family = _f("library", "Shared library", r".", "low", "service",
                     ["Programs that use this library keep the old copy in memory until they are restarted, so the fix is not active in them yet."],
                     (), ["Restart the services that use it, or the machine. On Debian and Ubuntu `needrestart` lists them."])
+
+    if family and family.key == "driver" and source not in ("registry", "wmi", "app"):
+        family = None  # Linux "firmware-*" and similar packages are ordinary packages
+    driver = bool(family and family.key == "driver")
 
     risk = family.risk if family else "low"
     restart = family.restart if family else "none"
@@ -280,10 +289,13 @@ def build(action: dict) -> Guide:
     steps.append(Step("Pick the time: " + ("tonight or the next quiet period" if restart in ("service", "reboot") else "any time; people using it may notice") + "."))
     if action.get("fix_command"):
         steps.append(Step(f"Update the package on the first machine{' (then repeat on each of the others)' if count > 1 else ''}:", action["fix_command"]))
+    elif driver:
+        steps.append(Step("winget has no drivers, so there is no command for this one. Open Settings, Windows Update, Advanced options, Optional updates, Driver updates, and install the update listed for this device, if there is one."))
+        steps.append(Step("If none is listed, download the driver from your PC or motherboard maker's support page (Dell, HP, Lenovo, ASUS and so on) using the model or serial number from Machines, Details. Use the chip maker's own site (for example Realtek, NVIDIA, Intel, AMD) only for a PC you built yourself."))
     else:
         steps.append(Step("Install the newest version your vendor offers for this program."))
     steps.append(Step(RESTART_LABELS[restart] if restart != "none" else "No restart is expected; check the result below."))
-    if source in ("dpkg", "rpm", "registry", "wmi", "brew"):
+    if source in ("dpkg", "rpm", "registry", "wmi", "brew") and not driver:
         steps.append(Step("Machines that opted in can do this from VRAS: Machines, Details, tick the update and press Update selected now."))
     binary = action.get("binary_name") or name  # the package the command names (the source package may have no package of its own)
     v = _verify(source, binary, os_type)

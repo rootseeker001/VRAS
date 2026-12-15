@@ -164,3 +164,18 @@ def test_a_source_package_with_no_binary_of_its_own_checks_and_rolls_back_the_bi
 def test_windows_advice_says_what_to_do_when_winget_finds_several_matches():
     win = one("Microsoft Edge", source="registry", installed="159.0", fixed="160.0")
     assert any("--id <Id> --exact" in n for n in win.notes)
+
+
+def test_a_windows_driver_gets_no_winget_command_and_driver_advice():
+    g = one("Realtek High Definition Audio Driver", source="registry", installed="6.0.1.7989", fixed="6.0.9433.1")
+    assert g.family == "Windows driver or firmware"
+    assert all(s.command is None for s in g.steps) and any("Optional updates" in s.text for s in g.steps)
+    assert not any("Update selected now" in s.text for s in g.steps)
+    assert any("restore point" in b for b in g.before)
+    assert guide_for([row(name="Realtek High Definition Audio Driver", install_source="registry", version="6.0.1", fixed_version="6.0.9")])  # builds
+
+
+def test_linux_firmware_packages_are_ordinary_packages():
+    g = one("firmware-linux-free", source="dpkg", installed="1.0", fixed="2.0")
+    assert g.family != "Windows driver or firmware"
+    assert g.steps[1].command == "sudo apt-get update && sudo apt-get install --only-upgrade firmware-linux-free"
