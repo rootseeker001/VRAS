@@ -6,6 +6,7 @@
 """
 
 import json
+import re
 import logging
 from dataclasses import dataclass
 from datetime import datetime
@@ -284,6 +285,20 @@ async def _apply_osv(
     return kept, fixes
 
 
+def plausible_fix(installed: str | None, fixed: str | None) -> bool:
+    """False when NVD's end-of-range version is in a different numbering scheme from the installed one (a date such as
+    2024-08-27, a year such as 2020 against Edge 159, 2026.01 against 5.2.1). Comparing the two numbers means nothing
+    then, so the finding is a name collision, not a vulnerability, and naming that "fix" would send people to a version
+    that does not exist. A fix whose first number is far above the installed one is rejected: more than three times
+    as high and more than 30 higher."""
+    a = re.match(r"(?:\d+:)?(\d+)", installed or "")
+    b = re.match(r"(?:\d+:)?(\d+)", fixed or "")
+    if not a or not b:
+        return True
+    have, want = int(a.group(1)), int(b.group(1))
+    return want <= max(have * 3, have + 30)
+
+
 def _pick_fix(
     pkg: PackageRef,
     cve_id: str,
@@ -399,6 +414,8 @@ async def process_agent(
                     fix_source = "upstream" if fix_version else None
                 else:
                     fix_version, fix_source = _pick_fix(pkg, cve_id, distro, distro_fixes, upstream)
+                    if fix_source == "upstream" and not plausible_fix(pkg.effective_version, fix_version):
+                        continue  # NVD's numbers are in another scheme: a name collision, not a finding
                 score = compute_score(sig["cvss"], sig["epss"], sig["has_exploit"], settings)
                 payload.append(
                     {

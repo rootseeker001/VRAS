@@ -292,3 +292,21 @@ async def test_rescoring_after_osv_fixes_a_finding_made_before_osv_had_answered(
     await add_osv(db, "brotli", "1.2.0", "GHSA-aaaa-bbbb-0205", ["CVE-2099-0205"], {"brotli": ["1.2.1"]})
     assert await rescore_language_machines(db, get_settings()) == 1
     assert (await one(client, admin))["fixed_version"] == "1.2.1"
+
+
+def test_a_fix_in_another_numbering_scheme_is_not_plausible():
+    from app.services.pipeline import plausible_fix
+
+    assert plausible_fix("159.0.4402.55", "160.0.1") and plausible_fix("120.0", "200.0") and plausible_fix("1.2.0", "9.0")
+    assert plausible_fix("2019.3", "2020.1") and plausible_fix("1:7.81.0-1", "8.0.0") and plausible_fix("weird", "2.0")
+    assert not plausible_fix("159.0.4402.55", "2020")  # Edge against another product called "edge"
+    assert not plausible_fix("9.7-2", "2024-08-27") and not plausible_fix("5.2.1-0kali2", "2026.01.0")
+
+
+async def test_a_finding_whose_fix_is_in_another_numbering_scheme_is_dropped_as_a_name_collision(client, db):
+    await add_cve(db, "CVE-2099-0301", "acme", "widget", "2024-08-27")
+    await add_cve(db, "CVE-2099-0302", "acme", "gadget", "10.0")
+    admin = await onboard(client)
+    agent = await register_machine(client, admin, os_version="CentOS Linux 7")
+    await submit(client, agent, [pkg("widget", "9.7-2", source="rpm"), pkg("gadget", "9.0", source="rpm")])
+    assert [i["cve_id"] for i in (await risks(client, admin))["items"]] == ["CVE-2099-0302"]

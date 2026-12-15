@@ -148,13 +148,17 @@ def _verify(source: str, name: str, os_type: str | None) -> tuple[str, str | Non
     return None
 
 
-def _rollback(source: str, name: str, installed: str) -> list[str]:
+def _rollback(source: str, name: str, installed: str, binary: str | None = None) -> list[str]:
     """How to go back. Honest about the catch: an older version means the vulnerability is back."""
     lines: list[str] = []
-    if source == "dpkg" and _SAFE_NAME.fullmatch(name) and _DEB_VERSION.fullmatch(installed):
+    binary = binary or name
+    if source == "dpkg" and binary != name and _SAFE_NAME.fullmatch(binary):
+        # the source package's version is not the version of the installed binary package (for example +b2 rebuilds)
+        lines.append(f"List the versions your repositories still offer with `apt list -a {binary}`, then install the old one with `sudo apt-get install {binary}=<version from that list>`.")
+    elif source == "dpkg" and _SAFE_NAME.fullmatch(name) and _DEB_VERSION.fullmatch(installed):
         lines.append(f"List the versions your repositories still offer with `apt list -a {name}`, then install the old one with `sudo apt-get install {name}={installed}`.")
     elif source == "rpm" and _SAFE_NAME.fullmatch(name):
-        lines.append(f"`sudo dnf downgrade {name}` goes back one version; `sudo dnf history undo last` reverses the whole last transaction.")
+        lines.append(f"`sudo dnf downgrade {binary}` goes back one version; `sudo dnf history undo last` reverses the whole last transaction.")
     elif source == "pip" and _SAFE_NAME.fullmatch(name) and _DEB_VERSION.fullmatch(installed):
         lines.append(f'Reinstall the old version with `python3 -m pip install "{name}=={installed}"`.')
     elif source == "npm":
@@ -204,8 +208,10 @@ _SOURCE_NOTES = {
     "npm": ["Change the version in `package.json` and commit the new `package-lock.json`, or the next install brings the old one back.",
             "Run the project's tests before deploying: `npm` upgrades can move other packages along."],
     "brew": ["`brew upgrade` may also upgrade programs that depend on this one; `brew upgrade --dry-run NAME` shows the plan first."],
-    "registry": ["`winget` only knows programs from its catalog. If it says no package matched, download the new version from the vendor's own site."],
-    "wmi": ["`winget` only knows programs from its catalog. If it says no package matched, download the new version from the vendor's own site."],
+    "registry": ["`winget` only knows programs from its catalog. If it says no package matched, download the new version from the vendor's own site.",
+                 "If winget says several installed packages match, it prints a list with an Id column: run `winget upgrade --id <Id> --exact` with the one you mean (`winget upgrade` alone lists everything that has an update)."],
+    "wmi": ["`winget` only knows programs from its catalog. If it says no package matched, download the new version from the vendor's own site.",
+            "If winget says several installed packages match, it prints a list with an Id column: run `winget upgrade --id <Id> --exact` with the one you mean (`winget upgrade` alone lists everything that has an update)."],
     "app": ["Quit the application, then update it from its own updater or the vendor's site."],
 }
 
@@ -279,7 +285,8 @@ def build(action: dict) -> Guide:
     steps.append(Step(RESTART_LABELS[restart] if restart != "none" else "No restart is expected; check the result below."))
     if source in ("dpkg", "rpm", "registry", "wmi", "brew"):
         steps.append(Step("Machines that opted in can do this from VRAS: Machines, Details, tick the update and press Update selected now."))
-    v = _verify(source, name, os_type)
+    binary = action.get("binary_name") or name  # the package the command names (the source package may have no package of its own)
+    v = _verify(source, binary, os_type)
     verify = []
     if v:
         verify.append(Step(f"{v[0]}: it should show {target} or newer.", v[1]))
@@ -297,5 +304,5 @@ def build(action: dict) -> Guide:
     return Guide(
         headline=headline.strip(), risk=risk, restart=restart, restart_text=RESTART_LABELS[restart],
         family=family.title if family else None, before=before, steps=steps, could_break=could_break,
-        verify=verify, rollback=_rollback(source, name, installed), notes=notes + _SOURCE_NOTES.get(source, []),
+        verify=verify, rollback=_rollback(source, name, installed, binary), notes=notes + _SOURCE_NOTES.get(source, []),
     )  # fmt: skip

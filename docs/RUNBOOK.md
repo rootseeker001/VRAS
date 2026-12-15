@@ -328,3 +328,7 @@ Change the value in Render (or GitHub Actions secrets), then redeploy. To revoke
 ## Fix versions for Python and npm packages (9v)
 
 Findings on `pip` and `npm` packages take `fixed_version` only from OSV (`pipeline._apply_osv`), never from NVD's CPE ranges, because NVD describes the upstream project and its version numbers can differ from PyPI/npm (Brotli: NVD 1.2.7, PyPI newest 1.2.1). With no OSV answer the version is NULL and the command is the unpinned upgrade. When OSV has checked the exact version, only CVEs that an OSV advisory lists (id or alias) are kept. `python -m app.cli osv-sync` ends by re-scoring machines that report pip/npm packages (`rescore_language_machines`), so the daily workflow applies new OSV answers the same day. To correct existing data at once: run the "Sync threat feeds" workflow manually after the deploy.
+
+## Findings whose fix is in another numbering scheme (9w)
+
+`pipeline.plausible_fix`: an NVD-only (upstream) finding is dropped when the end of NVD's range is far from the installed version's numbering (first number more than 3x and more than 30 above it: dates, years, calendar versions against semantic ones). The comparison that matched it was meaningless, so it is a name collision (another product with the same name), not a vulnerability. Distro-fixed and OSV-fixed findings are never affected. If a real finding ever disappears this way, look at the CPE range in `cpe_matches` for that CVE.

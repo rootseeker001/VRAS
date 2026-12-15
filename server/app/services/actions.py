@@ -102,6 +102,7 @@ def _action(key: tuple, rows: list[FindingRow], total_score: float) -> dict:
     return {
         "key": hashlib.sha1("|".join(map(str, key)).encode()).hexdigest()[:12],
         "package_name": package,
+        "binary_name": _binary_name(rows),
         "installed_version": installed,
         "install_source": install_source,
         "os_type": os_type or None,

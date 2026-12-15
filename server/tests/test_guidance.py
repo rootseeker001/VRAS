@@ -150,3 +150,17 @@ async def test_the_guide_endpoint_serves_everyone_and_matches_the_card(client, d
 
 def test_api_keys_stay_out_of_the_guide_route():
     assert not any("guide" in route for route in API_KEY_ROUTES)
+
+
+def test_a_source_package_with_no_binary_of_its_own_checks_and_rolls_back_the_binary_that_was_updated():
+    """Kali's `brotli` source builds `libbrotli1`: `dpkg-query -W brotli` finds nothing, and 1.2.0-4 is not the binary's version."""
+    g = guide_for([row(name="libbrotli1", source_package="brotli", install_source="dpkg", version="1.2.0-4+b2",
+                       source_version="1.2.0-4", fixed_version="1.2.0-4.1")])  # fmt: skip
+    assert g.steps[1].command.endswith("--only-upgrade libbrotli1")
+    assert g.verify[0].command == "dpkg-query -W libbrotli1"
+    assert "apt list -a libbrotli1" in g.rollback[0] and "libbrotli1=<version" in g.rollback[0]
+
+
+def test_windows_advice_says_what_to_do_when_winget_finds_several_matches():
+    win = one("Microsoft Edge", source="registry", installed="159.0", fixed="160.0")
+    assert any("--id <Id> --exact" in n for n in win.notes)
