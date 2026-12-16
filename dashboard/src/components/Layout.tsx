@@ -123,7 +123,11 @@ export function Layout() {
           <div className="mt-0.5 text-slate-500">
             {org?.role}
             {org?.via_partner && me?.partner ? ` via ${me.partner.name}` : ""}
-            {org ? ` · ${org.plan} plan` : ""}
+            {org
+              ? org.partner_name
+                ? ` · managed by ${org.partner_name}`
+                : ` · ${org.plan} plan`
+              : ""}
           </div>
           <div className="mt-2 flex gap-3">
             <Link to="/reset-password" className="text-sky-300 hover:underline">

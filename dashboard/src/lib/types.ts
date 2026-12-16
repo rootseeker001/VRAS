@@ -20,6 +20,7 @@ export interface Org {
   plan: string;
   role: Role;
   via_partner?: boolean; // reached as staff of the MSP partner that manages it
+  partner_name?: string | null; // the MSP partner that manages this organization (its plan is theirs)
 }
 export interface PartnerRef {
   id: string;

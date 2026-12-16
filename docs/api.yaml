@@ -8352,6 +8352,11 @@ components:
           type: boolean
           title: Via Partner
           default: false
+        partner_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Partner Name
       type: object
       required:
       - id

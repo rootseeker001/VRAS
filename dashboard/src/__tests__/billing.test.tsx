@@ -85,6 +85,65 @@ describe("BillingTab", () => {
     expect(openCheckout.mock.calls[0][0].transactionId).toBe("txn_1");
   });
 
+  it("shows how full the plan is and what the yearly price saves", async () => {
+    state = { ...base, machine_count: 4 };
+    show();
+    const bar = await screen.findByRole("progressbar", {
+      name: "Machines used",
+    });
+    expect(bar).toHaveAttribute("aria-valuenow", "4");
+    expect(bar).toHaveAttribute("aria-valuemax", "5");
+    expect(screen.getByText("80%")).toBeInTheDocument();
+    expect(screen.getByText("Yearly saves 17%")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Yearly" }));
+    expect(
+      screen.getByText(/Billed yearly, 17% less than monthly/),
+    ).toBeInTheDocument();
+  });
+
+  it("says so when the payment went through but the plan did not change", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      openCheckout.mockImplementationOnce(async (_o, done) => done());
+      show();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Upgrade to Pro" }),
+      );
+      expect(await screen.findByText(/Payment received/)).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(91_000);
+      expect(
+        await screen.findByText(/payment went through, but your plan has not/),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Check again" }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("measures a partner's client against the shared pool", async () => {
+    state = {
+      ...base,
+      partner_name: "Test MSP",
+      partner_machines: 3,
+      max_agents: 4,
+      machine_count: 2,
+      managed_by_owner: false,
+    };
+    show();
+    const bar = await screen.findByRole("progressbar", {
+      name: "Machines used",
+    });
+    expect(bar).toHaveAttribute("aria-valuenow", "3");
+    expect(screen.getByText("Managed by Test MSP")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /2 machines here, 3 of 4 used in Test MSP's shared pool/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says online payment is off when the server has no billing keys", async () => {
     state = { ...base, billing_enabled: false, prices: [] };
     show();

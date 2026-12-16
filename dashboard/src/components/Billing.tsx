@@ -27,6 +27,8 @@ export function BillingTab() {
   const qc = useQueryClient();
   // After a payment the webhook may take a few seconds: poll until the plan flips.
   const [waiting, setWaiting] = useState(false);
+  // True when 90 seconds went by after a payment and the plan still did not change.
+  const [stalled, setStalled] = useState(false);
   const q = useQuery({
     queryKey: ["billing", org?.id],
     queryFn: api.billing,
@@ -37,11 +39,17 @@ export function BillingTab() {
 
   const paid = q.data?.has_subscription ?? false;
   useEffect(() => {
-    if (waiting && paid) setWaiting(false);
+    if (waiting && paid) {
+      setWaiting(false);
+      setStalled(false);
+    }
   }, [waiting, paid]);
   useEffect(() => {
     if (!waiting) return;
-    const t = window.setTimeout(() => setWaiting(false), 90_000);
+    const t = window.setTimeout(() => {
+      setWaiting(false);
+      setStalled(true);
+    }, 90_000);
     return () => window.clearTimeout(t);
   }, [waiting]);
 
@@ -55,6 +63,7 @@ export function BillingTab() {
           environment: c.environment,
         },
         () => {
+          setStalled(false);
           setWaiting(true);
           void qc.invalidateQueries({ queryKey: ["billing"] });
         },
@@ -90,6 +99,18 @@ export function BillingTab() {
     <span>Contact the VRAS owner</span>
   );
 
+  const monthly = Number(price("month")?.amount);
+  const yearly = Number(price("year")?.amount);
+  const saving =
+    monthly > 0 && yearly > 0
+      ? Math.round((1 - yearly / (monthly * 12)) * 100)
+      : 0;
+  const used = b.partner_name ? (b.partner_machines ?? 0) : b.machine_count;
+  const pct =
+    b.max_agents > 0
+      ? Math.min(100, Math.round((used / b.max_agents) * 100))
+      : 0;
+
   return (
     <div className="space-y-6">
       {error && (
@@ -100,10 +121,29 @@ export function BillingTab() {
       {waiting && (
         <p
           role="status"
-          className="rounded bg-emerald-50 p-2 text-sm text-emerald-900"
+          className="rounded bg-emerald-50 p-3 text-sm text-emerald-900"
         >
           Payment received. Your plan updates in a few seconds…
         </p>
+      )}
+      {stalled && !paid && (
+        <div
+          role="alert"
+          className="rounded bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          <b>Your payment went through, but your plan has not updated yet.</b>{" "}
+          This normally takes a few seconds. If it still says Free in a few
+          minutes, {contact} and we will fix it; you are not charged twice.
+          <button
+            className="btn-secondary ml-3"
+            onClick={() => {
+              setStalled(false);
+              void q.refetch();
+            }}
+          >
+            Check again
+          </button>
+        </div>
       )}
       {b.status === "past_due" && (
         <div
@@ -131,49 +171,75 @@ export function BillingTab() {
         </p>
       )}
 
-      <section className="card p-4" aria-labelledby="bill-now">
-        <h2 id="bill-now" className="text-base font-semibold">
-          Your plan
-        </h2>
-        <p className="mt-2 text-sm">
-          {b.partner_name ? (
-            <span className="rounded bg-slate-100 px-2 py-0.5 font-medium">
-              Managed by {b.partner_name}
+      <section className="card p-5" aria-labelledby="bill-now">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="bill-now" className="text-sm font-medium text-slate-500">
+              Your plan
+            </h2>
+            <p className="mt-1 flex flex-wrap items-center gap-2">
+              {b.partner_name ? (
+                <span className="text-xl font-semibold">
+                  Managed by {b.partner_name}
+                </span>
+              ) : (
+                <span className="text-xl font-semibold capitalize">
+                  {b.plan}
+                </span>
+              )}
+              {b.environment === "sandbox" && b.billing_enabled && (
+                <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                  Test mode
+                </span>
+              )}
+            </p>
+          </div>
+          {b.has_subscription && b.can_manage && (
+            <div className="text-right">
+              <button
+                className="btn-secondary"
+                disabled={portal.isPending}
+                onClick={() => portal.mutate()}
+              >
+                Manage billing
+              </button>
+              <p className="mt-1 max-w-xs text-xs text-slate-500">
+                Update your card, download invoices or cancel.
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="mt-4">
+          <div className="flex items-baseline justify-between text-sm">
+            <span>
+              {b.partner_name
+                ? `${b.machine_count} machines here, ${b.partner_machines ?? 0} of ${b.max_agents} used in ${b.partner_name}'s shared pool`
+                : `${b.machine_count} of ${b.max_agents} machines used`}
             </span>
-          ) : (
-            <span className="rounded bg-slate-100 px-2 py-0.5 font-medium capitalize">
-              {b.plan}
-            </span>
-          )}{" "}
-          ·{" "}
-          {b.partner_name
-            ? `${b.machine_count} machines here, ${b.partner_machines ?? 0} of ${b.max_agents} used in ${b.partner_name}'s shared pool`
-            : `${b.machine_count} of ${b.max_agents} machines used`}
+            <span className="text-xs text-slate-500">{pct}%</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Machines used"
+            aria-valuemin={0}
+            aria-valuemax={b.max_agents}
+            aria-valuenow={used}
+            className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"
+          >
+            <div
+              className={`h-full rounded-full ${pct >= 90 ? "bg-amber-500" : "bg-sky-500"}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
           {b.has_subscription && b.period_end && !b.cancel_at && (
-            <>
-              {" "}
-              · renews on {day(b.period_end)}
+            <p className="mt-3 text-sm text-slate-600">
+              Renews on {day(b.period_end)}
               {b.interval
                 ? ` (billed ${b.interval === "year" ? "yearly" : "monthly"})`
                 : ""}
-            </>
-          )}
-        </p>
-        {b.has_subscription && b.can_manage && (
-          <div className="mt-3">
-            <button
-              className="btn-secondary"
-              disabled={portal.isPending}
-              onClick={() => portal.mutate()}
-            >
-              Manage billing
-            </button>
-            <p className="mt-1 text-xs text-slate-500">
-              Opens the payment provider's portal: update your card, download
-              invoices, or cancel.
             </p>
-          </div>
-        )}
+          )}
+        </div>
         {b.partner_name ? (
           <p className="mt-3 text-sm text-slate-600">
             {b.partner_name} manages this organization and pays for its machines
@@ -193,11 +259,18 @@ export function BillingTab() {
           <h2 id="bill-plans" className="sr-only">
             Plans
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-stretch gap-4 sm:grid-cols-2">
             <PlanCard
               title="Free"
               current={b.plan === "free"}
-              priceLine="Free"
+              priceLine={
+                money({
+                  interval: "month",
+                  amount: "0",
+                  currency: price("month")?.currency ?? "USD",
+                }) ?? "Free"
+              }
+              note="No card needed"
               items={[
                 `Up to ${b.free_machines} machines`,
                 "Risk-ranked findings with CVSS, EPSS and exploit data",
@@ -212,6 +285,11 @@ export function BillingTab() {
                   ? `${money(price(interval))} / ${interval}`
                   : "Paid plan"
               }
+              note={
+                interval === "year" && saving > 0
+                  ? `Billed yearly, ${saving}% less than monthly`
+                  : "Billed monthly, cancel any time"
+              }
               items={[
                 `Up to ${b.pro_machines} machines`,
                 "Everything in Free",
@@ -221,22 +299,29 @@ export function BillingTab() {
               {b.plan !== "pro" && !b.has_subscription && (
                 <>
                   {b.billing_enabled && b.prices.length > 1 && (
-                    <div
-                      role="radiogroup"
-                      aria-label="Billing period"
-                      className="mb-3 inline-flex rounded border border-slate-300 text-sm"
-                    >
-                      {(["month", "year"] as const).map((i) => (
-                        <button
-                          key={i}
-                          role="radio"
-                          aria-checked={interval === i}
-                          className={`px-3 py-1 ${interval === i ? "bg-sky-600 text-white" : "bg-white text-slate-700"}`}
-                          onClick={() => setInterval_(i)}
-                        >
-                          {i === "month" ? "Monthly" : "Yearly"}
-                        </button>
-                      ))}
+                    <div className="mb-3 flex items-center gap-3">
+                      <div
+                        role="radiogroup"
+                        aria-label="Billing period"
+                        className="inline-flex overflow-hidden rounded border border-slate-300 text-sm"
+                      >
+                        {(["month", "year"] as const).map((i) => (
+                          <button
+                            key={i}
+                            role="radio"
+                            aria-checked={interval === i}
+                            className={`px-3 py-1 ${interval === i ? "bg-sky-600 text-white" : "bg-white text-slate-700"}`}
+                            onClick={() => setInterval_(i)}
+                          >
+                            {i === "month" ? "Monthly" : "Yearly"}
+                          </button>
+                        ))}
+                      </div>
+                      {saving > 0 && (
+                        <span className="text-xs font-medium text-emerald-700">
+                          Yearly saves {saving}%
+                        </span>
+                      )}
                     </div>
                   )}
                   {!b.billing_enabled ? (
@@ -246,7 +331,7 @@ export function BillingTab() {
                     </p>
                   ) : b.can_manage ? (
                     <button
-                      className="btn-primary"
+                      className="btn-primary w-full"
                       disabled={upgrade.isPending || waiting}
                       onClick={() => upgrade.mutate()}
                     >
@@ -259,14 +344,14 @@ export function BillingTab() {
                   )}
                   {b.environment === "sandbox" && b.billing_enabled && (
                     <p className="mt-2 text-xs text-amber-700">
-                      Test mode: no real money is charged.
+                      No real money is charged.
                     </p>
                   )}
                 </>
               )}
             </PlanCard>
           </div>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-slate-500">
             Need more than {b.pro_machines} machines, invoicing or a custom
             agreement? {contact}. Payments are handled by Paddle, our merchant
             of record: it charges and remits tax and sends your invoices. VRAS
@@ -282,35 +367,43 @@ function PlanCard({
   title,
   current,
   priceLine,
+  note,
   items,
   children,
 }: {
   title: string;
   current: boolean;
   priceLine: string;
+  note?: string;
   items: string[];
   children?: React.ReactNode;
 }) {
   return (
     <div
-      className={`card p-4 ${current ? "ring-2 ring-sky-500" : ""}`}
+      className={`card flex h-full flex-col p-5 ${current ? "ring-2 ring-sky-500" : ""}`}
       aria-label={`${title} plan`}
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-semibold">{title}</h3>
+        <h3 className="text-sm font-medium text-slate-500">{title}</h3>
         {current && (
           <span className="rounded bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800">
             Current plan
           </span>
         )}
       </div>
-      <p className="mt-1 text-lg font-semibold">{priceLine}</p>
-      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
+      <p className="mt-2 text-2xl font-semibold">{priceLine}</p>
+      {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
+      <ul className="mt-4 space-y-2 text-sm text-slate-700">
         {items.map((i) => (
-          <li key={i}>{i}</li>
+          <li key={i} className="flex gap-2">
+            <span aria-hidden="true" className="text-emerald-600">
+              ✓
+            </span>
+            <span>{i}</span>
+          </li>
         ))}
       </ul>
-      <div className="mt-4">{children}</div>
+      <div className="mt-auto pt-5">{children}</div>
     </div>
   );
 }

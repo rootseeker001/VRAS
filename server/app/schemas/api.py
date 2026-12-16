@@ -487,6 +487,7 @@ class OrgOut(BaseModel):
     plan: str
     role: str
     via_partner: bool = False  # reached as staff of the MSP partner that manages it, not as a direct member
+    partner_name: str | None = None  # the MSP partner that manages this organization, if any (its plan is theirs)
 
 
 class PartnerRef(BaseModel):

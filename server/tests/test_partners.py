@@ -86,6 +86,7 @@ async def test_partner_pages_do_not_exist_for_everyone_else(client, db):
         assert (await client.get(API + path, headers=admin.h)).status_code == 404
     me = (await client.get(f"{API}/me", headers=admin.h)).json()
     assert me["partner"] is None and me["orgs"][0]["via_partner"] is False
+    assert me["orgs"][0]["partner_name"] is None
     b = (await client.get(f"{API}/branding", headers=admin.h)).json()
     assert b == {"managed_by": None, "brand_name": None, "brand_color": None, "hide_vras_credit": False, "logo_data_url": None}
     assert (await client.get(f"{API}/admin/partners", headers=admin.h)).status_code == 404
@@ -104,6 +105,7 @@ async def test_owner_creates_a_partner_and_its_admin_reaches_every_client(client
     me = (await client.get(f"{API}/me", headers=boss.h)).json()
     assert {o["name"] for o in me["orgs"]} == {"Zeta Dental", "Alpha Law"}
     assert all(o["via_partner"] and o["role"] == "admin" for o in me["orgs"])
+    assert {o["partner_name"] for o in me["orgs"]} == {"SecureOps MSP"}  # the sidebar says who manages it
 
     # an ordinary org endpoint works inside each client, chosen with X-Org-Id
     for org_id, name in ((a, "Zeta Dental"), (b, "Alpha Law")):
@@ -192,6 +194,7 @@ async def test_a_direct_membership_never_lowers_the_partner_role(client, db, aut
         )
     orgs = (await client.get(f"{API}/me", headers=viewer.h)).json()["orgs"]
     assert [(o["role"], o["via_partner"]) for o in orgs] == [("admin", False)]
+    assert orgs[0]["partner_name"] == "SecureOps MSP"  # also for a direct member of a managed client
     assert (await client.post(f"{API}/org/tokens", headers=as_org(viewer, a))).status_code == 201
 
     # a member of a client that has no partner is untouched
