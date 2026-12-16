@@ -236,10 +236,15 @@ async def create_job(
     ).scalar_one()
     if waiting >= MAX_PENDING_PER_ORG:
         raise ApiError(409, "TOO_MANY_PENDING", f"{MAX_PENDING_PER_ORG} requests are already waiting for approval")
+    # A preview changes nothing, so it never blocks a real request, and a real request never blocks a preview. Only a
+    # real request blocks the next real one, and a preview blocks only another preview.
     active = (
         await conn.execute(
-            text("SELECT status FROM jobs WHERE agent_id = :a AND status IN ('pending_approval','approved','running')"),
-            {"a": agent_id},
+            text(
+                """SELECT status FROM jobs WHERE agent_id = :a AND status IN ('pending_approval','approved','running')
+                   AND (COALESCE(params->>'dry_run', 'false') = 'true') = :p LIMIT 1"""
+            ),
+            {"a": agent_id, "p": dry_run},
         )
     ).first()
     if active is not None:
@@ -406,23 +411,26 @@ async def claim(
     from app.services import policies  # imported here: policies uses this module too
 
     await policies.run_for_machine(conn, org_id, agent_id)  # item 16: an update policy may ask for something now
-    row = (
+    candidates = (
         await conn.execute(
             text(
                 """SELECT id, payload, signature, params, ignore_window FROM jobs
                    WHERE agent_id = :a AND status = 'approved' AND expires_at > now()
                      AND (not_before IS NULL OR not_before <= now())
-                   ORDER BY approved_at LIMIT 1 FOR UPDATE SKIP LOCKED"""
+                   ORDER BY approved_at LIMIT 10 FOR UPDATE SKIP LOCKED"""
             ),
             {"a": agent_id},
         )
-    ).first()
+    ).all()
+    if not candidates:
+        return None
+    windows = (await maintenance.for_machines(conn, org_id, [agent_id])).get(agent_id, [])
+    window_open = maintenance.state(windows, datetime.now(UTC)).open_now
+    # The oldest job the machine may take now: one held by a closed window is passed over (a preview waiting behind
+    # it is not stuck), and is handed over once the window opens.
+    row = next((c for c in candidates if window_open or not _bound_by_window(c)), None)
     if row is None:
         return None
-    if _bound_by_window(row):
-        windows = (await maintenance.for_machines(conn, org_id, [agent_id])).get(agent_id, [])
-        if not maintenance.state(windows, datetime.now(UTC)).open_now:
-            return None
     await conn.execute(text("UPDATE jobs SET status = 'running', started_at = now() WHERE id = :i"), {"i": row.id})
     return {"id": row.id, "payload": row.payload, "signature": row.signature}
 

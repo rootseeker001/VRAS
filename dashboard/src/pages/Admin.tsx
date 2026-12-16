@@ -157,6 +157,12 @@ export function Admin() {
 }
 
 /** MSP partners: create one, set its shared machine pool, attach an existing organization. */
+/** Two organizations may share a name, so the pickers also show who runs it and a short id. */
+function orgLabel(o: { id: string; name: string; admin_emails: string[] }) {
+  const who = o.admin_emails[0] ? ` · ${o.admin_emails[0]}` : "";
+  return `${o.name}${who} · #${o.id.slice(0, 4)}`;
+}
+
 function PartnersSection({ orgs }: { orgs: AdminOrg[] }) {
   const qc = useQueryClient();
   const partners = useQuery({
@@ -363,7 +369,7 @@ function PartnerRow({
             <option value="">Choose…</option>
             {free.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.name}
+                {orgLabel(o)}
               </option>
             ))}
           </select>
@@ -404,7 +410,8 @@ function OrgRow({
       <td className="px-3 py-2 font-medium">
         {o.name}
         <div className="text-xs font-normal text-slate-500">
-          since {new Date(o.created_at).toLocaleDateString()}
+          since {new Date(o.created_at).toLocaleDateString()} · #
+          {o.id.slice(0, 4)}
         </div>
       </td>
       <td className="px-3 py-2 text-slate-600">

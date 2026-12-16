@@ -271,7 +271,10 @@ async def evaluate_machine(conn: AsyncConnection, org_id: UUID, agent_id: UUID, 
     await agent_jobs.expire_stale(conn, org_id)
     busy = (
         await conn.execute(
-            text("SELECT 1 FROM jobs WHERE agent_id = :a AND status IN ('pending_approval','approved','running')"),
+            text(
+                """SELECT 1 FROM jobs WHERE agent_id = :a AND status IN ('pending_approval','approved','running')
+                   AND COALESCE(params->>'dry_run', 'false') <> 'true'"""
+            ),
             {"a": agent_id},
         )
     ).first()

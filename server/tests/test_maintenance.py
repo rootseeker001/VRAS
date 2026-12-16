@@ -436,3 +436,34 @@ async def test_the_one_live_job_rule_still_holds_during_a_retry(client, db):
     await fail(client, web, first["id"])
     err = await call(client, admin, "POST", "/jobs", 409, json={"agent_id": web["agent_id"], "packages": ["curl"]})
     assert err["code"] == "JOB_ACTIVE"
+
+
+async def test_a_preview_and_a_real_request_do_not_block_each_other(client, db):
+    admin = await onboard(client)
+    web = await linux_machine(client, admin)
+    await v2(client, web)
+    preview = await ask(client, admin, web, dry_run=True)
+    real = await ask(client, admin, web, ["curl"])  # a waiting preview does not stop a real request
+    assert preview["dry_run"] is True and real["dry_run"] is False
+    # a real request still blocks the next real one, and a preview still blocks the next preview
+    assert (await ask(client, admin, web, ["openssl"], expect=409))["code"] == "JOB_ACTIVE"
+    assert (await ask(client, admin, web, ["openssl"], dry_run=True, expect=409))["code"] == "JOB_ACTIVE"
+    # and a real request waiting for approval does not stop a preview once the first preview is done
+    await call(client, admin, "POST", f"/jobs/{preview['id']}/cancel", 200)
+    assert (await ask(client, admin, web, ["openssl"], dry_run=True))["dry_run"] is True
+
+
+async def test_a_preview_is_handed_over_while_a_real_job_waits_for_a_closed_window(client, db):
+    admin = await onboard(client)
+    web = await linux_machine(client, admin)
+    await v2(client, web)
+    await call(client, admin, "POST", "/maintenance/windows", 201, json=win("never"))
+    real = await request_and_approve(client, admin, web)
+    assert real["waiting_for_window"] is True
+    assert await v2(client, web) is None  # the held job stays put
+    preview = await ask(client, admin, web, ["curl"], dry_run=True)
+    handed = await v2(client, web)
+    assert handed and handed["id"] == preview["id"]  # not stuck behind the held job
+    await call(client, admin, "DELETE", f"/maintenance/windows/{(await call(client, admin, 'GET', '/maintenance/windows', 200))[0]['id']}", 204)
+    again = await v2(client, web)
+    assert again and again["id"] == real["id"]  # once no window applies, the real job goes
