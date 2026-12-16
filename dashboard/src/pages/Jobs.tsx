@@ -78,8 +78,12 @@ function JobDetails({ job }: { job: Job }) {
             <ul className="space-y-0.5">
               {r.packages.map((p) => (
                 <li key={p.name}>
-                  <span className="font-mono">{p.name}</span>: {p.before ?? "?"}
+                  <span className="font-mono">{p.name}</span>:{" "}
+                  {p.before ?? "not installed"}
                   {p.after && p.after !== p.before ? ` → ${p.after}` : ""}
+                  {job.kind === "remove_software" && p.before && !p.after
+                    ? " → removed"
+                    : ""}
                   {p.after && p.after === p.before && " (unchanged)"}
                 </li>
               ))}

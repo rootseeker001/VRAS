@@ -488,6 +488,43 @@ describe("Jobs page", () => {
     expect(screen.getByText(/Setting up openssl/)).toBeTruthy();
   });
 
+  it("says not installed before an install, and removed after a removal", async () => {
+    jobList = [
+      job({
+        id: "i",
+        kind: "install_software",
+        status: "succeeded",
+        can_approve: false,
+        result: {
+          summary: "Installed 1 of 1 package(s).",
+          packages: [{ name: "cowsay", before: null, after: "3.03" }],
+          output: "",
+          reboot_required: false,
+        },
+      }),
+      job({
+        id: "r",
+        kind: "remove_software",
+        status: "succeeded",
+        can_approve: false,
+        result: {
+          summary: "Removed 1 of 1 package(s).",
+          packages: [{ name: "tree", before: "2.3.2-1", after: null }],
+          output: "",
+          reboot_required: false,
+        },
+      }),
+    ];
+    renderPage("jobs");
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: "Details" }))[0],
+    );
+    expect(await screen.findByText(/not installed/)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Details" })[0]);
+    expect(await screen.findByText(/2\.3\.2-1/)).toBeTruthy();
+    expect(screen.getByText(/→ removed/)).toBeTruthy();
+  });
+
   it("labels the kind of request and says what a Windows job will do", async () => {
     jobList = [
       job({ kind: "install_windows_updates", packages: ["KB5037771"] }),

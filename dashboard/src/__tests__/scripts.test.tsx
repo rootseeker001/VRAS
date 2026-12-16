@@ -295,13 +295,14 @@ describe("the scripts page", () => {
     fireEvent.change(within(dlg).getByLabelText("Stop it after"), {
       target: { value: "120" },
     });
+    fireEvent.click(within(dlg).getByLabelText(/Run now even outside/));
     fireEvent.click(within(dlg).getByText("Ask to run"));
     await waitFor(() =>
       expect(run).toHaveBeenCalledWith("s1", {
         agent_ids: [],
         group_id: "g1",
         dry_run: false,
-        ignore_window: false,
+        ignore_window: true,
         timeout_seconds: 120,
       }),
     );

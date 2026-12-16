@@ -219,6 +219,7 @@ describe("the software catalog", () => {
     expect(ask.disabled).toBe(true);
     fireEvent.click(within(dlg).getByLabelText(/web-01/));
     fireEvent.click(within(dlg).getByLabelText(/Restart afterwards/));
+    fireEvent.click(within(dlg).getByLabelText(/Run now even outside/));
     fireEvent.change(within(dlg).getByLabelText(/temporary reason/), {
       target: { value: "2" },
     });
@@ -231,7 +232,7 @@ describe("the software catalog", () => {
         group_id: null,
         dry_run: false,
         reboot: "if_needed",
-        ignore_window: false,
+        ignore_window: true,
         max_attempts: 2,
       }),
     );

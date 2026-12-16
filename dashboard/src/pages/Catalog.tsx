@@ -169,6 +169,7 @@ function Deploy({
   const [groupId, setGroupId] = useState("");
   const [preview, setPreview] = useState(false);
   const [reboot, setReboot] = useState(false);
+  const [runNow, setRunNow] = useState(false);
   const [retry, setRetry] = useState(1);
   const [result, setResult] = useState<DeployResult | null>(null);
   const list = (machines.data?.items ?? []).filter(
@@ -183,7 +184,7 @@ function Deploy({
         group_id: mode === "group" ? groupId : null,
         dry_run: preview,
         reboot: reboot && !preview ? "if_needed" : "never",
-        ignore_window: false,
+        ignore_window: runNow && !preview,
         max_attempts: retry,
       };
       return api.deploy(body);
@@ -384,6 +385,23 @@ function Deploy({
             />
             Restart afterwards if it says it needs one (only machines whose
             owner allowed restarts)
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={runNow && !preview}
+              disabled={preview}
+              onChange={(e) => setRunNow(e.target.checked)}
+            />
+            <span>
+              Run now even outside the maintenance window
+              <span className="block text-xs text-slate-500">
+                Only matters for machines under a window that is closed (without
+                this the request waits for it). Your choice is recorded in the
+                audit log. Previews are never held.
+              </span>
+            </span>
           </label>
           <div>
             <label htmlFor="dep-retry" className="label">

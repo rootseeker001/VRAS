@@ -176,6 +176,7 @@ function Run({ script, onClose }: { script: Script; onClose: () => void }) {
   const [groupId, setGroupId] = useState("");
   const [preview, setPreview] = useState(!script.approved);
   const [timeout, setTimeoutSeconds] = useState(300);
+  const [runNow, setRunNow] = useState(false);
   const [result, setResult] = useState<DeployResult | null>(null);
   const list = (machines.data?.items ?? []).filter(
     (m) => m.is_active && m.jobs_enabled && m.os_type === OS_OF[script.shell],
@@ -186,7 +187,7 @@ function Run({ script, onClose }: { script: Script; onClose: () => void }) {
         agent_ids: mode === "machines" ? picked : [],
         group_id: mode === "group" ? groupId : null,
         dry_run: preview,
-        ignore_window: false,
+        ignore_window: runNow && !preview,
         timeout_seconds: timeout,
       }),
     onSuccess: (r) => {
@@ -375,6 +376,23 @@ function Run({ script, onClose }: { script: Script; onClose: () => void }) {
               onChange={(e) => setPreview(e.target.checked)}
             />
             Preview only (check the script for mistakes, run nothing)
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={runNow && !preview}
+              disabled={preview}
+              onChange={(e) => setRunNow(e.target.checked)}
+            />
+            <span>
+              Run now even outside the maintenance window
+              <span className="block text-xs text-slate-500">
+                Only matters for machines under a window that is closed (without
+                this the request waits for it). Your choice is recorded in the
+                audit log.
+              </span>
+            </span>
           </label>
           <div>
             <label htmlFor="run-timeout" className="label">
