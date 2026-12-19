@@ -43,6 +43,7 @@ SCRIPT_KIND = "run_script"  # item 18
 SOFTWARE_KINDS = ("install_software", "remove_software")  # item 17: any supported OS; the catalog decides the package name
 OUTPUT_TAIL = 4000
 STUCK_RUNNING_HOURS = 3  # the agent's own limit is 30 minutes; beyond this it has surely died
+STOP_WAITING_MINUTES = 45  # after this long 'running' an admin may stop waiting (the agent's own limit per item is 30 minutes)
 MACHINE_FRESH_HOURS = 48
 RETRY_DELAY_MINUTES = 30
 LEVEL_WINDOWS = 2  # agent 0.8.0: understands long-lived signed jobs, restarts and retries
@@ -92,6 +93,10 @@ def _can_approve(status: str, requested_by: UUID | None, viewer: UUID | None, ad
     return admins < 2 or requested_by != viewer
 
 
+def _can_stop_waiting(r) -> bool:
+    return r.status == "running" and r.started_at is not None and datetime.now(UTC) - r.started_at > timedelta(minutes=STOP_WAITING_MINUTES)
+
+
 def to_out(r, viewer: UUID | None, admins: int, window: "maintenance.State | None" = None) -> JobOut:
     params = r.params if isinstance(r.params, dict) else json.loads(r.params)
     result = r.result if r.result is None or isinstance(r.result, dict) else json.loads(r.result)
@@ -105,7 +110,7 @@ def to_out(r, viewer: UUID | None, admins: int, window: "maintenance.State | Non
         reboot=r.reboot, ignore_window=r.ignore_window, attempt=r.attempt, max_attempts=r.max_attempts,
         not_before=r.not_before, waiting_for_window=waiting, window_opens_at=window.opens_at if waiting else None,
         policy_name=r.policy_name, ring=r.ring, batch_id=r.batch_id, catalog_item=r.catalog_item,
-        script_name=r.script_name,
+        script_name=r.script_name, can_stop_waiting=_can_stop_waiting(r),
     )  # fmt: skip
 
 
@@ -382,10 +387,24 @@ async def reject(conn: AsyncConnection, org: OrgCtx, job_id: UUID) -> JobOut:
 async def cancel(conn: AsyncConnection, org: OrgCtx, job_id: UUID) -> JobOut:
     await expire_stale(conn, org.org_id)
     row = await get_job(conn, org.org_id, job_id, for_update=True)
+    if _can_stop_waiting(row):
+        # The machine took longer than its own limit and has not reported: stop waiting so it is free for a new request.
+        # If it is somehow still working, its late report is refused (JOB_NOT_RUNNING) and nothing else changes.
+        summary = (
+            f"{org.email} stopped waiting after {STOP_WAITING_MINUTES} minutes: the machine did not report back. "
+            "It may have stopped or lost its connection; check the machine before trying again."
+        )
+        await conn.execute(
+            text("UPDATE jobs SET status = 'failed', finished_at = now(), result = CAST(:r AS jsonb) WHERE id = :i"),
+            {"i": job_id, "r": json.dumps({"summary": summary})},
+        )
+        await audit.record(conn, org.org_id, org.user_id, org.email, "job.stop_waiting", str(job_id), {"hostname": row.hostname})
+        return to_out(await get_job(conn, org.org_id, job_id), org.user_id, await _admin_count(conn, org.org_id))
     if row.status not in ("pending_approval", "approved"):
         raise ApiError(
             409, "JOB_NOT_CANCELLABLE",
-            "Only a request that has not started can be cancelled. A running update cannot be stopped from here.",
+            f"Only a request that has not started can be cancelled. A running update cannot be stopped from here; "
+            f"if the machine has not reported after {STOP_WAITING_MINUTES} minutes you can stop waiting for it.",
         )  # fmt: skip
     await conn.execute(text("UPDATE jobs SET status = 'cancelled', finished_at = now() WHERE id = :i"), {"i": job_id})
     await audit.record(conn, org.org_id, org.user_id, org.email, "job.cancel", str(job_id), {"hostname": row.hostname})

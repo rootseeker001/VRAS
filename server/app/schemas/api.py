@@ -1099,6 +1099,7 @@ class JobOut(BaseModel):
     batch_id: UUID | None = None  # set when the request was one of many made together (deploy to a group)
     catalog_item: str | None = None  # the catalog program an install or removal is about
     script_name: str | None = None  # the saved script a script run is about
+    can_stop_waiting: bool = False  # running longer than the agent's own limit: an admin may stop waiting for it
 
 
 # ---- software catalog and deployment (item 17) ----

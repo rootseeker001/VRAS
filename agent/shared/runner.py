@@ -327,6 +327,19 @@ def _jobs(
     return 0
 
 
+def _log_to_file(path: Path) -> None:
+    """The Windows job checker runs as a hidden scheduled task, so nothing it prints is seen: keep a small log of it
+    (two files of at most 200 KB, only job ids, package names and outcomes) so a stuck job can be explained."""
+    try:
+        from logging.handlers import RotatingFileHandler
+
+        handler = RotatingFileHandler(path, maxBytes=200_000, backupCount=1, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        logging.getLogger().addHandler(handler)
+    except OSError:
+        pass  # a log that cannot be written must never stop a job
+
+
 def main(
     collectors: Sequence[Collector],
     os_type: str,
@@ -343,6 +356,8 @@ def main(
         format="%(asctime)s %(levelname)s %(message)s",
         stream=sys.stderr,
     )
+    if args.command == "jobs" and os_type == "windows":
+        _log_to_file(config.default_path().with_name("jobs.log"))
     try:
         if args.command == "register":
             return _register(args, os_type, os_version_fn)

@@ -7737,6 +7737,10 @@ components:
           - type: string
           - type: 'null'
           title: Script Name
+        can_stop_waiting:
+          type: boolean
+          title: Can Stop Waiting
+          default: false
       type: object
       required:
       - id

@@ -838,6 +838,7 @@ export interface Job {
   finished_at: string | null;
   expires_at: string | null;
   can_approve: boolean;
+  can_stop_waiting?: boolean;
   result: JobResult | null;
   reboot: "never" | "if_needed";
   ignore_window: boolean;

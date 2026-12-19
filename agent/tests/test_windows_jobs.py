@@ -279,3 +279,25 @@ def test_a_winget_failure_caused_by_the_network_is_retryable_but_a_real_error_is
     res = wj.winget_upgrade(WG, run=NetFail(after="120.0"), find=lambda: "w")
     assert res.status == "failed" and res.retryable is True
     assert wj.winget_upgrade(WG, run=WingetFake(upgrade_code=-1978335189, after="120.0"), find=lambda: "w").retryable is False
+
+
+def test_the_windows_job_checker_keeps_a_small_log_file(tmp_path, monkeypatch):
+    """It runs as a hidden scheduled task, so without a file nobody could ever see why a job stopped."""
+    import logging
+
+    from agent.shared import runner
+
+    root = logging.getLogger()
+    before = list(root.handlers)
+    try:
+        runner._log_to_file(tmp_path / "jobs.log")
+        logging.getLogger("vras.test").warning("running job abc")
+        for h in root.handlers:
+            h.flush()
+        assert "running job abc" in (tmp_path / "jobs.log").read_text(encoding="utf-8")
+        runner._log_to_file(tmp_path / "missing-folder" / "jobs.log")  # an unwritable log never raises
+    finally:
+        for h in list(root.handlers):
+            if h not in before:
+                root.removeHandler(h)
+                h.close()

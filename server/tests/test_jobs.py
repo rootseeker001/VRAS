@@ -186,6 +186,28 @@ async def test_a_running_job_cannot_be_cancelled(client, db):
     assert r["code"] == "JOB_NOT_CANCELLABLE"
 
 
+async def test_an_admin_can_stop_waiting_for_a_job_that_outlived_the_agents_limit(client, db):
+    admin = await onboard(client)
+    agent = await linux_machine(client, admin)
+    job = await approved_job(client, db, admin, agent)
+    await claim(client, agent)
+    await db_exec(db, "UPDATE jobs SET started_at = now() - interval '20 minutes' WHERE id = :i", i=job["id"])
+    item = (await call(client, admin, "GET", "/jobs", 200))["items"][0]
+    assert item["status"] == "running" and item["can_stop_waiting"] is False
+    assert (await call(client, admin, "POST", f"/jobs/{job['id']}/cancel", 409))["code"] == "JOB_NOT_CANCELLABLE"
+    await db_exec(db, "UPDATE jobs SET started_at = now() - interval '50 minutes' WHERE id = :i", i=job["id"])
+    item = (await call(client, admin, "GET", "/jobs", 200))["items"][0]
+    assert item["status"] == "running" and item["can_stop_waiting"] is True
+    stopped = await call(client, admin, "POST", f"/jobs/{job['id']}/cancel", 200)
+    assert stopped["status"] == "failed" and "stopped waiting" in stopped["result"]["summary"]
+    assert stopped["can_stop_waiting"] is False
+    late = await client.post(f"{API}/agents/jobs/{job['id']}/result", json={"status": "succeeded", "summary": "late"}, headers=agent["h"])
+    assert late.status_code == 409  # a report that arrives after that is refused; nothing else changes
+    await approved_job(client, db, admin, agent)  # and the machine is free for a new request
+    audit = (await call(client, admin, "GET", "/org/audit", 200))["items"]
+    assert any(a["action"] == "job.stop_waiting" for a in audit)
+
+
 async def test_unapproved_requests_expire_after_a_day(client, db):
     admin = await onboard(client)
     agent = await linux_machine(client, admin)

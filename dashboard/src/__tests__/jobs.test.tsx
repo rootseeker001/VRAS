@@ -465,6 +465,31 @@ describe("Jobs page", () => {
     await waitFor(() => expect(rejectJob).toHaveBeenCalledWith("a"));
   });
 
+  it("offers Stop waiting only for a running job that outlived the agent's limit", async () => {
+    jobList = [
+      job({
+        id: "slow",
+        status: "running",
+        can_approve: false,
+        can_stop_waiting: true,
+      }),
+      job({
+        id: "fresh",
+        status: "running",
+        can_approve: false,
+        hostname: "web-02",
+      }),
+    ];
+    renderPage("jobs");
+    const buttons = await screen.findAllByText("Stop waiting");
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]!);
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByText(/has not reported back/)).toBeTruthy();
+    fireEvent.click(within(dlg).getByText("Stop waiting"));
+    await waitFor(() => expect(cancelJob).toHaveBeenCalledWith("slow"));
+  });
+
   it("shows what happened, with versions, a restart warning and the output", async () => {
     jobList = [
       job({

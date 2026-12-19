@@ -19,12 +19,13 @@ import {
   type Job,
 } from "../lib/types";
 
-type Action = { kind: "approve" | "reject" | "cancel"; job: Job };
+type Action = { kind: "approve" | "reject" | "cancel" | "stop"; job: Job };
 
 const ACTION_TEXT: Record<Action["kind"], { title: string; button: string }> = {
   approve: { title: "Approve this update", button: "Approve and send" },
   reject: { title: "Reject this request", button: "Reject" },
   cancel: { title: "Cancel this request", button: "Cancel the request" },
+  stop: { title: "Stop waiting for this request", button: "Stop waiting" },
 };
 
 function JobDetails({ job }: { job: Job }) {
@@ -150,7 +151,7 @@ export function Jobs() {
         ? api.approveJob(job.id)
         : kind === "reject"
           ? api.rejectJob(job.id)
-          : api.cancelJob(job.id),
+          : api.cancelJob(job.id), // "cancel" and "stop" use the same call: the server decides which one applies
     onSuccess: () => {
       setAction(null);
       void qc.invalidateQueries({ queryKey: ["jobs"] });
@@ -338,6 +339,14 @@ export function Jobs() {
                           Try again
                         </button>
                       )}
+                    {j.can_stop_waiting && (
+                      <button
+                        className="btn-secondary"
+                        onClick={() => setAction({ kind: "stop", job: j })}
+                      >
+                        Stop waiting
+                      </button>
+                    )}
                     {(j.status === "pending_approval" ||
                       j.status === "approved") && (
                       <button
@@ -402,6 +411,17 @@ export function Jobs() {
                 {action.job.requested_by_email && (
                   <> Requested by {action.job.requested_by_email}.</>
                 )}
+              </>
+            ) : action.kind === "stop" ? (
+              <>
+                <strong>{action.job.hostname}</strong> has been running{" "}
+                <span className="font-mono">
+                  {action.job.packages.join(" ")}
+                </span>{" "}
+                for longer than the agent&rsquo;s own time limit and has not
+                reported back. Stopping the wait marks it failed so the machine
+                is free for a new request. It does not stop anything on the
+                machine; check it before trying again.
               </>
             ) : (
               <>

@@ -112,6 +112,10 @@ Tells people when a vulnerability that is open on their machines becomes more da
 - Audit log: `report.create`, `report.update`, `report.delete`, `report.send`. Scheduled sends are not audited (no person acted); `last_sent_on` and `last_error` show them.
 Check: `select name, report_type, frequency, is_active, last_sent_on, last_error from report_schedules order by created_at;`
 
+## A job stuck on "running" and the Windows job log (9z7)
+- An admin sees **Stop waiting** on a running job after 45 minutes. It only marks the job failed in VRAS; check the machine before asking again. Without it the server marks the job failed after 3 hours.
+- Windows: the job checker writes `C:\ProgramData\vras\jobs.log` (two files, 200 KB each). Read it with `Get-Content C:\ProgramData\vras\jobs.log -Tail 60` in an elevated PowerShell. It holds job ids, package names and outcomes, never secrets.
+
 ## Windows scheduled tasks and battery power
 The installer makes two tasks that run as SYSTEM: **VRAS Agent** (hourly report) and, after `install.ps1 -AllowJobs`, **VRAS Agent Jobs** (asks for approved update requests every 5 minutes). Agents before 0.14.2 created them with Windows' default "do not start on battery power", so a laptop on battery silently skipped runs. Check: `Get-ScheduledTask -TaskName 'VRAS Agent Jobs','VRAS Agent' | ForEach-Object { "{0}: DisallowStartIfOnBatteries={1}" -f $_.TaskName, $_.Settings.DisallowStartIfOnBatteries }` (both must say False). `install.ps1 -UpdateOnly` with agent 0.14.2 or newer repairs it. Run the job check by hand with `& "C:\Program Files\VRAS\vras-agent.exe" jobs`, and an immediate report with `Start-ScheduledTask -TaskName 'VRAS Agent'` (the `-v` flag goes before the command: `vras-agent.exe -v run`). Task times: `Get-ScheduledTask -TaskName 'VRAS*' | Get-ScheduledTaskInfo`.
 
