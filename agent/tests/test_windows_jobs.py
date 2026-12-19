@@ -198,6 +198,26 @@ def test_winget_missing_or_unreadable_changes_nothing():
     assert "not found" in wj.winget_upgrade(WG, run=WingetFake(), find=lambda: None).summary
     res = wj.winget_upgrade(WG, run=WingetFake(upgrades="garbage"), find=lambda: "w")
     assert res.status == "failed" and "nothing was changed" in res.summary
+    assert "garbage" in res.summary and "exit code 0" in res.summary and "program: w" in res.summary  # says why
+
+
+def test_unreadable_winget_output_explains_itself_without_the_spinner():
+    why: list[str] = []
+    assert winget.list_upgrades("w", lambda *a, **k: (1, "\r   -\r   \\\rFailed to update the source: winget\n"), diag=why) is None
+    assert why == ["winget exit code 1, it printed: Failed to update the source: winget"]
+    why = []
+    assert winget.list_upgrades("w", lambda *a, **k: (None, ""), diag=why) is None
+    assert "did not finish" in why[0]
+
+
+def test_scheduled_tasks_also_run_on_battery_power():
+    """Windows' default is not to start a task on battery, so a laptop would silently stop reporting and taking jobs."""
+    from pathlib import Path
+
+    assert "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries" in wj._TASK_SCRIPT
+    installer = (Path(wj.__file__).parent / "install.ps1").read_text(encoding="utf-8")
+    assert installer.count("-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries") == 1  # the reporting task
+    assert "DisallowStartIfOnBatteries = $false" in installer  # -UpdateOnly repairs tasks made by older installers
 
 
 def test_execute_dispatches_and_refuses_linux_kind():

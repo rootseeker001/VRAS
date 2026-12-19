@@ -188,9 +188,10 @@ def winget_upgrade(spec: JobSpec, *, run: Runner = run_capture, find: Callable[[
     exe = find()
     if not exe:
         return JobResult("failed", "winget was not found on this machine (it comes with the App Installer from Microsoft).")
-    upgradable = winget.list_upgrades(exe, run)
+    why: list[str] = []
+    upgradable = winget.list_upgrades(exe, run, diag=why)
     if upgradable is None:
-        return JobResult("failed", "Could not read winget's list of upgrades, so nothing was changed.")
+        return JobResult("failed", "Could not read winget's list of upgrades, so nothing was changed." + (f" ({why[0]}; program: {exe})" if why else ""))
     plan = {row.id.lower(): row for row in upgradable}
     names = list(spec.packages)
     missing = [n for n in names if n.lower() not in plan]
@@ -361,7 +362,7 @@ $ErrorActionPreference = 'Stop'
 $a = New-ScheduledTaskAction -Execute $env:VRAS_EXE -Argument $env:VRAS_ARGS
 $t = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
 $p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1)
 Register-ScheduledTask -TaskName $env:VRAS_TASK -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
 """
 _REMOVE_SCRIPT = r"""

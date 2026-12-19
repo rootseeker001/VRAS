@@ -235,12 +235,30 @@ describe("Update policies page", () => {
     await waitFor(() => expect(del).toHaveBeenCalledWith("p1"));
   });
 
+  it("pauses and resumes from the card without opening the form", async () => {
+    policies = [policy()];
+    const { unmount } = show();
+    fireEvent.click(await screen.findByText("Pause"));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]![1].is_active).toBe(false);
+    expect(update.mock.calls[0]![1].rings).toEqual(["g1", "g2"]);
+    unmount();
+    cleanup();
+    policies = [policy({ is_active: false })];
+    show();
+    fireEvent.click(await screen.findByText("Resume"));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update.mock.calls[1]![1].is_active).toBe(true);
+  });
+
   it("is read-only for viewers", async () => {
     role = "viewer";
     policies = [policy({ is_active: false })];
     show();
     expect(await screen.findByText("Security patches")).toBeTruthy();
     expect(screen.getByText("paused")).toBeTruthy();
+    expect(screen.queryByText("Pause")).toBeNull();
+    expect(screen.queryByText("Resume")).toBeNull();
     expect(screen.queryByText("New policy")).toBeNull();
     expect(screen.queryByText("Change")).toBeNull();
     expect(screen.queryByText("Delete")).toBeNull();

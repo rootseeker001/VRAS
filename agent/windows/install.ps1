@@ -138,6 +138,16 @@ if ($UpdateOnly) {
         if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue }
     }
     Copy-Item $new $exe -Force
+    # Older installs created the tasks so that Windows would not start them on battery power: allow it.
+    foreach ($name in @($taskName, $jobsTask)) {
+        $t = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+        if ($t) {
+            $st = $t.Settings
+            $st.DisallowStartIfOnBatteries = $false
+            $st.StopIfGoingOnBatteries = $false
+            Set-ScheduledTask -TaskName $name -Settings $st | Out-Null
+        }
+    }
     Write-Host ("Updated: " + (& $exe --version))
     return
 }
@@ -173,7 +183,8 @@ $trigger   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
                  -RepetitionInterval (New-TimeSpan -Hours 1) `
                  -RepetitionDuration (New-TimeSpan -Days 3650)
 $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-$settings  = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+# AllowStartIfOnBatteries: by default Windows does not start a task while a laptop runs on battery, so reports would silently stop.
+$settings  = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
     -Principal $principal -Settings $settings -Force | Out-Null
 

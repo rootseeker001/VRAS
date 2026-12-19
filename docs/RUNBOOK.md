@@ -112,6 +112,9 @@ Tells people when a vulnerability that is open on their machines becomes more da
 - Audit log: `report.create`, `report.update`, `report.delete`, `report.send`. Scheduled sends are not audited (no person acted); `last_sent_on` and `last_error` show them.
 Check: `select name, report_type, frequency, is_active, last_sent_on, last_error from report_schedules order by created_at;`
 
+## Windows scheduled tasks and battery power
+The installer makes two tasks that run as SYSTEM: **VRAS Agent** (hourly report) and, after `install.ps1 -AllowJobs`, **VRAS Agent Jobs** (asks for approved update requests every 5 minutes). Agents before 0.14.2 created them with Windows' default "do not start on battery power", so a laptop on battery silently skipped runs. Check: `Get-ScheduledTask -TaskName 'VRAS Agent Jobs','VRAS Agent' | ForEach-Object { "{0}: DisallowStartIfOnBatteries={1}" -f $_.TaskName, $_.Settings.DisallowStartIfOnBatteries }` (both must say False). `install.ps1 -UpdateOnly` with agent 0.14.2 or newer repairs it. Run the job check by hand with `& "C:\Program Files\VRAS\vras-agent.exe" jobs`, and an immediate report with `Start-ScheduledTask -TaskName 'VRAS Agent'` (the `-v` flag goes before the command: `vras-agent.exe -v run`). Task times: `Get-ScheduledTask -TaskName 'VRAS*' | Get-ScheduledTaskInfo`.
+
 ## Google and GitHub sign-in
 Free: Supabase social providers. (SAML, Entra ID and Okta need Supabase Pro and are not offered.) The code is already deployed; nothing shows until you switch a provider on, so a half-configured provider never appears as a broken button.
 - **Callback URL** for both providers: `https://bwajhoagzfddgzmqduts.supabase.co/auth/v1/callback`.
@@ -122,6 +125,7 @@ Free: Supabase social providers. (SAML, Entra ID and Okta need Supabase Pro and 
 - **Accounts**: Supabase links identities that share a verified email into one account, so a person who signed up with a password and later uses Google with the same address gets the same account and organizations.
 - **Safety rule in the API**: a login whose `user_metadata.email_verified` is explicitly `false` can use VRAS but cannot see or accept/decline invitations (403 `EMAIL_NOT_VERIFIED`), because anyone could put another person's address into a provider. Google and GitHub normally send verified addresses; a GitHub account whose only email is unverified is the usual case. No database change (no migration).
 - **Two-factor**: the dashboard's existing step-up applies after a social sign-in too (the API still requires aal2 when a factor is enrolled). Supabase does not offer a way to skip it for social logins.
+- **Tested live (2026-12)**: both providers signed an existing e-mail account in and linked to it (no duplicate account). Google consent screen: while it is in *Testing* the "Missing domain" warning for `vras-dashboard.onrender.com` is harmless, but **Publish app is disabled until the Branding page has a home page and privacy link on a domain you own** (Google does not accept the shared `onrender.com`); add your own dashboard domain first (LAUNCH step 6b). Add `bwajhoagzfddgzmqduts.supabase.co` as the authorized domain.
 - **Problems**: *Unsupported provider: provider is not enabled* means the provider is not switched on in Supabase; *redirect_uri_mismatch* means the callback URL in Google/GitHub differs from the one above; returning to the sign-in page with no error usually means the dashboard URL is not in the redirect allow-list.
 
 ## API keys

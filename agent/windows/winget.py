@@ -90,15 +90,33 @@ def parse_table(output: str | None) -> list[Row] | None:
     return rows
 
 
-def list_upgrades(exe: str, run: Runner = run_capture, timeout: int = 300) -> list[Row] | None:
-    """Apps that winget says have an upgrade, from the winget source only. None = could not tell."""
+def _why(code: int | None, out: str | None) -> str:
+    """A short reason for 'could not read': the exit code and the first lines winget printed (for the Jobs page)."""
+    lines = [ln.split("\r")[-1].strip() for ln in (out or "").splitlines()]
+    first = " / ".join(ln for ln in lines if ln and not _SPINNER_ONLY.match(ln))[:200]
+    if code is None:
+        return "winget did not finish or could not be started" + (f" ({first})" if first else "")
+    return f"winget exit code {code}" + (f", it printed: {first}" if first else ", it printed nothing")
+
+
+def list_upgrades(exe: str, run: Runner = run_capture, timeout: int = 300, diag: list[str] | None = None) -> list[Row] | None:
+    """Apps that winget says have an upgrade, from the winget source only. None = could not tell.
+
+    `diag`, when given, receives one line saying why it could not tell.
+    """
     code, out = run([exe, "upgrade", "--source", "winget", *COMMON_ARGS], timeout=timeout)
     if code is None:
+        if diag is not None:
+            diag.append(_why(code, out))
         return None
     rows = parse_table(out)
     if rows is None:
         # winget prints "No installed package found matching input criteria." when everything is current
-        return [] if code == 0 and "no installed package" in out.lower() else None
+        if code == 0 and "no installed package" in out.lower():
+            return []
+        if diag is not None:
+            diag.append(_why(code, out))
+        return None
     return rows
 
 

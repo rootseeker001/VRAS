@@ -423,6 +423,11 @@ export function Policies() {
     mutationFn: (id: string) => api.confirmPolicy(id),
     onSuccess: refresh,
   });
+  const pause = useMutation({
+    mutationFn: (p: Policy) =>
+      api.updatePolicy(p.id, { ...toInput(p), is_active: !p.is_active }),
+    onSuccess: refresh,
+  });
   return (
     <>
       <PageHeader
@@ -520,6 +525,13 @@ export function Policies() {
                   )}
                   {isAdmin && (
                     <>
+                      <button
+                        className="btn-secondary"
+                        disabled={pause.isPending}
+                        onClick={() => pause.mutate(p)}
+                      >
+                        {p.is_active ? "Pause" : "Resume"}
+                      </button>
                       <button
                         className="btn-secondary"
                         onClick={() =>
