@@ -75,7 +75,7 @@ function JobDetails({ job }: { job: Job }) {
       {r ? (
         <>
           <p className="font-medium text-slate-900">{r.summary}</p>
-          {r.packages.length > 0 && (
+          {(r.packages?.length ?? 0) > 0 && (
             <ul className="space-y-0.5">
               {r.packages.map((p) => (
                 <li key={p.name}>

@@ -490,6 +490,21 @@ describe("Jobs page", () => {
     await waitFor(() => expect(cancelJob).toHaveBeenCalledWith("slow"));
   });
 
+  it("still opens the details of a job whose result has only a summary", async () => {
+    jobList = [
+      job({
+        status: "failed",
+        can_approve: false,
+        result: {
+          summary: "Marked failed by hand.",
+        } as unknown as Job["result"],
+      }),
+    ];
+    renderPage("jobs");
+    fireEvent.click(await screen.findByRole("button", { name: "Details" }));
+    expect(await screen.findByText("Marked failed by hand.")).toBeTruthy();
+  });
+
   it("shows what happened, with versions, a restart warning and the output", async () => {
     jobList = [
       job({

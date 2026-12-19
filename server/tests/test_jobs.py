@@ -201,6 +201,9 @@ async def test_an_admin_can_stop_waiting_for_a_job_that_outlived_the_agents_limi
     stopped = await call(client, admin, "POST", f"/jobs/{job['id']}/cancel", 200)
     assert stopped["status"] == "failed" and "stopped waiting" in stopped["result"]["summary"]
     assert stopped["can_stop_waiting"] is False
+    # the page needs every part of a result, also when only the server wrote a summary (this once blanked the page)
+    assert stopped["result"]["packages"] == [] and stopped["result"]["output"] == ""
+    assert stopped["result"]["reboot_required"] is None
     late = await client.post(f"{API}/agents/jobs/{job['id']}/result", json={"status": "succeeded", "summary": "late"}, headers=agent["h"])
     assert late.status_code == 409  # a report that arrives after that is refused; nothing else changes
     await approved_job(client, db, admin, agent)  # and the machine is free for a new request

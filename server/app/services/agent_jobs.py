@@ -100,6 +100,9 @@ def _can_stop_waiting(r) -> bool:
 def to_out(r, viewer: UUID | None, admins: int, window: "maintenance.State | None" = None) -> JobOut:
     params = r.params if isinstance(r.params, dict) else json.loads(r.params)
     result = r.result if r.result is None or isinstance(r.result, dict) else json.loads(r.result)
+    if result is not None:
+        # The server writes summary-only results itself (a stuck job, Stop waiting); the page expects every part to be there.
+        result = {"summary": "", "packages": [], "output": "", "reboot_required": None, **result}
     waiting = bool(window and window.restricted and not window.open_now and r.status == "approved")
     return JobOut(
         id=r.id, agent_id=r.agent_id, hostname=r.hostname, kind=r.kind, packages=params.get("packages", []),
