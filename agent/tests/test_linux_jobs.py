@@ -146,7 +146,7 @@ def test_a_huge_plan_is_refused():
     plan = "".join(f"Inst lib{i} [1.0] (2.0 x [amd64])\n" for i in range(lj.MAX_UPGRADES + 1))
     fake = Fake(plan=plan)
     r = go(fake)
-    assert r.status == "failed" and "limit is 50" in r.summary and fake.real_commands() == []
+    assert r.status == "failed" and f"limit is {lj.MAX_UPGRADES}" in r.summary and fake.real_commands() == []
 
 
 def test_a_failed_run_is_reported_with_what_did_change():

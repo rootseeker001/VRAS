@@ -37,7 +37,7 @@ log = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 1800
 SIMULATION_TIMEOUT = 600
-MAX_UPGRADES = 50
+MAX_UPGRADES = 100
 MAX_INSTALL_PACKAGES = 60  # a new program plus the libraries it needs
 ENGLISH = {"LC_ALL": "C", "LANG": "C", "LANGUAGE": "C"}
 APT_ENV = {**ENGLISH, "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "l", "APT_LISTCHANGES_FRONTEND": "none"}
