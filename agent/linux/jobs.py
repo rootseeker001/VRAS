@@ -2,8 +2,10 @@
 
 What this will and will not do, in the order it does it:
   1. Every named package must be installed. (It cannot install anything new.)
-  2. It SIMULATES the upgrade first. If the plan would install any new package (a new kernel is the usual one), remove
-     or downgrade anything, or touch more than MAX_UPGRADES packages in total, it stops and changes nothing.
+  2. It SIMULATES the upgrade first. If the plan would install a new package that is not a plain library (a new kernel
+     is the usual one), install more than MAX_NEW_LIBRARIES new libraries, remove or downgrade anything, or touch more
+     than MAX_UPGRADES packages in total, it stops and changes nothing. New libraries (names starting with "lib") are
+     allowed because a newer program often needs a newer library of a different name; they are listed in the result.
      Dependencies the named packages cannot work without are upgraded with them and are listed in the result.
   3. A preview (dry_run) stops here and reports the plan.
   4. Otherwise it upgrades, never answering a prompt (existing configuration files are kept), never rebooting, and
@@ -88,8 +90,16 @@ _APT_INST = re.compile(r"^Inst\s+(?P<name>\S+)(?:\s+\[(?P<old>[^\]]+)\])?\s+\((?
 _APT_REMOVE = re.compile(r"^(?:Remv|Purg)\s+(?P<name>\S+)")
 
 
-def read_apt_plan(output: str) -> list[tuple[str, str | None, str]]:
-    """The upgrades in an `apt-get -s` plan as (name, old version, new version). Raises Abort for anything else."""
+# A library package that an upgrade needs under a new name (soname change). Never a kernel, header, firmware or program.
+_NEW_LIBRARY = re.compile(r"^lib[a-z0-9][a-z0-9+.\-]*$")
+MAX_NEW_LIBRARIES = 15
+
+
+def read_apt_plan(output: str, new_libraries: list[str] | None = None) -> list[tuple[str, str | None, str]]:
+    """The upgrades in an `apt-get -s` plan as (name, old version, new version). Raises Abort for anything else.
+
+    With `new_libraries` (a list the caller owns), up to MAX_NEW_LIBRARIES brand-new library packages are allowed and
+    appended to it; any other new package still stops the plan."""
     upgrades: list[tuple[str, str | None, str]] = []
     new_installs: list[str] = []
     removals: list[str] = []
@@ -103,6 +113,11 @@ def read_apt_plan(output: str) -> list[tuple[str, str | None, str]]:
                 upgrades.append((m["name"], m["old"], m["new"]))
     if removals:
         raise Abort("Refused: the update would remove " + ", ".join(removals[:8]) + ". Nothing was changed.")
+    if new_libraries is not None:
+        libs = [n for n in new_installs if _NEW_LIBRARY.match(n)]
+        if len(libs) <= MAX_NEW_LIBRARIES:
+            new_libraries.extend(libs)
+            new_installs = [n for n in new_installs if n not in libs]
     if new_installs:
         raise Abort(
             "Refused: the update would install new packages (" + ", ".join(new_installs[:8])
@@ -193,6 +208,7 @@ def upgrade(
 
     # 2. simulate
     out = ""
+    new_libs: list[str] = []
     try:
         if manager == "apt":
             cmd = ["apt-get", "-s", "install", "--only-upgrade", "--no-remove", "-y", "--", *names]
@@ -201,9 +217,11 @@ def upgrade(
                 if explained := explain_apt_failure(out, names):
                     raise Abort(explained)
                 raise Abort("The package manager could not plan the update (" + _tail(out, 300).strip().replace("\n", " ") + "). Nothing was changed.")
-            planned = read_apt_plan(out)
-            count = len(planned)
+            planned = read_apt_plan(out, new_libs)
+            count = len(planned) + len(new_libs)
             plan_text = "; ".join(f"{n} {o} -> {v}" for n, o, v in planned[:15])
+            if new_libs:
+                plan_text += f"; plus {len(new_libs)} new librar{'y' if len(new_libs) == 1 else 'ies'}: " + ", ".join(new_libs[:8])
         else:
             code, out = run([manager, "upgrade", "--assumeno", *names], timeout=SIMULATION_TIMEOUT, env=ENGLISH)
             if code is None:
@@ -241,7 +259,7 @@ def upgrade(
         why = "timed out" if code is None else f"the package manager exited with code {code}"
         return JobResult("failed", f"The update did not finish cleanly: {why}. {len(changed)} of {len(names)} named package(s) changed.",
                          pkgs, out, reboot, retryable=transient(out) and not changed)  # fmt: skip
-    return JobResult("succeeded", f"Upgraded {len(changed)} of {len(names)} named package(s)" + (f"; {count - len(changed)} other package(s) came along as dependencies" if count > len(changed) else "") + ".",
+    return JobResult("succeeded", f"Upgraded {len(changed)} of {len(names)} named package(s)" + (f"; {count - len(changed)} other package(s) came along as dependencies" if count > len(changed) else "") + (f" ({len(new_libs)} of them new libraries: " + ", ".join(new_libs[:8]) + ")" if new_libs else "") + ".",
                      pkgs, out, reboot)  # fmt: skip
 
 

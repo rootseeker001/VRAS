@@ -1,4 +1,5 @@
 """The Linux executor: what it asks the package manager to do, and what makes it stop."""
+import dataclasses
 import sys
 
 import pytest
@@ -89,6 +90,29 @@ def test_a_plan_that_installs_a_new_kernel_changes_nothing():
     r = go(fake)
     assert r.status == "failed" and "new packages" in r.summary and "linux-image" in r.summary and "Nothing was changed" in r.summary
     assert fake.real_commands() == []
+
+
+APT_NEW_LIB = APT_PLAN + "Inst libaccountsservice1 (26.27.3-2 kali-rolling [amd64])\n"
+
+
+def test_a_new_library_that_an_upgrade_needs_is_allowed_and_reported():
+    fake = Fake(plan=APT_NEW_LIB)
+    r = go(fake)
+    assert r.status == "succeeded", r.summary
+    assert "new librar" in r.summary and "libaccountsservice1" in r.summary
+    assert fake.real_commands() != []
+    preview = go(Fake(plan=APT_NEW_LIB), spec=dataclasses.replace(SPEC, dry_run=True))
+    assert preview.status == "succeeded" and "plus 1 new library: libaccountsservice1" in preview.summary
+
+
+def test_a_new_library_does_not_excuse_a_new_kernel_or_a_flood_of_libraries():
+    both = Fake(plan=APT_NEW_LIB + "Inst linux-image-6.1.0-1-amd64 (6.1.5-1 kali-rolling [amd64])\n")
+    r = go(both)
+    assert r.status == "failed" and "linux-image" in r.summary and "libaccountsservice1" not in r.summary
+    assert both.real_commands() == []
+    flood = Fake(plan=APT_PLAN + "".join(f"Inst libnew{i} (1.0 kali-rolling [amd64])\n" for i in range(16)))
+    r = go(flood)
+    assert r.status == "failed" and "new packages" in r.summary and flood.real_commands() == []
 
 
 def test_a_plan_that_removes_anything_changes_nothing():

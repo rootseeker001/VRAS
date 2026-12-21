@@ -112,6 +112,9 @@ Tells people when a vulnerability that is open on their machines becomes more da
 - Audit log: `report.create`, `report.update`, `report.delete`, `report.send`. Scheduled sends are not audited (no person acted); `last_sent_on` and `last_error` show them.
 Check: `select name, report_type, frequency, is_active, last_sent_on, last_error from report_schedules order by created_at;`
 
+## "Refused: the update would install new packages" (9z9)
+Linux agents before 0.14.3 refused any update that needed a new package. From 0.14.3 up to 15 new packages named `lib...` are allowed and listed in the result; a new kernel, firmware or program is still refused (use your normal update process, or install it from the software catalog). A policy offers each update version to a machine once, so a refused request is not repeated by the policy; press **Try again** on the Jobs page after fixing the cause.
+
 ## A job stuck on "running" and the Windows job log (9z7)
 - An admin sees **Stop waiting** on a running job after 45 minutes. It only marks the job failed in VRAS; check the machine before asking again. Without it the server marks the job failed after 3 hours.
 - Windows: the job checker writes `C:\ProgramData\vras\jobs.log` (two files, 200 KB each). Read it with `Get-Content C:\ProgramData\vras\jobs.log -Tail 60` in an elevated PowerShell. It holds job ids, package names and outcomes, never secrets.
