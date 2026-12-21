@@ -112,6 +112,9 @@ Tells people when a vulnerability that is open on their machines becomes more da
 - Audit log: `report.create`, `report.update`, `report.delete`, `report.send`. Scheduled sends are not audited (no person acted); `last_sent_on` and `last_error` show them.
 Check: `select name, report_type, frequency, is_active, last_sent_on, last_error from report_schedules order by created_at;`
 
+## A Linux update that ends "the package manager exited with code 100" (9z11)
+Agents before 0.14.5 started package scripts with the agent's own library path, so a script that runs `openssl` could fail with "version `OPENSSL_x' not found" and leave a package (often `ca-certificates`) unconfigured. Repair: `sudo dpkg --configure -a`, then `sudo apt-get install -f`. Update the agent to 0.14.5 or newer. The job's output (Jobs, Details, Show the output) ends with "Errors were encountered while processing: <packages>".
+
 ## "Refused: the update would install new packages" (9z9)
 Linux agents before 0.14.4 refused any update that needed a new package. From 0.14.4 up to 15 new packages named `lib...` are allowed and listed in the result; a new kernel, firmware or program is still refused (use your normal update process, or install it from the software catalog). A policy offers each update version to a machine once, so a refused request is not repeated by the policy; press **Try again** on the Jobs page after fixing the cause.
 

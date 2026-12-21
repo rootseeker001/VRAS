@@ -487,3 +487,31 @@ def test_the_inventory_says_what_the_agent_understands(tmp_path, monkeypatch):
     patch_server(monkeypatch, handler)
     assert runner.main([good], "linux", lambda: "x", ["run"], jobs=support([])) == 0
     assert (seen["jobs_enabled"], seen["job_level"], seen["reboot_enabled"]) == (True, JOB_LEVEL, True)
+
+
+# ---- programs the agent starts must not inherit the bundle's library path (found live on Kali, 2026-12-21) ----
+
+
+def test_a_frozen_agent_gives_started_programs_the_users_own_library_path(monkeypatch):
+    import sys
+
+    from agent.shared.proc import child_environment
+
+    base = {"PATH": "/usr/bin", "LD_LIBRARY_PATH": "/tmp/_MEIabc123", "LD_LIBRARY_PATH_ORIG": "/opt/mine", "HOME": "/root"}
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    env = child_environment({"LC_ALL": "C"}, base)
+    assert env["LD_LIBRARY_PATH"] == "/opt/mine" and env["LC_ALL"] == "C" and env["HOME"] == "/root"
+    assert "LD_LIBRARY_PATH_ORIG" not in env
+    # with no original value the variable is removed, so the system's libraries are used
+    env = child_environment(None, {"PATH": "/usr/bin", "LD_LIBRARY_PATH": "/tmp/_MEIabc123"})
+    assert "LD_LIBRARY_PATH" not in env and env["PATH"] == "/usr/bin"
+
+
+def test_running_from_source_leaves_the_environment_alone(monkeypatch):
+    import sys
+
+    from agent.shared.proc import child_environment
+
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    base = {"LD_LIBRARY_PATH": "/my/libs", "PATH": "/usr/bin"}
+    assert child_environment(None, base) == base

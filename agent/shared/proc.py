@@ -4,9 +4,34 @@ from __future__ import annotations
 import logging
 import os
 import subprocess
+import sys
 from collections.abc import Mapping, Sequence
 
 log = logging.getLogger(__name__)
+
+# The program is a PyInstaller bundle. It starts with LD_LIBRARY_PATH pointing at its own unpacked folder (/tmp/_MEI...),
+# which holds its own copies of libcrypto and friends, and every program it starts would load THOSE instead of the
+# system's. apt itself survived this, but a package's install script ran `openssl` against the bundled library and
+# failed ("version OPENSSL_3.6.0 not found"), leaving ca-certificates unconfigured (found live on Kali, 2026-12-21).
+_LIBRARY_PATH_VARS = ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "LIBPATH")
+
+
+def child_environment(extra: Mapping[str, str] | None = None, base: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment for a program we start: ours, minus the bundle's library path, plus `extra`.
+
+    PyInstaller keeps the user's own value in <NAME>_ORIG; put that back, or drop the variable when there was none.
+    Only done for the frozen program, so running from source is unchanged."""
+    env = dict(os.environ if base is None else base)
+    if getattr(sys, "frozen", False) or env.get("_PYI_APPLICATION_HOME_DIR"):
+        for name in _LIBRARY_PATH_VARS:
+            original = env.pop(name + "_ORIG", None)
+            if original is None:
+                env.pop(name, None)
+            else:
+                env[name] = original
+    if extra:
+        env.update(extra)
+    return env
 
 
 def run_command(
@@ -32,7 +57,7 @@ def run_command(
             errors="replace",
             timeout=timeout,
             check=False,
-            env={**os.environ, **env} if env else None,
+            env=child_environment(env),
         )
     except FileNotFoundError:
         log.debug("command not found: %s", args[0])
@@ -57,7 +82,7 @@ def run_capture(
     try:
         proc = subprocess.Popen(
             list(args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-            env={**os.environ, **env} if env else None,
+            env=child_environment(env),
         )  # fmt: skip
     except FileNotFoundError:
         return None, f"command not found: {args[0]}"
