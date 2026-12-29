@@ -45,6 +45,7 @@ from agent.windows import winget
 log = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 1800
+WUA_TIMEOUT_SECONDS = 3300  # a big cumulative update downloads and installs slowly; the scheduled task allows one hour in all
 MARKER = "VRAS_RESULT:"
 TASK_NAME = "VRAS Agent Jobs"
 Runner = Callable[..., tuple[int | None, str]]
@@ -138,12 +139,13 @@ def install_updates(spec: JobSpec, *, run: Runner = run_capture, powershell: str
     env = {"VRAS_KBS": ",".join(spec.packages), "VRAS_DRYRUN": "1" if spec.dry_run else "0"}
     code, out = run(
         [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _WUA_SCRIPT],
-        timeout=TIMEOUT_SECONDS, env=env,
+        timeout=WUA_TIMEOUT_SECONDS, env=env,
     )  # fmt: skip
     data = parse_wua_result(out)
     if data is None:
         why = "ran out of time" if code is None else f"exited with code {code}"
-        return JobResult("failed", f"The Windows Update step {why} and gave no result. Nothing is known to have changed.", output=out)
+        more = " Windows may still be finishing the update in the background: look at Settings > Windows Update > View update history on the machine, and the next report will show whether it is still waiting." if code is None and not spec.dry_run else ""
+        return JobResult("failed", f"The Windows Update step {why} and gave no result. Nothing is known to have changed.{more}", output=out)
     rows = _as_rows(data)
     names = list(spec.packages)
     by_kb = {str(r.get("kb")): r for r in rows}

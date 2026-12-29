@@ -44,6 +44,7 @@ SOFTWARE_KINDS = ("install_software", "remove_software")  # item 17: any support
 OUTPUT_TAIL = 4000
 STUCK_RUNNING_HOURS = 3  # the agent's own limit is 30 minutes; beyond this it has surely died
 STOP_WAITING_MINUTES = 45  # after this long 'running' an admin may stop waiting (the agent's own limit per item is 30 minutes)
+STOP_WAITING_MINUTES_WINDOWS_UPDATES = 75  # agent 0.14.6 allows a Windows update 55 minutes
 MACHINE_FRESH_HOURS = 48
 RETRY_DELAY_MINUTES = 30
 LEVEL_WINDOWS = 2  # agent 0.8.0: understands long-lived signed jobs, restarts and retries
@@ -93,8 +94,12 @@ def _can_approve(status: str, requested_by: UUID | None, viewer: UUID | None, ad
     return admins < 2 or requested_by != viewer
 
 
+def _stop_waiting_minutes(kind: str) -> int:
+    return STOP_WAITING_MINUTES_WINDOWS_UPDATES if kind == "install_windows_updates" else STOP_WAITING_MINUTES
+
+
 def _can_stop_waiting(r) -> bool:
-    return r.status == "running" and r.started_at is not None and datetime.now(UTC) - r.started_at > timedelta(minutes=STOP_WAITING_MINUTES)
+    return r.status == "running" and r.started_at is not None and datetime.now(UTC) - r.started_at > timedelta(minutes=_stop_waiting_minutes(r.kind))
 
 
 def to_out(r, viewer: UUID | None, admins: int, window: "maintenance.State | None" = None) -> JobOut:
@@ -394,7 +399,7 @@ async def cancel(conn: AsyncConnection, org: OrgCtx, job_id: UUID) -> JobOut:
         # The machine took longer than its own limit and has not reported: stop waiting so it is free for a new request.
         # If it is somehow still working, its late report is refused (JOB_NOT_RUNNING) and nothing else changes.
         summary = (
-            f"{org.email} stopped waiting after {STOP_WAITING_MINUTES} minutes: the machine did not report back. "
+            f"{org.email} stopped waiting after {_stop_waiting_minutes(row.kind)} minutes: the machine did not report back. "
             "It may have stopped or lost its connection; check the machine before trying again."
         )
         await conn.execute(
@@ -407,7 +412,7 @@ async def cancel(conn: AsyncConnection, org: OrgCtx, job_id: UUID) -> JobOut:
         raise ApiError(
             409, "JOB_NOT_CANCELLABLE",
             f"Only a request that has not started can be cancelled. A running update cannot be stopped from here; "
-            f"if the machine has not reported after {STOP_WAITING_MINUTES} minutes you can stop waiting for it.",
+            f"if the machine has not reported after {_stop_waiting_minutes(row.kind)} minutes you can stop waiting for it.",
         )  # fmt: skip
     await conn.execute(text("UPDATE jobs SET status = 'cancelled', finished_at = now() WHERE id = :i"), {"i": job_id})
     await audit.record(conn, org.org_id, org.user_id, org.email, "job.cancel", str(job_id), {"hostname": row.hostname})

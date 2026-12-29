@@ -356,3 +356,23 @@ def test_a_plan_that_needs_removals_is_explained_in_one_sentence_and_changes_not
     assert "would also remove 3 package(s) (pyqt6-dev-tools, python3-pyqt6, python3-pyqt6.sip)" in r.summary
     assert "install 3 new one(s) (freerdp3-x11, layer-shell-qt, libfalcosecurity0.23)" in r.summary
     assert "Nothing" not in r.summary.split("(")[0] and "changed nothing" in r.summary
+
+
+def test_a_timeout_does_not_wait_for_a_child_that_keeps_the_output_open(monkeypatch):
+    """The command's own child (an installer) used to keep the output pipe open for as long as it lived, so the agent
+    seemed to run far past its limit (found on Windows: 77 minutes for a 30-minute limit)."""
+    import time
+
+    from agent.shared import proc as proc_module
+
+    monkeypatch.setattr(proc_module, "PIPE_GRACE_SECONDS", 1)
+    code_text = (
+        "import subprocess, sys, time\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"  # inherits our output pipe
+        "print('started', flush=True)\n"
+        "time.sleep(60)\n"
+    )
+    t0 = time.monotonic()
+    code, out = run_capture([sys.executable, "-c", code_text], 2)
+    assert code is None and "stopped: still running after 2 seconds" in out and "started" in out
+    assert time.monotonic() - t0 < 20

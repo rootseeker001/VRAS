@@ -119,7 +119,7 @@ Agents before 0.14.5 started package scripts with the agent's own library path, 
 Linux agents before 0.14.4 refused any update that needed a new package. From 0.14.4 up to 15 new packages named `lib...` are allowed and listed in the result; a new kernel, firmware or program is still refused (use your normal update process, or install it from the software catalog). A policy offers each update version to a machine once, so a refused request is not repeated by the policy; press **Try again** on the Jobs page after fixing the cause.
 
 ## A job stuck on "running" and the Windows job log (9z7)
-- An admin sees **Stop waiting** on a running job after 45 minutes. It only marks the job failed in VRAS; check the machine before asking again. Without it the server marks the job failed after 3 hours.
+- An admin sees **Stop waiting** on a running job after 45 minutes (75 for a Windows update, which the agent allows 55). It only marks the job failed in VRAS; check the machine before asking again. Without it the server marks the job failed after 3 hours.
 - Windows: the job checker writes `C:\ProgramData\vras\jobs.log` (two files, 200 KB each). Read it with `Get-Content C:\ProgramData\vras\jobs.log -Tail 60` in an elevated PowerShell. It holds job ids, package names and outcomes, never secrets.
 
 ## Windows scheduled tasks and battery power
@@ -346,3 +346,7 @@ Findings on `pip` and `npm` packages take `fixed_version` only from OSV (`pipeli
 ## Findings whose fix is in another numbering scheme (9w)
 
 `pipeline.plausible_fix`: an NVD-only (upstream) finding is dropped when the end of NVD's range is far from the installed version's numbering (first number more than 3x and more than 30 above it: dates, years, calendar versions against semantic ones). The comparison that matched it was meaningless, so it is a name collision (another product with the same name), not a vulnerability. Distro-fixed and OSV-fixed findings are never affected. If a real finding ever disappears this way, look at the CPE range in `cpe_matches` for that CVE.
+
+
+- **Windows update says "ran out of time":** Windows may still be installing it in the background. On the machine open Settings, Windows Update, View update history, and look for a restart prompt. Run `& "$env:ProgramFiles\VRAS\vras-agent.exe" run` and look at the machine's Details in VRAS: if the update is no longer listed it was installed. *Try again* is refused with "no waiting update" in that case, which is correct. If the update is stuck at "Downloading 0%", fix Windows Update on the machine first (network, disk space, `net stop wuauserv` / `net start wuauserv`).
+- **"The job has expired" on a new machine:** the message shows the machine's UTC clock. A wrong clock or time zone is the usual cause; set the time zone, resync (`w32tm /resync`), and if jobs still wait, disable and enable both VRAS scheduled tasks and run `Start-ScheduledTask 'VRAS Agent Jobs'`.

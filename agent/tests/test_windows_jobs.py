@@ -301,3 +301,13 @@ def test_the_windows_job_checker_keeps_a_small_log_file(tmp_path, monkeypatch):
             if h not in before:
                 root.removeHandler(h)
                 h.close()
+
+
+def test_a_windows_update_that_runs_out_of_time_says_windows_may_still_be_working():
+    spec = JobSpec("j", "install_windows_updates", ("KB5071959",), False)
+    res = wj.install_updates(spec, run=lambda *a, **k: (None, "[stopped: still running after 3300 seconds]"))
+    assert res.status == "failed" and "ran out of time" in res.summary and "update history" in res.summary
+    assert wj.WUA_TIMEOUT_SECONDS == 3300
+    # a preview that runs out of time changes nothing, so it gets no such hint
+    preview = wj.install_updates(JobSpec("j", "install_windows_updates", ("KB5071959",), True), run=lambda *a, **k: (None, ""))
+    assert "update history" not in preview.summary

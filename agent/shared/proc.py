@@ -71,18 +71,40 @@ def run_command(
     return proc.stdout
 
 
+PIPE_GRACE_SECONDS = 15
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Stop the command AND whatever it started. Killing only the command left its children holding the output pipe, so
+    reading it never ended (a Windows Update job seemed to run 77 minutes after its 30-minute limit)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=30, check=False)  # noqa: S603, S607
+        else:
+            import signal
+
+            os.killpg(proc.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
 def run_capture(
     args: Sequence[str], timeout: int = 1800, *, env: Mapping[str, str] | None = None
 ) -> tuple[int | None, str]:
     """Run a command that CHANGES the machine and return (exit code, stdout+stderr as one text).
 
     The exit code is None when the command is missing or ran out of time. On a timeout the command is asked to stop
-    (SIGTERM, so apt/dpkg can leave their databases in order) and only killed if it ignores that for a minute.
+    (SIGTERM, so apt/dpkg can leave their databases in order) and only killed, with everything it started, if it ignores
+    that for a minute. We never wait more than a few seconds for its output after that.
     """
     try:
         proc = subprocess.Popen(
             list(args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-            env=child_environment(env),
+            env=child_environment(env), start_new_session=(os.name != "nt"),
         )  # fmt: skip
     except FileNotFoundError:
         return None, f"command not found: {args[0]}"
@@ -94,8 +116,17 @@ def run_capture(
     except subprocess.TimeoutExpired:
         proc.terminate()
         try:
-            out, _ = proc.communicate(timeout=60)
+            proc.wait(timeout=60)  # the command itself leaves in its own way; what it started (dpkg) is left to finish
         except subprocess.TimeoutExpired:
-            proc.kill()
-            out, _ = proc.communicate()
+            _kill_tree(proc)
+        try:
+            out, _ = proc.communicate(timeout=PIPE_GRACE_SECONDS)
+        except subprocess.TimeoutExpired as late:
+            # a program it started still holds the output open: take what we have and stop reading
+            out = late.output if isinstance(late.output, str) else (late.output or b"").decode("utf-8", "replace")
+            try:
+                if proc.stdout:
+                    proc.stdout.close()
+            except OSError:
+                pass
         return None, (out or "") + f"\n[stopped: still running after {timeout} seconds]"

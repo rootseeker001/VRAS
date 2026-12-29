@@ -211,6 +211,21 @@ async def test_an_admin_can_stop_waiting_for_a_job_that_outlived_the_agents_limi
     assert any(a["action"] == "job.stop_waiting" for a in audit)
 
 
+def test_a_windows_update_gets_longer_before_an_admin_may_stop_waiting():
+    """A cumulative update can take most of an hour on a slow machine (agent 0.14.6 allows it 55 minutes)."""
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from app.services import agent_jobs
+
+    def row(kind, minutes):
+        return SimpleNamespace(status="running", kind=kind, started_at=datetime.now(UTC) - timedelta(minutes=minutes))
+
+    assert agent_jobs._can_stop_waiting(row("upgrade_packages", 50)) is True
+    assert agent_jobs._can_stop_waiting(row("install_windows_updates", 50)) is False
+    assert agent_jobs._can_stop_waiting(row("install_windows_updates", 80)) is True
+
+
 async def test_unapproved_requests_expire_after_a_day(client, db):
     admin = await onboard(client)
     agent = await linux_machine(client, admin)

@@ -153,7 +153,7 @@ def verify(cfg: AgentConfig, payload: str, signature: str, *, now: datetime | No
     approved = _parse_time(body.get("approved_at"), "approval time")
     expires = _parse_time(body.get("expires_at"), "expiry time")
     if expires <= now:
-        raise Refused("the job has expired")
+        raise Refused(f"the job has expired (this machine's clock says {now:%Y-%m-%d %H:%M} UTC; if that is wrong, correct the clock and time zone and try again)")
     if approved > now + CLOCK_SKEW:
         raise Refused("the job claims to be approved in the future (is this machine's clock right?)")
     if expires - approved > MAX_LIFETIME:
