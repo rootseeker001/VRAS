@@ -124,9 +124,9 @@ def run_capture(
         except subprocess.TimeoutExpired as late:
             # a program it started still holds the output open: take what we have and stop reading
             out = late.output if isinstance(late.output, str) else (late.output or b"").decode("utf-8", "replace")
-            try:
-                if proc.stdout:
+            if os.name != "nt" and proc.stdout:  # on Windows closing a pipe another thread is reading can itself hang
+                try:
                     proc.stdout.close()
-            except OSError:
-                pass
+                except OSError:
+                    pass
         return None, (out or "") + f"\n[stopped: still running after {timeout} seconds]"

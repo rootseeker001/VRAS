@@ -358,6 +358,7 @@ def test_a_plan_that_needs_removals_is_explained_in_one_sentence_and_changes_not
     assert "Nothing" not in r.summary.split("(")[0] and "changed nothing" in r.summary
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="relies on POSIX process groups; the Windows path uses taskkill and is not timed here")
 def test_a_timeout_does_not_wait_for_a_child_that_keeps_the_output_open(monkeypatch):
     """The command's own child (an installer) used to keep the output pipe open for as long as it lived, so the agent
     seemed to run far past its limit (found on Windows: 77 minutes for a 30-minute limit)."""
