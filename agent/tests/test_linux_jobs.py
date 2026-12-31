@@ -377,3 +377,27 @@ def test_a_timeout_does_not_wait_for_a_child_that_keeps_the_output_open(monkeypa
     code, out = run_capture([sys.executable, "-c", code_text], 2)
     assert code is None and "stopped: still running after 2 seconds" in out and "started" in out
     assert time.monotonic() - t0 < 20
+
+
+def test_a_libc_upgrade_without_the_restart_marker_gets_a_plain_recommendation():
+    plan = APT_PLAN + "Inst libc6 [2.43-4] (2.43-8 Kali:kali-rolling [amd64])\nInst libsystemd0 [261.2-1] (262.2-1 Kali:kali-rolling [amd64])\n"
+    fake = Fake(plan=plan)
+    r = go(fake)
+    assert r.status == "succeeded" and r.reboot_required is False  # the system itself did not ask
+    assert "A restart is still advisable: libc6, libssl3, libsystemd0 were upgraded" in r.summary
+    # an ordinary upgrade gets no such sentence, and neither does a run where the system already asks for a restart
+    plain = "".join(line + "\n" for line in APT_PLAN.splitlines() if "libssl3" not in line)
+    assert "advisable" not in go(Fake(plan=plain)).summary
+
+
+def test_the_recommendation_is_left_out_when_the_system_already_asks_for_a_restart(tmp_path):
+    flag = tmp_path / "reboot-required"
+    flag.write_text("")
+    plan = APT_PLAN + "Inst libc6 [2.43-4] (2.43-8 Kali:kali-rolling [amd64])\n"
+    r = go(Fake(plan=plan), reboot=flag)
+    assert r.reboot_required is True and "advisable" not in r.summary
+
+
+def test_restart_advice_only_names_packages_every_program_uses():
+    assert lj.restart_advice(["curl", "openssl"]) == ""
+    assert "dbus" in lj.restart_advice(["dbus", "curl"]) and "curl" not in lj.restart_advice(["dbus", "curl"])

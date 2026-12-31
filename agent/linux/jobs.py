@@ -182,6 +182,21 @@ def read_rpm_plan(output: str) -> int:
     return counts["upgra"]
 
 
+# Packages that every running program uses. After they are upgraded, programs that are already running keep the old
+# copy until they restart. Debian and Kali do not create /var/run/reboot-required for these, so the machine says
+# "no restart needed"; we add a plain recommendation (we never restart because of it).
+_RESTART_WORTHY = re.compile(r"^(libc6|libc-bin|libsystemd0|systemd|systemd-sysv|udev|libudev1|dbus|dbus-bin|dbus-daemon|libdbus-1-3|libssl3(t64)?)$")
+
+
+def restart_advice(upgraded: list[str]) -> str:
+    """One sentence for the summary, or '' when nothing restart-worthy was upgraded."""
+    worthy = sorted({n for n in upgraded if _RESTART_WORTHY.match(n)})
+    if not worthy:
+        return ""
+    return (" A restart is still advisable: " + ", ".join(worthy[:5]) + (" were" if len(worthy) > 1 else " was")
+            + " upgraded, and programs already running keep the old version until they restart.")
+
+
 # ---- the job ----
 
 
@@ -209,6 +224,7 @@ def upgrade(
     # 2. simulate
     out = ""
     new_libs: list[str] = []
+    planned: list[tuple[str, str, str]] = []
     try:
         if manager == "apt":
             cmd = ["apt-get", "-s", "install", "--only-upgrade", "--no-remove", "-y", "--", *names]
@@ -259,7 +275,8 @@ def upgrade(
         why = "timed out" if code is None else f"the package manager exited with code {code}"
         return JobResult("failed", f"The update did not finish cleanly: {why}. {len(changed)} of {len(names)} named package(s) changed.",
                          pkgs, out, reboot, retryable=transient(out) and not changed)  # fmt: skip
-    return JobResult("succeeded", f"Upgraded {len(changed)} of {len(names)} named package(s)" + (f"; {count - len(changed)} other package(s) came along as dependencies" if count > len(changed) else "") + (f" ({len(new_libs)} of them new libraries: " + ", ".join(new_libs[:8]) + ")" if new_libs else "") + ".",
+    advice = restart_advice([n for n, _o, _v in planned]) if manager == "apt" and reboot is not True else ""
+    return JobResult("succeeded", f"Upgraded {len(changed)} of {len(names)} named package(s)" + (f"; {count - len(changed)} other package(s) came along as dependencies" if count > len(changed) else "") + (f" ({len(new_libs)} of them new libraries: " + ", ".join(new_libs[:8]) + ")" if new_libs else "") + "." + advice,
                      pkgs, out, reboot)  # fmt: skip
 
 
