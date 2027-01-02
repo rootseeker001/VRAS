@@ -251,3 +251,35 @@ async def test_the_pdf_stays_one_page_with_many_problems_and_odd_names(client, d
     assert len(re.findall(rb"/Type\s*/Page\b", resp.content)) == 1
     env = await signed_json(client, admin)
     assert (await verify(client, env))["valid"] is True  # non-ASCII names survive the round trip through JSON
+
+
+# ------------------------------------------------------------------ the file checked as written
+
+
+def test_a_pack_with_whole_number_floats_verifies_from_the_file_text(key):
+    """A browser turns 4.0 into 4 when it reads the file, which changes the fingerprint. The page sends the text instead."""
+    pack = {"type": "insurer_evidence", "organization": "Acme", "valid_until": "2099-01-01", "headline": {"median_days_to_fix": 4.0}}
+    pack["fingerprint"] = insurer.fingerprint(pack)
+    text_file = json.dumps({"pack": pack, "signature": insurer.sign(pack)}, indent=2)
+    assert '"median_days_to_fix": 4.0' in text_file
+    assert insurer.verify_text(text_file)["valid"] is True
+    # what reading the file in a browser and sending it back does: 4.0 becomes 4
+    assert "changed" in insurer.verify_text(text_file.replace("4.0", "4"))["reason"]
+    assert insurer.verify(json.loads(text_file.replace("4.0", "4"))["pack"], json.loads(text_file)["signature"])["valid"] is False
+
+
+def test_verify_text_refuses_what_is_not_a_signed_pack(key):
+    for junk in ("not json", "[]", "7", '{"pack": {}, "signature": {}}', '{"hello": 1}', ""):
+        r = insurer.verify_text(junk)
+        assert r["valid"] is False and r["organization"] is None, junk
+
+
+async def test_the_verify_route_takes_the_file_text(client, db, key):
+    pack = {"type": "insurer_evidence", "organization": "Acme", "valid_until": "2099-01-01", "headline": {"median_days_to_fix": 4.0}}
+    pack["fingerprint"] = insurer.fingerprint(pack)
+    text_file = json.dumps({"pack": pack, "signature": insurer.sign(pack)}, indent=2)
+    resp = await client.post("/api/v1/evidence/verify", json={"raw": text_file})
+    assert resp.status_code == 200 and resp.json()["valid"] is True and resp.json()["organization"] == "Acme"
+    bad = await client.post("/api/v1/evidence/verify", json={"raw": "{"})
+    assert bad.status_code == 200 and bad.json()["valid"] is False
+    assert (await client.post("/api/v1/evidence/verify", json={})).json()["valid"] is False

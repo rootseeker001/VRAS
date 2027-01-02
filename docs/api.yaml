@@ -10983,19 +10983,28 @@ components:
       title: ValidationError
     VerifyIn:
       properties:
+        raw:
+          anyOf:
+          - type: string
+            maxLength: 1000000
+          - type: 'null'
+          title: Raw
         pack:
-          additionalProperties: true
-          type: object
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
           title: Pack
         signature:
-          additionalProperties: true
-          type: object
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
           title: Signature
       type: object
-      required:
-      - pack
-      - signature
       title: VerifyIn
+      description: Either `raw`, the downloaded file's own text (what the page sends), or the parsed `pack`
+        and `signature`.
     WebhookCreate:
       properties:
         name:

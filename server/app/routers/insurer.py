@@ -9,7 +9,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -83,8 +83,11 @@ async def download_json(
 
 
 class VerifyIn(BaseModel):
-    pack: dict[str, Any]
-    signature: dict[str, Any]
+    """Either `raw`, the downloaded file's own text (what the page sends), or the parsed `pack` and `signature`."""
+
+    raw: str | None = Field(default=None, max_length=1_000_000)
+    pack: dict[str, Any] | None = None
+    signature: dict[str, Any] | None = None
 
 
 @router.get("/evidence/key", response_model=EvidenceKey)
@@ -96,4 +99,6 @@ async def public_key() -> dict:
 @router.post("/evidence/verify", response_model=EvidenceVerifyResult)
 async def verify(body: VerifyIn) -> dict:
     """Is this pack genuine and unchanged? No sign-in needed; nothing is stored or logged."""
+    if body.raw is not None:
+        return insurer.verify_text(body.raw)
     return insurer.verify(body.pack, body.signature)

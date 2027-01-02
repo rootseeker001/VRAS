@@ -169,15 +169,14 @@ describe("Verify page", () => {
       key_id: "abcd1234abcd1234",
     });
     show(<VerifyEvidence />);
-    upload(JSON.stringify({ pack: { a: 1 }, signature: { b: 2 } }));
+    // 4.0 must reach the server as written: JSON.parse would turn it into 4 and the fingerprint would not match.
+    const text = '{"pack": {"median": 4.0}, "signature": {"b": 2}}';
+    upload(text);
     expect(
       await screen.findByText("Genuine and unchanged"),
     ).toBeInTheDocument();
     expect(screen.getByText(/Organization: Acme/)).toBeInTheDocument();
-    expect(verifyEvidence).toHaveBeenCalledWith({
-      pack: { a: 1 },
-      signature: { b: 2 },
-    });
+    expect(verifyEvidence).toHaveBeenCalledWith({ raw: text });
   });
 
   it("shows why a pack is refused", async () => {

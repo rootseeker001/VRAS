@@ -275,7 +275,7 @@ def c_hardware(f):
 
 def c_software_inventory(f):
     s = f["software"]
-    return INFO, f"{s['packages']:,} installed packages ({s['programs']:,} distinct programs) are listed per machine."
+    return INFO, f"{s['packages']:,} installed packages ({s['programs']:,} distinct programs) are listed across the machines."
 
 
 def c_deadline_policy(max_days: int):
@@ -357,8 +357,10 @@ def c_updates_waiting(f):
     m = f["machines"]
     if not m["updates_reported"]:
         return INFO, "No machine reports waiting updates yet (needs a recent agent)."
-    return (OK if m["security_updates_waiting"] == 0 else ATTENTION), (
-        f"{m['updates_waiting']} updates are waiting on {m['updates_reported']} machines, {m['security_updates_waiting']} marked as security fixes."
+    # Waiting updates that are not security fixes are worth knowing about but are not a pass: a note, not an OK.
+    status = ATTENTION if m["security_updates_waiting"] else (INFO if m["updates_waiting"] else OK)
+    return status, (
+        f"{m['updates_waiting']} updates are waiting on {_plural(m['updates_reported'], 'machine')}, {m['security_updates_waiting']} marked as security fixes."
     )
 
 
@@ -477,8 +479,9 @@ def _cfg_check(topic: str, what: str, bad: str, platforms: str = ""):
             )
         scope = f"{t['checked']} of {_plural(cf['machines'], 'machine')} checked"
         if t["failing"]:
-            return ATTENTION, f"{scope}: {t['failing']} {bad} ({'; '.join(t['failed_titles'])})."
-        return OK, f"{scope}: all passed. Machines that do not report these checks are not covered."
+            # The titles say what should be true ("A host firewall is active"), so label them as the checks that failed.
+            return ATTENTION, f"{scope}: {t['failing']} {bad} (failed: {'; '.join(t['failed_titles'])})."
+        return OK, f"{scope} for {what}: all passed. Machines that do not report these checks are not covered."
 
     return check
 
@@ -490,6 +493,8 @@ c_cfg_services = _cfg_check("services", "network service settings", "with an ins
 c_cfg_accounts = _cfg_check("accounts", "account settings", "with an account setting that needs attention")
 c_cfg_remote = _cfg_check("remote_access", "remote access settings", "with a remote access setting that needs attention")
 c_cfg_encryption = _cfg_check("encryption", "disk encryption status", "without disk encryption")
+c_cfg_updates = _cfg_check("updates", "the automatic update setting", "without automatic security updates")
+c_cfg_time = _cfg_check("time", "the clock setting", "with a clock that is not synchronised")
 
 
 def c_period_review(f):
@@ -521,7 +526,7 @@ FRAMEWORKS = {
               [c_reporting, c_software_inventory, c_supported_os, c_cfg_hardening, c_cfg_services]),
             C("CE-SUM", "Security update management", "Supported software only, with critical and high-risk updates installed within 14 days.", "evidenced",
               "VRAS finds known vulnerabilities per machine, sets a deadline for each, and records when each was fixed. Time is counted from when VRAS first saw the finding, which can be later than the vendor's release.",
-              [c_deadline_policy(CE_DAYS), c_no_overdue_high, c_exploited, c_fix_speed, c_supported_os, c_updates_waiting, c_restart, c_tracking]),
+              [c_deadline_policy(CE_DAYS), c_no_overdue_high, c_exploited, c_fix_speed, c_supported_os, c_updates_waiting, c_cfg_updates, c_restart, c_tracking]),
             C("CE-UAC", "User access control", "Accounts are limited to those needed, with admin rights restricted and strong sign-in.", "partly",
               "VRAS shows who has access to VRAS itself and at what role, and reads a few account settings on machines running agent 0.14.0 or newer (guest and empty-password accounts, root login over SSH). It does not list your users.",
               [c_roles, c_least_admin, c_api_keys, c_two_factor, c_cfg_accounts, c_cfg_remote]),
@@ -539,7 +544,7 @@ FRAMEWORKS = {
               [c_reporting, c_hardware, c_software_inventory]),
             C("A.8.8", "Management of technical vulnerabilities", "Vulnerabilities are identified, risk-assessed and acted on in time.", "evidenced",
               "Known vulnerabilities are matched to every machine's software, ranked by severity, likelihood of exploitation and CISA's exploited list, with deadlines and a record of time to fix.",
-              [c_no_overdue, c_exploited, c_fix_speed, c_libraries, c_period_review, c_tracking]),
+              [c_no_overdue, c_exploited, c_fix_speed, c_libraries, c_cfg_updates, c_period_review, c_tracking]),
             C("A.8.9", "Configuration management", "Configurations are defined, documented and monitored.", "partly",
               "VRAS records operating system versions, flags unsupported ones and reads a short list of settings (VRAS's own checks, not a baseline you define). It does not compare against your own written baseline.",
               [c_hardware, c_supported_os, c_cfg_hardening]),
@@ -548,6 +553,9 @@ FRAMEWORKS = {
               [c_audit_log, c_audit_scope]),
             C("A.8.16", "Monitoring activities", "Networks, systems and applications are monitored for unusual behaviour.", "not_covered",
               "VRAS reports vulnerabilities and silent machines, not behaviour. Use a monitoring or SIEM tool for this control."),
+            C("A.8.17", "Clock synchronisation", "Clocks of systems are synchronised to approved time sources.", "partly",
+              "VRAS reads whether each machine's clock is kept in step with a time server (agent 0.14.0 or newer). It does not see which time source is used or network devices.",
+              [c_cfg_time]),
             C("A.8.19", "Installation of software on operational systems", "Software installation is controlled.", "partly",
               "VRAS can deploy only items from an approved catalog, with approval, and lists everything installed. It does not stop installs done by others.",
               [c_catalog, c_change_approval, c_software_inventory]),
@@ -589,7 +597,7 @@ FRAMEWORKS = {
               [c_sbom, c_libraries]),
             C("6.3.3", "Known vulnerabilities fixed by patching", "Critical or high security patches are installed within one month of release.", "partly",
               "VRAS tracks open critical and high findings and their deadlines. Time is counted from when VRAS first saw a finding, not from the vendor's release date, so a patch released earlier may be older than VRAS shows.",
-              [c_deadline_policy(PCI_DAYS), c_no_overdue_high, c_fix_speed, c_updates_waiting, c_restart]),
+              [c_deadline_policy(PCI_DAYS), c_no_overdue_high, c_fix_speed, c_updates_waiting, c_cfg_updates, c_restart]),
             C("8.4.2", "Multi-factor authentication into the card-data environment", "MFA is required for all access into the cardholder data environment.", "not_covered",
               "VRAS does not see how people sign in to your systems. Answer from your identity provider."),
             C("10.2", "Audit logs capture events", "Audit logs record access and activity for system components.", "partly",

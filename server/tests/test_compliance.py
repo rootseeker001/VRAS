@@ -215,3 +215,44 @@ def test_no_overdue_says_so_when_some_ages_are_only_estimates():
     late = {**est, "past_deadline": 3, "past_deadline_by_severity": {"CRITICAL": 2, "HIGH": 1}}
     result, text = compliance.c_no_overdue({"findings": late})
     assert result == compliance.ATTENTION and text == "3 open findings are past the deadline."
+
+
+# ------------------------------------------------------------------ wording and coverage of the settings checks (9z15)
+
+
+def _facts(**cfg):
+    topics = {t: {"checked": 0, "failing": 0, "failed_titles": []} for t in ("firewall", "hardening", "services", "updates", "time")}
+    topics.update(cfg)
+    return {"configuration": {"machines": 3, "reporting": 3, "by_topic": topics}, "machines": {}}
+
+
+def test_a_passing_settings_line_names_what_was_checked():
+    hardening = compliance.c_cfg_hardening(_facts(hardening={"checked": 3, "failing": 0, "failed_titles": []}))[1]
+    services = compliance.c_cfg_services(_facts(services={"checked": 3, "failing": 0, "failed_titles": []}))[1]
+    assert "system hardening settings" in hardening and "network service settings" in services and hardening != services
+
+
+def test_a_failing_settings_line_labels_the_titles_as_failed_checks():
+    status, line = compliance.c_cfg_firewall(_facts(firewall={"checked": 3, "failing": 1, "failed_titles": ["A host firewall is active"]}))
+    assert status == compliance.ATTENTION
+    assert "1 without an active host firewall (failed: A host firewall is active)" in line
+
+
+def test_waiting_updates_that_are_not_security_fixes_are_a_note_not_an_ok():
+    f = {"machines": {"updates_reported": 3, "updates_waiting": 1344, "security_updates_waiting": 0}}
+    assert compliance.c_updates_waiting(f)[0] == compliance.INFO
+    f["machines"]["security_updates_waiting"] = 2
+    assert compliance.c_updates_waiting(f)[0] == compliance.ATTENTION
+    f["machines"].update(updates_waiting=0, security_updates_waiting=0)
+    assert compliance.c_updates_waiting(f)[0] == compliance.OK
+    f["machines"].update(updates_reported=1, updates_waiting=2)
+    assert "on 1 machine," in compliance.c_updates_waiting(f)[1]
+
+
+def test_automatic_updates_and_the_clock_check_are_part_of_the_packs():
+    def checks(fw, cid):
+        return next(x for x in compliance.FRAMEWORKS[fw]["controls"] if x["id"] == cid)["checks"]
+
+    for fw, cid in (("cyber_essentials", "CE-SUM"), ("iso27001", "A.8.8"), ("pci_dss", "6.3.3")):
+        assert compliance.c_cfg_updates in checks(fw, cid), (fw, cid)
+    assert compliance.c_cfg_time in checks("iso27001", "A.8.17")

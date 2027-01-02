@@ -15,6 +15,7 @@ prove the machines are all enrolled or that the answers are complete (that is th
 
 import base64
 import hashlib
+import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -199,7 +200,7 @@ def _config_answer(f: dict, qid: str, topic: str, question: str, what: str, bad:
     tail = f" {_plural(unseen, 'machine')} did not report this check, so {'it is' if unseen == 1 else 'they are'} not counted." if unseen else ""
     if t["failing"]:
         ans = "no" if t["failing"] == t["checked"] else "partly"
-        return _q(qid, group, question, ans, f"{t['failing']} of {t['checked']} machines checked {bad}: {'; '.join(t['failed_titles'])}.{tail}")
+        return _q(qid, group, question, ans, f"{t['failing']} of {t['checked']} machines checked {bad}. Failed checks: {'; '.join(t['failed_titles'])}.{tail}")
     return _q(qid, group, question, "yes" if not unseen else "partly", f"{t['checked']} of {t['checked']} machines checked passed.{tail}")
 
 
@@ -296,10 +297,28 @@ def sign(pack: dict) -> dict:
     }
 
 
+def _fail(reason: str) -> dict:
+    return {"valid": False, "reason": reason, "organization": None, "generated_at": None, "valid_until": None, "expired": None, "key_id": None}
+
+
+def verify_text(raw: str) -> dict:
+    """Check the downloaded .json exactly as it was saved.
+
+    The fingerprint depends on how numbers are written (4.0 is not 4). A browser turns 4.0 into 4 when it reads a file and
+    sends it back, so the page sends the file's own text and this parses it here, where 4.0 stays 4.0.
+    """
+    try:
+        envelope = json.loads(raw)
+    except (ValueError, RecursionError):
+        return _fail("The file is not readable JSON.")
+    if not isinstance(envelope, dict):
+        return _fail("The file is not a VRAS evidence pack.")
+    return verify(envelope.get("pack"), envelope.get("signature"))
+
+
 def verify(pack: dict, signature: dict) -> dict:
     """Check a pack and its signature. Never raises on bad input: the answer says why it failed."""
-    def fail(reason: str) -> dict:
-        return {"valid": False, "reason": reason, "organization": None, "generated_at": None, "valid_until": None, "expired": None, "key_id": None}
+    fail = _fail
 
     if not isinstance(pack, dict) or not isinstance(signature, dict):
         return fail("The file is not a VRAS evidence pack.")

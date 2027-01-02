@@ -27,8 +27,10 @@ export function VerifyEvidence() {
       return;
     }
     let envelope: unknown;
+    let text: string;
     try {
-      envelope = JSON.parse(await readText(file));
+      text = await readText(file);
+      envelope = JSON.parse(text);
     } catch {
       setError(
         "That file is not readable JSON. Upload the .json file that came with the PDF.",
@@ -44,9 +46,8 @@ export function VerifyEvidence() {
     }
     setBusy(true);
     try {
-      setResult(
-        await api.verifyEvidence({ pack: e.pack, signature: e.signature }),
-      );
+      // Send the file's own text: reading it as JSON and sending it back would turn 4.0 into 4 and break the fingerprint.
+      setResult(await api.verifyEvidence({ raw: text }));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not check the file.",
