@@ -33,22 +33,22 @@ const STATUS_TEXT: Record<ConfigStatus, string> = {
 };
 
 const STATUS_STYLE: Record<ConfigStatus, string> = {
-  pass: "bg-green-100 text-green-800 ring-green-300",
-  fail: "bg-red-100 text-red-800 ring-red-300",
-  unknown: "bg-slate-100 text-slate-700 ring-slate-300",
+  pass: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  fail: "bg-red-50 text-red-700 ring-red-200",
+  unknown: "bg-slate-100 text-slate-600 ring-slate-200",
   na: "bg-slate-50 text-slate-500 ring-slate-200",
 };
 
 const SEVERITY_STYLE: Record<ConfigSeverity, string> = {
-  high: "bg-orange-100 text-orange-800 ring-orange-300",
-  medium: "bg-amber-100 text-amber-800 ring-amber-300",
-  low: "bg-slate-100 text-slate-700 ring-slate-300",
+  high: "bg-orange-50 text-orange-700 ring-orange-200",
+  medium: "bg-amber-50 text-amber-800 ring-amber-200",
+  low: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
 function StatusPill({ status }: { status: ConfigStatus }) {
   return (
     <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATUS_STYLE[status]}`}
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATUS_STYLE[status]}`}
       title={
         status === "unknown"
           ? "The agent could not read this setting (often because it was not allowed to). It is not a pass."
@@ -63,7 +63,7 @@ function StatusPill({ status }: { status: ConfigStatus }) {
 function SeverityPill({ severity }: { severity: ConfigSeverity }) {
   return (
     <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${SEVERITY_STYLE[severity]}`}
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${SEVERITY_STYLE[severity]}`}
       title="How much a failure matters (our own rating)"
     >
       {severity}

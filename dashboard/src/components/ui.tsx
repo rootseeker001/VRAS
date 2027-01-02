@@ -3,43 +3,77 @@ import { useEffect, type ReactNode } from "react";
 import type { RiskStatus, Severity } from "../lib/types";
 import { statusLabel } from "../lib/format";
 
-const SEV_STYLES: Record<Severity, string> = {
-  CRITICAL: "bg-red-100 text-red-900 ring-red-300",
-  HIGH: "bg-orange-100 text-orange-900 ring-orange-300",
-  MEDIUM: "bg-amber-100 text-amber-900 ring-amber-300",
-  LOW: "bg-slate-100 text-slate-700 ring-slate-300",
+/** Soft-tinted pill colours. One place, so every badge in the app agrees. */
+export type PillTone =
+  "red" | "orange" | "amber" | "emerald" | "sky" | "violet" | "slate";
+
+const PILL_TONES: Record<PillTone, string> = {
+  red: "bg-red-50 text-red-700 ring-red-200",
+  orange: "bg-orange-50 text-orange-700 ring-orange-200",
+  amber: "bg-amber-50 text-amber-800 ring-amber-200",
+  emerald: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  sky: "bg-sky-50 text-sky-700 ring-sky-200",
+  violet: "bg-violet-50 text-violet-700 ring-violet-200",
+  slate: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
-export function SeverityBadge({ severity }: { severity: Severity }) {
+/** A small rounded label with a soft tint and an optional colour dot. */
+export function Pill({
+  tone,
+  dot = false,
+  className,
+  title,
+  children,
+}: {
+  tone: PillTone;
+  dot?: boolean;
+  className?: string;
+  title?: string;
+  children: ReactNode;
+}) {
   return (
     <span
+      title={title}
       className={clsx(
-        "inline-block rounded px-2 py-0.5 text-xs font-semibold ring-1 ring-inset",
-        SEV_STYLES[severity],
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
+        PILL_TONES[tone],
+        className,
       )}
     >
-      {severity}
+      {dot && (
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+          aria-hidden
+        />
+      )}
+      {children}
     </span>
   );
 }
 
-const STATUS_STYLES: Record<RiskStatus, string> = {
-  open: "bg-sky-100 text-sky-900",
-  acknowledged: "bg-violet-100 text-violet-900",
-  resolved: "bg-emerald-100 text-emerald-900",
-  false_positive: "bg-slate-100 text-slate-700",
+const SEV_TONE: Record<Severity, PillTone> = {
+  CRITICAL: "red",
+  HIGH: "orange",
+  MEDIUM: "amber",
+  LOW: "slate",
+};
+
+export function SeverityBadge({ severity }: { severity: Severity }) {
+  return (
+    <Pill tone={SEV_TONE[severity]} dot className="font-semibold tracking-wide">
+      {severity}
+    </Pill>
+  );
+}
+
+const STATUS_TONE: Record<RiskStatus, PillTone> = {
+  open: "sky",
+  acknowledged: "violet",
+  resolved: "emerald",
+  false_positive: "slate",
 };
 export function StatusBadge({ status }: { status: RiskStatus }) {
-  return (
-    <span
-      className={clsx(
-        "inline-block rounded px-2 py-0.5 text-xs font-medium",
-        STATUS_STYLES[status],
-      )}
-    >
-      {statusLabel(status)}
-    </span>
-  );
+  return <Pill tone={STATUS_TONE[status]}>{statusLabel(status)}</Pill>;
 }
 
 export function ScoreChip({
@@ -50,25 +84,25 @@ export function ScoreChip({
   severity: Severity;
 }) {
   const bar: Record<Severity, string> = {
-    CRITICAL: "bg-red-700",
-    HIGH: "bg-orange-600",
-    MEDIUM: "bg-amber-500",
-    LOW: "bg-slate-400",
+    CRITICAL: "bg-gradient-to-r from-red-400 to-red-600",
+    HIGH: "bg-gradient-to-r from-orange-300 to-orange-500",
+    MEDIUM: "bg-gradient-to-r from-amber-300 to-amber-500",
+    LOW: "bg-gradient-to-r from-slate-300 to-slate-400",
   };
   return (
     <div
       className="flex items-center gap-2"
       title={`Risk score ${score.toFixed(1)} / 100`}
     >
-      <span className="w-10 text-right font-mono text-sm font-semibold tabular-nums">
+      <span className="w-10 text-right text-sm font-semibold tabular-nums">
         {score.toFixed(0)}
       </span>
       <div
-        className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200"
+        className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100"
         aria-hidden
       >
         <div
-          className={clsx("h-full", bar[severity])}
+          className={clsx("h-full rounded-full", bar[severity])}
           style={{ width: `${Math.min(100, score)}%` }}
         />
       </div>
@@ -99,7 +133,7 @@ export function ErrorBox({
   return (
     <div
       role="alert"
-      className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+      className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
     >
       <p>{msg}</p>
       {onRetry && (
@@ -119,7 +153,7 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
+    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
       <h3 className="text-base font-semibold text-slate-800">{title}</h3>
       {children && (
         <div className="mx-auto mt-2 max-w-md text-sm text-slate-600">
@@ -166,7 +200,7 @@ export function Modal({
   }, [onClose]);
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 pt-[8vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 pt-[8vh] backdrop-blur-[2px]"
       onMouseDown={onClose}
     >
       <div
@@ -180,7 +214,7 @@ export function Modal({
           <h2 className="text-lg font-semibold">{title}</h2>
           <button
             aria-label="Close"
-            className="rounded p-1 text-slate-500 hover:bg-slate-100"
+            className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100"
             onClick={onClose}
           >
             ✕
@@ -210,7 +244,7 @@ export function StatCard({
     LOW: "text-slate-700",
   };
   return (
-    <div className="card p-4">
+    <div className="card p-4 transition-shadow hover:shadow-card-hover">
       <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </div>
@@ -224,5 +258,98 @@ export function StatCard({
       </div>
       {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
     </div>
+  );
+}
+
+export type OsKind = "windows" | "linux" | "macos" | string | null | undefined;
+
+/** A small operating-system glyph for lists of machines. Plain shapes, so it needs no image files. */
+export function OsIcon({ os, className }: { os: OsKind; className?: string }) {
+  const kind = (os ?? "").toLowerCase();
+  const label =
+    kind === "windows"
+      ? "Windows"
+      : kind === "linux"
+        ? "Linux"
+        : kind === "macos"
+          ? "macOS"
+          : "Unknown system";
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      role="img"
+      aria-label={label}
+      className={clsx("h-4 w-4 shrink-0", className)}
+    >
+      <title>{label}</title>
+      {kind === "windows" ? (
+        <g fill="#0284c7">
+          <rect x="3" y="3" width="8.2" height="8.2" rx="1" />
+          <rect x="12.8" y="3" width="8.2" height="8.2" rx="1" />
+          <rect x="3" y="12.8" width="8.2" height="8.2" rx="1" />
+          <rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1" />
+        </g>
+      ) : kind === "linux" ? (
+        <g>
+          <ellipse cx="12" cy="14" rx="6.5" ry="7.5" fill="#1e293b" />
+          <ellipse cx="12" cy="15.5" rx="3.6" ry="5" fill="#f1f5f9" />
+          <circle cx="12" cy="6.5" r="3.6" fill="#1e293b" />
+          <circle cx="10.6" cy="6" r="0.8" fill="#fff" />
+          <circle cx="13.4" cy="6" r="0.8" fill="#fff" />
+          <path d="M10.6 8 L12 9.4 L13.4 8 Z" fill="#f59e0b" />
+          <ellipse cx="8.6" cy="21.2" rx="2.6" ry="1.2" fill="#f59e0b" />
+          <ellipse cx="15.4" cy="21.2" rx="2.6" ry="1.2" fill="#f59e0b" />
+        </g>
+      ) : kind === "macos" ? (
+        <g fill="none" stroke="#475569" strokeWidth="1.8" strokeLinecap="round">
+          <rect x="3.5" y="4.5" width="17" height="11.5" rx="1.8" />
+          <path d="M2 19.5 H22" />
+        </g>
+      ) : (
+        <g fill="none" stroke="#94a3b8" strokeWidth="1.8" strokeLinecap="round">
+          <rect x="4" y="5" width="16" height="11" rx="2" />
+          <path d="M9 20 H15" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export type Heartbeat = "online" | "stale" | "offline";
+
+/** A status dot. "online" pulses softly (and stays still for people who ask for less motion). */
+export function HeartbeatDot({
+  state,
+  label,
+}: {
+  state: Heartbeat;
+  label?: string;
+}) {
+  const colour =
+    state === "online"
+      ? "bg-emerald-500"
+      : state === "stale"
+        ? "bg-amber-500"
+        : "bg-red-500";
+  return (
+    <span
+      className="relative inline-flex h-2.5 w-2.5 shrink-0"
+      role="img"
+      aria-label={label ?? state}
+      title={label ?? state}
+    >
+      {state === "online" && (
+        <span
+          className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-heartbeat"
+          aria-hidden
+        />
+      )}
+      <span
+        className={clsx(
+          "relative inline-flex h-2.5 w-2.5 rounded-full",
+          colour,
+        )}
+      />
+    </span>
   );
 }

@@ -13,8 +13,11 @@ import { JobBadge } from "../components/JobBadge";
 import {
   EmptyState,
   ErrorBox,
+  HeartbeatDot,
   Modal,
+  OsIcon,
   PageHeader,
+  Pill,
   Spinner,
 } from "../components/ui";
 import { api } from "../lib/api";
@@ -161,12 +164,15 @@ export function Machines() {
                     return (
                       <tr key={m.agent_id} className="hover:bg-slate-50">
                         <td className="px-3 py-2 font-medium">
-                          <Link
-                            className="text-sky-700 hover:underline"
-                            to={`/risks?agent_id=${m.agent_id}`}
-                          >
-                            {labels.get(m.agent_id) ?? m.hostname}
-                          </Link>
+                          <div className="flex items-center gap-2">
+                            <OsIcon os={m.os_type} />
+                            <Link
+                              className="text-sky-700 hover:underline"
+                              to={`/risks?agent_id=${m.agent_id}`}
+                            >
+                              {labels.get(m.agent_id) ?? m.hostname}
+                            </Link>
+                          </div>
                           {m.display_name && (
                             <div className="text-xs font-normal text-slate-500">
                               hostname: {m.hostname}
@@ -178,12 +184,9 @@ export function Machines() {
                           {m.groups.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-1">
                               {m.groups.map((g) => (
-                                <span
-                                  key={g.id}
-                                  className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-700"
-                                >
+                                <Pill key={g.id} tone="slate">
                                   {g.name}
-                                </span>
+                                </Pill>
                               ))}
                             </div>
                           )}
@@ -197,37 +200,53 @@ export function Machines() {
                             </span>
                           )}
                           {lifecycleBadge(m.lifecycle) && (
-                            <div
-                              className={`mt-1 inline-block rounded px-1.5 py-0.5 text-xs font-medium ${m.lifecycle?.status === "ended" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-900"}`}
-                              title={`${m.lifecycle?.name} is past, or close to, the vendor's end of security updates`}
-                            >
-                              {lifecycleBadge(m.lifecycle)}
+                            <div className="mt-1">
+                              <Pill
+                                tone={
+                                  m.lifecycle?.status === "ended"
+                                    ? "red"
+                                    : "amber"
+                                }
+                                dot
+                                title={`${m.lifecycle?.name} is past, or close to, the vendor's end of security updates`}
+                              >
+                                {lifecycleBadge(m.lifecycle)}
+                              </Pill>
                             </div>
                           )}
                         </td>
                         <td className="px-3 py-2 text-xs">
-                          <span
-                            className={
-                              m.updates && m.updates.security > 0
-                                ? "font-medium text-red-700"
-                                : m.updates && m.updates.total > 0
-                                  ? "text-amber-800"
-                                  : "text-slate-600"
-                            }
-                          >
-                            {updatesText(m.updates)}
-                          </span>
+                          {m.updates && m.updates.total === 0 ? (
+                            <Pill tone="emerald" dot>
+                              {updatesText(m.updates)}
+                            </Pill>
+                          ) : m.updates && m.updates.security > 0 ? (
+                            <Pill tone="red">{updatesText(m.updates)}</Pill>
+                          ) : m.updates && m.updates.total > 0 ? (
+                            <Pill tone="amber">{updatesText(m.updates)}</Pill>
+                          ) : (
+                            <span className="text-slate-600">
+                              {updatesText(m.updates)}
+                            </span>
+                          )}
                         </td>
-                        <td className="px-3 py-2 font-mono text-xs">
+                        <td className="px-3 py-2 font-mono text-xs tabular-nums">
                           {m.ip_address ?? "–"}
                         </td>
-                        <td className="px-3 py-2">
-                          <span
-                            className={
-                              stale ? "text-amber-800" : "text-emerald-800"
-                            }
-                          >
-                            ●{" "}
+                        <td className="px-3 py-2 tabular-nums">
+                          <span className="mr-2 inline-flex align-middle">
+                            <HeartbeatDot
+                              state={
+                                m.stale ? "offline" : stale ? "stale" : "online"
+                              }
+                              label={
+                                m.stale
+                                  ? "Not reporting"
+                                  : stale
+                                    ? "No recent report"
+                                    : "Reporting"
+                              }
+                            />
                           </span>
                           {timeAgo(m.last_seen_at)}
                           {m.stale ? (

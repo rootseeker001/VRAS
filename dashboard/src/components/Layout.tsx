@@ -67,7 +67,7 @@ export function Layout() {
     : withPartner;
   return (
     <div className="min-h-screen md:flex">
-      <aside className="bg-slate-900 text-slate-200 md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:self-start print:hidden">
+      <aside className="bg-[#0F172A] text-slate-200 md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:self-start print:hidden">
         <div className="flex shrink-0 items-center gap-2 px-4 py-4">
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
           <span className="text-lg font-semibold tracking-tight text-white">
@@ -85,10 +85,10 @@ export function Layout() {
               end={n.end}
               className={({ isActive }) =>
                 clsx(
-                  "rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap md:py-1.5",
+                  "rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-all duration-150 md:py-1.5",
                   isActive
-                    ? "bg-slate-700 text-white"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                    ? "bg-sky-400/15 text-white shadow-sm ring-1 ring-inset ring-sky-300/25"
+                    : "text-slate-400 hover:bg-white/5 hover:text-white",
                 )
               }
             >
@@ -96,11 +96,11 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-slate-800 px-4 py-3 text-xs md:shrink-0">
+        <div className="border-t border-white/10 px-4 py-3 text-xs md:shrink-0">
           {me && me.orgs.length > 1 ? (
             <select
               aria-label="Organization"
-              className="mb-2 w-full rounded bg-slate-800 px-2 py-1 text-slate-100"
+              className="mb-2 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-slate-100"
               value={org?.id}
               onChange={(e) => selectOrg(e.target.value)}
             >

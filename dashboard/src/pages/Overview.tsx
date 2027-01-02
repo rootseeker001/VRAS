@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
   Legend,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -24,6 +24,41 @@ import { api } from "../lib/api";
 import { nvdUrl, watchText } from "../lib/format";
 import { actionTitle } from "../components/ActionCard";
 import { GroupSelect, useGroupParam } from "../components/GroupSelect";
+
+type TipPayload = { name?: string; value?: number; color?: string };
+
+/** The chart's hover card: white, 12px corners, numbers aligned. */
+function TrendTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: TipPayload[];
+  label?: string;
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-card border border-slate-200 bg-white px-3 py-2 text-xs shadow-card">
+      <div className="mb-1 font-medium text-slate-700">{label}</div>
+      {payload.map((p) => (
+        <div key={p.name} className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-slate-600">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ background: p.color }}
+              aria-hidden
+            />
+            {p.name}
+          </span>
+          <span className="font-semibold tabular-nums text-slate-900">
+            {p.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function Overview() {
   const { org } = useAuth();
@@ -203,18 +238,39 @@ export function Overview() {
           <div
             className="h-64"
             role="img"
-            aria-label="Line chart of open critical and high findings over the last 30 days"
+            aria-label="Area chart of open critical and high findings over the last 30 days"
           >
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart
+              <AreaChart
                 data={trend}
                 margin={{ top: 5, right: 12, bottom: 0, left: -12 }}
               >
-                <CartesianGrid stroke="#e2e8f0" vertical={false} />
+                <defs>
+                  <linearGradient
+                    id="trend-critical"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop offset="0%" stopColor="#dc2626" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="#dc2626" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="trend-high" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#ea580c" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="#ea580c" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  stroke="#e2e8f0"
+                  strokeDasharray="3 3"
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="label"
                   tick={{ fontSize: 12, fill: "#64748b" }}
                   tickLine={false}
+                  axisLine={false}
                   minTickGap={28}
                 />
                 <YAxis
@@ -223,25 +279,32 @@ export function Overview() {
                   tickLine={false}
                   axisLine={false}
                 />
-                <Tooltip />
-                <Legend />
-                <Line
-                  type="monotone"
-                  dataKey="critical"
-                  name="Critical"
-                  stroke="#b91c1c"
-                  strokeWidth={2}
-                  dot={false}
+                <Tooltip
+                  cursor={{ stroke: "#cbd5e1", strokeDasharray: "3 3" }}
+                  content={<TrendTooltip />}
                 />
-                <Line
+                <Legend iconType="circle" iconSize={8} />
+                <Area
                   type="monotone"
                   dataKey="high"
                   name="High"
                   stroke="#ea580c"
                   strokeWidth={2}
+                  fill="url(#trend-high)"
                   dot={false}
+                  activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
                 />
-              </LineChart>
+                <Area
+                  type="monotone"
+                  dataKey="critical"
+                  name="Critical"
+                  stroke="#dc2626"
+                  strokeWidth={2}
+                  fill="url(#trend-critical)"
+                  dot={false}
+                  activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+                />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         )}
