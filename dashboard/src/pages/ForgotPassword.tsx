@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../lib/router";
 import { AuthCard } from "../components/AuthCard";
 import { supabase } from "../lib/supabase";
 

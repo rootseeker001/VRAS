@@ -51,7 +51,7 @@ describe("social sign-in", () => {
     await waitFor(() => expect(signInWithOAuth).toHaveBeenCalledTimes(1));
     expect(signInWithOAuth).toHaveBeenCalledWith({
       provider: "google",
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: `${window.location.origin}/app` },
     });
   });
 

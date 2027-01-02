@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "../lib/router";
 import { useAuth } from "../auth/AuthProvider";
 import {
   EmptyState,

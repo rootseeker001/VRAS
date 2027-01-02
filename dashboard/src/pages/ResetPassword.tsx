@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "../lib/router";
 import { useAuth } from "../auth/AuthProvider";
 import { AuthCard } from "../components/AuthCard";
 import { Spinner } from "../components/ui";
@@ -66,7 +66,7 @@ export function ResetPassword() {
       if (error) setError(error.message);
       else {
         setDone(true);
-        setTimeout(() => navigate("/", { replace: true }), 1500);
+        setTimeout(() => navigate("/app", { replace: true }), 1500);
       }
     } finally {
       setBusy(false);

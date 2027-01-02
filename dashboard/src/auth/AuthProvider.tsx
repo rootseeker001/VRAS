@@ -6,10 +6,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { api, setApiOrg } from "../lib/api";
+import { api, isDemoMode, setApiOrg, setDemoMode } from "../lib/api";
+import { DEMO_ME, DEMO_ORG } from "../lib/demo/data";
 import { supabase } from "../lib/supabase";
 import type { Me, Org } from "../lib/types";
 
@@ -47,7 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
-      if (!s) qc.clear(); // never show one user's cached data to the next
+      // Never show one user's cached data to the next. (The public demo keeps its own data: the sign-in
+      // listener reports "nobody signed in" at page start, which must not wipe the demo's requests.)
+      if (!s && !isDemoMode()) qc.clear();
     });
     return () => sub.subscription.unsubscribe();
   }, [qc]);
@@ -109,4 +113,40 @@ export function useAuth(): AuthState {
   const v = useContext(Ctx);
   if (!v) throw new Error("useAuth must be used inside <AuthProvider>");
   return v;
+}
+
+/**
+ * Stands in for the real provider on the public /demo: a pretend signed-in admin of a sample organization.
+ * While it is on screen the API client answers from sample data and refuses every change (see lib/demo).
+ */
+export function DemoAuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const started = useRef(false);
+  if (!started.current) {
+    started.current = true;
+    qc.clear(); // nothing from a real account may show in the demo
+  }
+  setDemoMode(true); // demo calls never send an organization id, so the real one stays as it was
+  useEffect(() => {
+    setDemoMode(true);
+    return () => {
+      setDemoMode(false);
+      qc.clear(); // and nothing from the demo may linger in a real account
+    };
+  }, [qc]);
+  const value = useMemo<AuthState>(
+    () => ({
+      session: null,
+      loading: false,
+      me: DEMO_ME as unknown as Me,
+      meLoading: false,
+      meError: null,
+      org: DEMO_ORG as Org,
+      selectOrg: () => undefined,
+      refreshMe: async () => undefined,
+      signOut: async () => undefined,
+    }),
+    [],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

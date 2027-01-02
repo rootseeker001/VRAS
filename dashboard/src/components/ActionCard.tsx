@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../lib/router";
 import { useAuth } from "../auth/AuthProvider";
 import type { Action } from "../lib/types";
 import { atLeast, dueLabel } from "../lib/format";

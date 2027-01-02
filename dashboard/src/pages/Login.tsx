@@ -1,21 +1,32 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { Link, Navigate } from "../lib/router";
 import { useAuth } from "../auth/AuthProvider";
 import { OAUTH_GITHUB, OAUTH_GOOGLE } from "../lib/config";
 import { supabase } from "../lib/supabase";
 
 type Provider = "google" | "github";
 
-export function Login() {
+/** Where a signed-in person goes when they did not come from a particular page. */
+const HOME = "/app";
+
+export function Login({ initialMode = "in" }: { initialMode?: "in" | "up" }) {
   const { session } = useAuth();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const location = useLocation();
+  const [mode, setMode] = useState<"in" | "up">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  if (session) return <Navigate to="/" replace />;
+  if (session) {
+    // A visit to a page inside the product while signed out is sent back there after signing in.
+    const from = (location.state as { from?: string } | null)?.from;
+    return (
+      <Navigate to={from && from.startsWith("/app") ? from : HOME} replace />
+    );
+  }
 
   async function social(provider: Provider) {
     setBusy(true);
@@ -24,7 +35,7 @@ export function Login() {
     // On success the browser leaves for the provider and comes back signed in, so there is nothing more to do here.
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: `${window.location.origin}${HOME}` },
     });
     if (error) {
       setError(error.message);
@@ -49,7 +60,7 @@ export function Login() {
           email,
           password,
           // The confirmation link returns here (must be in Supabase's redirect allow-list).
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: `${window.location.origin}${HOME}` },
         });
         if (error) setError(error.message);
         else if (!data.session)
@@ -63,7 +74,7 @@ export function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-900 p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#0F172A] p-4">
       <div className="card w-full max-w-sm p-6">
         <div className="mb-5 flex items-center gap-2">
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
@@ -197,6 +208,15 @@ export function Login() {
           .
         </p>
       </div>
+      <p className="mt-4 text-center text-sm text-slate-400">
+        <Link to="/" className="hover:text-white hover:underline">
+          ← Back to home
+        </Link>
+        <span className="mx-2 text-slate-600">·</span>
+        <Link to="/demo" className="hover:text-white hover:underline">
+          Try the live demo
+        </Link>
+      </p>
     </div>
   );
 }

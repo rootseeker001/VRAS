@@ -1,0 +1,4046 @@
+{
+ "org": {
+  "cyber_essentials": {
+   "framework": {
+    "key": "cyber_essentials",
+    "name": "Cyber Essentials",
+    "version": "the five technical controls"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": null,
+    "label": "all machines"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 5,
+    "evidenced": 1,
+    "partly": 4,
+    "not_covered": 0,
+    "attention": 4,
+    "ok": 1
+   },
+   "controls": [
+    {
+     "id": "CE-FW",
+     "title": "Firewalls",
+     "asks": "Boundary firewalls or equivalent protect devices from the internet.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the firewall built into each machine is switched on (agent 0.14.0 or newer). It does not see your router or network firewall, or any rules.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 without an active host firewall (failed: A host firewall is active)."
+      }
+     ]
+    },
+    {
+     "id": "CE-SC",
+     "title": "Secure configuration",
+     "asks": "Devices and software are set up securely, with unused software removed and supported systems.",
+     "coverage": "partly",
+     "note": "VRAS lists all installed software, flags operating systems the vendor no longer supports and reads a short list of hardening settings on machines running agent 0.14.0 or newer (VRAS's own plain-language checks, not a full benchmark). It does not check passwords or most settings.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "info",
+       "text": "9,920 installed packages (4,880 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "attention",
+       "text": "2 machines run an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS), nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 with a hardening setting off (failed: SELinux or AppArmor is active)."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 with an insecure network service on (failed: SMBv1 is disabled)."
+      }
+     ]
+    },
+    {
+     "id": "CE-SUM",
+     "title": "Security update management",
+     "asks": "Supported software only, with critical and high-risk updates installed within 14 days.",
+     "coverage": "evidenced",
+     "note": "VRAS finds known vulnerabilities per machine, sets a deadline for each, and records when each was fixed. Time is counted from when VRAS first saw the finding, which can be later than the vendor's release.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high); this framework expects no more than 14 days."
+      },
+      {
+       "status": "attention",
+       "text": "15 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "9 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "12 of 15 fixes (80.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "2 machines run an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS), nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "attention",
+       "text": "50 updates are waiting on 7 machines, 26 marked as security fixes."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 without automatic security updates (failed: Security updates install automatically)."
+      },
+      {
+       "status": "attention",
+       "text": "4 machines need a restart to finish installed updates."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 4 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "CE-UAC",
+     "title": "User access control",
+     "asks": "Accounts are limited to those needed, with admin rights restricted and strong sign-in.",
+     "coverage": "partly",
+     "note": "VRAS shows who has access to VRAS itself and at what role, and reads a few account settings on machines running agent 0.14.0 or newer (guest and empty-password accounts, root login over SSH). It does not list your users.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "ok",
+       "text": "7 of 8 machines checked for account settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 with a remote access setting that needs attention (failed: SSH logins use keys, not passwords)."
+      }
+     ]
+    },
+    {
+     "id": "CE-MP",
+     "title": "Malware protection",
+     "asks": "Anti-malware or an application allow-list is in place.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads whether Microsoft Defender protection is on and its definitions are recent; on macOS whether Gatekeeper is on. It does not see other anti-malware products, and has no check on Linux.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "3 of 8 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "12c0133fc80018f38b9175afb4b7d8c3f4fa50d6d5952553003bcbe58e06a1d7"
+  },
+  "iso27001": {
+   "framework": {
+    "key": "iso27001",
+    "name": "ISO/IEC 27001:2022 (Annex A)",
+    "version": "2022 numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": null,
+    "label": "all machines"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 12,
+    "evidenced": 1,
+    "partly": 10,
+    "not_covered": 1,
+    "attention": 4,
+    "ok": 7
+   },
+   "controls": [
+    {
+     "id": "A.5.9",
+     "title": "Inventory of information and other associated assets",
+     "asks": "Assets are identified and an inventory is kept.",
+     "coverage": "partly",
+     "note": "VRAS keeps an inventory of machines, hardware and installed software. It does not hold information assets, owners or classification.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 8 of 8 machines."
+      },
+      {
+       "status": "info",
+       "text": "9,920 installed packages (4,880 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.8",
+     "title": "Management of technical vulnerabilities",
+     "asks": "Vulnerabilities are identified, risk-assessed and acted on in time.",
+     "coverage": "evidenced",
+     "note": "Known vulnerabilities are matched to every machine's software, ranked by severity, likelihood of exploitation and CISA's exploited list, with deadlines and a record of time to fix.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "15 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "9 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "12 of 15 fixes (80.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "318 library versions checked or listed; 9 have published advisories."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 without automatic security updates (failed: Security updates install automatically)."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (19 findings closed, 38 open)."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 4 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "A.8.9",
+     "title": "Configuration management",
+     "asks": "Configurations are defined, documented and monitored.",
+     "coverage": "partly",
+     "note": "VRAS records operating system versions, flags unsupported ones and reads a short list of settings (VRAS's own checks, not a baseline you define). It does not compare against your own written baseline.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 8 of 8 machines."
+      },
+      {
+       "status": "attention",
+       "text": "2 machines run an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS), nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 with a hardening setting off (failed: SELinux or AppArmor is active)."
+      }
+     ]
+    },
+    {
+     "id": "A.8.15",
+     "title": "Logging",
+     "asks": "Logs of activities are produced, stored and protected.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of what people do inside VRAS. It does not collect logs from your machines or applications.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "143 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "A.8.16",
+     "title": "Monitoring activities",
+     "asks": "Networks, systems and applications are monitored for unusual behaviour.",
+     "coverage": "not_covered",
+     "note": "VRAS reports vulnerabilities and silent machines, not behaviour. Use a monitoring or SIEM tool for this control.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "A.8.17",
+     "title": "Clock synchronisation",
+     "asks": "Clocks of systems are synchronised to approved time sources.",
+     "coverage": "partly",
+     "note": "VRAS reads whether each machine's clock is kept in step with a time server (agent 0.14.0 or newer). It does not see which time source is used or network devices.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 8 machines checked for the clock setting: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.19",
+     "title": "Installation of software on operational systems",
+     "asks": "Software installation is controlled.",
+     "coverage": "partly",
+     "note": "VRAS can deploy only items from an approved catalog, with approval, and lists everything installed. It does not stop installs done by others.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "Software can only be deployed from an approved catalog (4 items listed); nothing is typed on the spot."
+      },
+      {
+       "status": "ok",
+       "text": "14 requests, 11 run (10 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "info",
+       "text": "9,920 installed packages (4,880 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.32",
+     "title": "Change management",
+     "asks": "Changes to systems follow a controlled process.",
+     "coverage": "partly",
+     "note": "Updates, installs and scripts run through VRAS need approval (a second admin when there are two), follow maintenance windows and are logged. Changes made outside VRAS are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "14 requests, 11 run (10 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      },
+      {
+       "status": "ok",
+       "text": "2 maintenance windows and 1 update policy defined."
+      },
+      {
+       "status": "info",
+       "text": "8 of 8 machines allow VRAS to install approved updates; the rest are patched by other means."
+      }
+     ]
+    },
+    {
+     "id": "A.5.15",
+     "title": "Access control",
+     "asks": "Access to information and assets follows business and security requirements.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS. It does not see access to your systems.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      }
+     ]
+    },
+    {
+     "id": "A.8.2",
+     "title": "Privileged access rights",
+     "asks": "Privileged access is restricted and managed.",
+     "coverage": "partly",
+     "note": "Admin rights inside VRAS are limited by role, and changes need a second admin when there are two.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      }
+     ]
+    },
+    {
+     "id": "A.8.7",
+     "title": "Protection against malware",
+     "asks": "Protection against malware is implemented.",
+     "coverage": "partly",
+     "note": "Windows Defender and macOS Gatekeeper settings are read on machines running agent 0.14.0 or newer. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "3 of 8 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.20",
+     "title": "Networks security",
+     "asks": "Networks and devices are secured and managed.",
+     "coverage": "partly",
+     "note": "VRAS reads the host firewall and a few network-service settings on each machine. It does not look at network devices.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 without an active host firewall (failed: A host firewall is active)."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 with an insecure network service on (failed: SMBv1 is disabled)."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "9d111f8d4a151d8c10650ea7da8bafadc83776aa49ecc5338c5a0d8020a6f66e"
+  },
+  "pci_dss": {
+   "framework": {
+    "key": "pci_dss",
+    "name": "PCI DSS",
+    "version": "v4.0.x numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": null,
+    "label": "all machines"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 10,
+    "evidenced": 1,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 7,
+    "ok": 2
+   },
+   "controls": [
+    {
+     "id": "1.2",
+     "title": "Network security controls",
+     "asks": "Network security controls are configured and maintained.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the host firewall is on for each machine. It does not see network firewalls, rules or segmentation.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 without an active host firewall (failed: A host firewall is active)."
+      }
+     ]
+    },
+    {
+     "id": "2.2",
+     "title": "System components configured securely",
+     "asks": "Secure configuration standards are applied and managed.",
+     "coverage": "partly",
+     "note": "VRAS flags operating systems past end of support, keeps a software inventory and reads a short list of hardening settings (its own checks, not your configuration standard or the CIS Benchmarks).",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "2 machines run an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS), nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "info",
+       "text": "9,920 installed packages (4,880 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 with a hardening setting off (failed: SELinux or AppArmor is active)."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 with an insecure network service on (failed: SMBv1 is disabled)."
+      }
+     ]
+    },
+    {
+     "id": "5.2",
+     "title": "Malicious software prevented or detected",
+     "asks": "Anti-malware is deployed and kept current.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "3 of 8 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "6.3.1",
+     "title": "Security vulnerabilities identified and managed",
+     "asks": "Vulnerabilities are identified, ranked by risk and managed.",
+     "coverage": "evidenced",
+     "note": "Every finding is ranked by severity (CVSS), likelihood of exploitation (EPSS), public exploits and CISA's exploited list.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "9 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "318 library versions checked or listed; 9 have published advisories."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 4 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "6.3.2",
+     "title": "Inventory of bespoke and custom software and third-party components",
+     "asks": "A list of custom software and third-party components is kept.",
+     "coverage": "partly",
+     "note": "VRAS lists installed software and the libraries in project folders you choose, and exports a CycloneDX SBOM. It does not know which software is in scope for your card-data environment.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A CycloneDX software bill of materials can be downloaded from the Packages page for one machine, group or the organization."
+      },
+      {
+       "status": "attention",
+       "text": "318 library versions checked or listed; 9 have published advisories."
+      }
+     ]
+    },
+    {
+     "id": "6.3.3",
+     "title": "Known vulnerabilities fixed by patching",
+     "asks": "Critical or high security patches are installed within one month of release.",
+     "coverage": "partly",
+     "note": "VRAS tracks open critical and high findings and their deadlines. Time is counted from when VRAS first saw a finding, not from the vendor's release date, so a patch released earlier may be older than VRAS shows.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high), within the 30 days this framework expects."
+      },
+      {
+       "status": "attention",
+       "text": "15 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "12 of 15 fixes (80.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "50 updates are waiting on 7 machines, 26 marked as security fixes."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 1 without automatic security updates (failed: Security updates install automatically)."
+      },
+      {
+       "status": "attention",
+       "text": "4 machines need a restart to finish installed updates."
+      }
+     ]
+    },
+    {
+     "id": "8.4.2",
+     "title": "Multi-factor authentication into the card-data environment",
+     "asks": "MFA is required for all access into the cardholder data environment.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see how people sign in to your systems. Answer from your identity provider.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "10.2",
+     "title": "Audit logs capture events",
+     "asks": "Audit logs record access and activity for system components.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "143 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "11.3.1",
+     "title": "Internal vulnerability scans",
+     "asks": "Internal vulnerability scans run at least every three months and findings are fixed.",
+     "coverage": "partly",
+     "note": "VRAS matches each machine's installed software to known vulnerabilities daily. It does not scan the network or probe services, so ask your assessor whether this satisfies the requirement.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "attention",
+       "text": "15 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "12 of 15 fixes (80.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "12.5.1",
+     "title": "Inventory of system components in scope",
+     "asks": "An inventory of in-scope system components is maintained.",
+     "coverage": "partly",
+     "note": "VRAS keeps a live inventory of enrolled machines. Groups can mark which machines are in scope; VRAS does not decide scope.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 8 of 8 machines."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "5aa748c729f6cac7d7169024ddda5fc3c68d0a189b468b98867a1e2da2c7d9b2"
+  },
+  "hipaa": {
+   "framework": {
+    "key": "hipaa",
+    "name": "HIPAA Security Rule",
+    "version": "45 CFR 164 Subpart C"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": null,
+    "label": "all machines"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 9,
+    "evidenced": 0,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 5,
+    "ok": 3
+   },
+   "controls": [
+    {
+     "id": "164.308(a)(1)(ii)(A)",
+     "title": "Risk analysis",
+     "asks": "Assess risks to the confidentiality, integrity and availability of electronic health information.",
+     "coverage": "partly",
+     "note": "VRAS covers one input: known technical vulnerabilities on enrolled machines, with severity and exploit likelihood. A risk analysis also needs assets, threats and people.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "attention",
+       "text": "9 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (19 findings closed, 38 open)."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(B)",
+     "title": "Risk management",
+     "asks": "Reduce risks to a reasonable and appropriate level.",
+     "coverage": "partly",
+     "note": "Findings get deadlines, an order to fix them in and a record of time to fix. Decisions on other risks are not recorded.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "15 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "12 of 15 fixes (80.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "2 machines run an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS), nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 4 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(D)",
+     "title": "Information system activity review",
+     "asks": "Regularly review records of activity such as audit logs.",
+     "coverage": "partly",
+     "note": "The audit log of actions in VRAS can be reviewed and exported. Machine and application logs are not collected.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "143 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(5)(ii)(B)",
+     "title": "Protection from malicious software",
+     "asks": "Guard against and detect malicious software.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "3 of 8 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(7)(i)",
+     "title": "Contingency plan",
+     "asks": "Plans for backups, disaster recovery and emergency operation of systems holding health information.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see backups or recovery plans. Answer from your backup system and test records.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "164.308(a)(8)",
+     "title": "Evaluation",
+     "asks": "Periodically evaluate technical safeguards.",
+     "coverage": "partly",
+     "note": "This pack and the dated remediation report can be produced for any period and saved as evidence of a review.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (19 findings closed, 38 open)."
+      },
+      {
+       "status": "attention",
+       "text": "12 of 15 fixes (80.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "164.310(d)(1)",
+     "title": "Device and media controls",
+     "asks": "Track hardware and electronic media that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS lists enrolled computers with make, model and serial number. It does not track removable media or disposal.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "7 of 8 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 8 of 8 machines."
+      }
+     ]
+    },
+    {
+     "id": "164.312(a)(1)",
+     "title": "Access control",
+     "asks": "Limit access to systems holding health information to authorised people.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS, and reads whether disk encryption is on for each machine (agent 0.14.0 or newer).",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "attention",
+       "text": "7 of 8 machines checked: 3 without disk encryption (failed: BitLocker protects the system drive; The system disk is encrypted)."
+      }
+     ]
+    },
+    {
+     "id": "164.312(b)",
+     "title": "Audit controls",
+     "asks": "Record and examine activity in systems that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS logs actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "143 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "38322cdf8dbc8aa497ca5e38769702726d06ea195af03407c66cd8cb1ce517d9"
+  },
+  "insurer": {
+   "type": "insurer_evidence",
+   "version": 1,
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": null,
+    "label": "all machines"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "valid_until": "2000-01-31",
+   "headline": {
+    "machines": 8,
+    "reporting": 7,
+    "unsupported_systems": 2,
+    "open_findings": 38,
+    "critical_high_past_deadline": 15,
+    "open_known_exploited": 9,
+    "median_days_to_fix": 9
+   },
+   "answers": [
+    {
+     "id": "inventory",
+     "topic": "Assets",
+     "question": "Do you keep a current inventory of the computers and software you use?",
+     "answer": "partly",
+     "detail": "7 of 8 enrolled machines reported in the last 48 hours. Silent: nw-design-03."
+    },
+    {
+     "id": "supported_os",
+     "topic": "Assets",
+     "question": "Does every system run a version its vendor still supports with security updates?",
+     "answer": "no",
+     "detail": "2 machines run an operating system past end of support: nw-web02 (Ubuntu 20.04.6 LTS), nw-design-03 (Windows 10 Pro 22H2)."
+    },
+    {
+     "id": "patching",
+     "topic": "Patching",
+     "question": "Are critical and high-severity patches installed within 30 days?",
+     "answer": "no",
+     "detail": "15 critical or high findings are past the deadline set in VRAS (7 days critical, 30 days high)."
+    },
+    {
+     "id": "exploited",
+     "topic": "Patching",
+     "question": "Are vulnerabilities that attackers are known to exploit (CISA's list) fixed?",
+     "answer": "no",
+     "detail": "9 open findings are on CISA's Known Exploited Vulnerabilities list."
+    },
+    {
+     "id": "speed",
+     "topic": "Patching",
+     "question": "How quickly are vulnerabilities fixed once found?",
+     "answer": "partly",
+     "detail": "12 of 15 fixes (80.0%) were within their deadline; median 9 days, 9 in 10 within 24 days (last 90 days)."
+    },
+    {
+     "id": "scanning",
+     "topic": "Monitoring",
+     "question": "Are your systems checked for known vulnerabilities regularly?",
+     "answer": "partly",
+     "detail": "1 of 8 machines have not reported in 48 hours, so they are not being checked."
+    },
+    {
+     "id": "libraries",
+     "topic": "Software supply chain",
+     "question": "Are the open-source libraries you use checked for known vulnerabilities?",
+     "answer": "yes",
+     "detail": "318 library versions checked against the OSV.dev database; 9 have published advisories. A software bill of materials is available."
+    },
+    {
+     "id": "admins",
+     "topic": "Access",
+     "question": "Is administrator access limited to the people who need it?",
+     "answer": "yes",
+     "detail": "2 of 5 VRAS users are administrators; API keys: 2 active, 0 without an expiry date. (This covers VRAS access only.)"
+    },
+    {
+     "id": "changes",
+     "topic": "Change control",
+     "question": "Are changes to systems approved and logged?",
+     "answer": "yes",
+     "detail": "143 actions by 4 people are logged; 14 update or install requests, none run without approval. A second administrator must approve each request."
+    },
+    {
+     "id": "host_firewall",
+     "topic": "Settings",
+     "question": "Is a firewall switched on on every computer?",
+     "answer": "partly",
+     "detail": "1 of 7 machines checked have no active host firewall. Failed checks: A host firewall is active. 1 machine did not report this check, so it is not counted."
+    },
+    {
+     "id": "disk_encryption",
+     "topic": "Settings",
+     "question": "Is disk encryption switched on for every computer?",
+     "answer": "partly",
+     "detail": "3 of 7 machines checked have no disk encryption. Failed checks: BitLocker protects the system drive; The system disk is encrypted. 1 machine did not report this check, so it is not counted."
+    }
+   ],
+   "not_evidenced": [
+    {
+     "id": "mfa",
+     "topic": "Not visible to VRAS",
+     "question": "Is multi-factor authentication required for e-mail, remote access and administrator accounts?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your identity provider or e-mail service."
+    },
+    {
+     "id": "edr",
+     "topic": "Not visible to VRAS",
+     "question": "Is anti-malware or endpoint detection and response running on every device?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your endpoint security product."
+    },
+    {
+     "id": "backups",
+     "topic": "Not visible to VRAS",
+     "question": "Are backups kept offline or unchangeable, and is restoring from them tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your backup system and test records."
+    },
+    {
+     "id": "firewall",
+     "topic": "Not visible to VRAS",
+     "question": "Are network firewalls and segmentation in place?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your network and firewall configuration."
+    },
+    {
+     "id": "email",
+     "topic": "Not visible to VRAS",
+     "question": "Is e-mail filtered for phishing and malicious attachments?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your e-mail security settings."
+    },
+    {
+     "id": "encryption_data",
+     "topic": "Not visible to VRAS",
+     "question": "Is sensitive data encrypted in databases, backups, cloud storage and in transit?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your cloud, database and backup settings."
+    },
+    {
+     "id": "training",
+     "topic": "Not visible to VRAS",
+     "question": "Do staff receive security awareness training?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your training records."
+    },
+    {
+     "id": "incident",
+     "topic": "Not visible to VRAS",
+     "question": "Is there a written incident response plan that has been tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your incident response plan."
+    }
+   ],
+   "statement": "These answers come from VRAS, which the organization uses to inventory its computers and software and to track vulnerabilities. They are correct on the date shown and become out of date as machines change. Questions marked 'Not evidenced by VRAS' are outside what VRAS can see and must be answered from other sources. This page is not an audit, a certification or a guarantee of security.",
+   "fingerprint": "8cc557d75caf313436d4023a7e4549d66b2382d4ed7ca1d389217ef160633b6d"
+  }
+ },
+ "demo-group-servers": {
+  "cyber_essentials": {
+   "framework": {
+    "key": "cyber_essentials",
+    "name": "Cyber Essentials",
+    "version": "the five technical controls"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Core servers",
+    "label": "group Core servers"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 5,
+    "evidenced": 1,
+    "partly": 4,
+    "not_covered": 0,
+    "attention": 3,
+    "ok": 2
+   },
+   "controls": [
+    {
+     "id": "CE-FW",
+     "title": "Firewalls",
+     "asks": "Boundary firewalls or equivalent protect devices from the internet.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the firewall built into each machine is switched on (agent 0.14.0 or newer). It does not see your router or network firewall, or any rules.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines checked for the host firewall setting: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "CE-SC",
+     "title": "Secure configuration",
+     "asks": "Devices and software are set up securely, with unused software removed and supported systems.",
+     "coverage": "partly",
+     "note": "VRAS lists all installed software, flags operating systems the vendor no longer supports and reads a short list of hardening settings on machines running agent 0.14.0 or newer (VRAS's own plain-language checks, not a full benchmark). It does not check passwords or most settings.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines reported in the last 48 hours."
+      },
+      {
+       "status": "info",
+       "text": "4,960 installed packages (2,440 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "ok",
+       "text": "No machine runs an operating system past its vendor's end of support. 1 machine reaches end of support within 180 days."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 1 with a hardening setting off (failed: SELinux or AppArmor is active)."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 1 with an insecure network service on (failed: SMBv1 is disabled)."
+      }
+     ]
+    },
+    {
+     "id": "CE-SUM",
+     "title": "Security update management",
+     "asks": "Supported software only, with critical and high-risk updates installed within 14 days.",
+     "coverage": "evidenced",
+     "note": "VRAS finds known vulnerabilities per machine, sets a deadline for each, and records when each was fixed. Time is counted from when VRAS first saw the finding, which can be later than the vendor's release.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high); this framework expects no more than 14 days."
+      },
+      {
+       "status": "attention",
+       "text": "4 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "1 open finding is on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "6 of 8 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "ok",
+       "text": "No machine runs an operating system past its vendor's end of support. 1 machine reaches end of support within 180 days."
+      },
+      {
+       "status": "attention",
+       "text": "19 updates are waiting on 4 machines, 9 marked as security fixes."
+      },
+      {
+       "status": "ok",
+       "text": "4 of 4 machines checked for the automatic update setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine need a restart to finish installed updates."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 2 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "CE-UAC",
+     "title": "User access control",
+     "asks": "Accounts are limited to those needed, with admin rights restricted and strong sign-in.",
+     "coverage": "partly",
+     "note": "VRAS shows who has access to VRAS itself and at what role, and reads a few account settings on machines running agent 0.14.0 or newer (guest and empty-password accounts, root login over SSH). It does not list your users.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "ok",
+       "text": "4 of 4 machines checked for account settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 1 with a remote access setting that needs attention (failed: SSH logins use keys, not passwords)."
+      }
+     ]
+    },
+    {
+     "id": "CE-MP",
+     "title": "Malware protection",
+     "asks": "Anti-malware or an application allow-list is in place.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads whether Microsoft Defender protection is on and its definitions are recent; on macOS whether Gatekeeper is on. It does not see other anti-malware products, and has no check on Linux.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 4 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "912e26f7289f85b9d46d329325d41dff809ebb6784d1dac0c296477ef708cc96"
+  },
+  "iso27001": {
+   "framework": {
+    "key": "iso27001",
+    "name": "ISO/IEC 27001:2022 (Annex A)",
+    "version": "2022 numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Core servers",
+    "label": "group Core servers"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 12,
+    "evidenced": 1,
+    "partly": 10,
+    "not_covered": 1,
+    "attention": 3,
+    "ok": 8
+   },
+   "controls": [
+    {
+     "id": "A.5.9",
+     "title": "Inventory of information and other associated assets",
+     "asks": "Assets are identified and an inventory is kept.",
+     "coverage": "partly",
+     "note": "VRAS keeps an inventory of machines, hardware and installed software. It does not hold information assets, owners or classification.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines reported in the last 48 hours."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 4 of 4 machines."
+      },
+      {
+       "status": "info",
+       "text": "4,960 installed packages (2,440 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.8",
+     "title": "Management of technical vulnerabilities",
+     "asks": "Vulnerabilities are identified, risk-assessed and acted on in time.",
+     "coverage": "evidenced",
+     "note": "Known vulnerabilities are matched to every machine's software, ranked by severity, likelihood of exploitation and CISA's exploited list, with deadlines and a record of time to fix.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "4 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "1 open finding is on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "6 of 8 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "159 library versions checked or listed; 4 have published advisories."
+      },
+      {
+       "status": "ok",
+       "text": "4 of 4 machines checked for the automatic update setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (10 findings closed, 15 open)."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 2 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "A.8.9",
+     "title": "Configuration management",
+     "asks": "Configurations are defined, documented and monitored.",
+     "coverage": "partly",
+     "note": "VRAS records operating system versions, flags unsupported ones and reads a short list of settings (VRAS's own checks, not a baseline you define). It does not compare against your own written baseline.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 4 of 4 machines."
+      },
+      {
+       "status": "ok",
+       "text": "No machine runs an operating system past its vendor's end of support. 1 machine reaches end of support within 180 days."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 1 with a hardening setting off (failed: SELinux or AppArmor is active)."
+      }
+     ]
+    },
+    {
+     "id": "A.8.15",
+     "title": "Logging",
+     "asks": "Logs of activities are produced, stored and protected.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of what people do inside VRAS. It does not collect logs from your machines or applications.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "72 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "A.8.16",
+     "title": "Monitoring activities",
+     "asks": "Networks, systems and applications are monitored for unusual behaviour.",
+     "coverage": "not_covered",
+     "note": "VRAS reports vulnerabilities and silent machines, not behaviour. Use a monitoring or SIEM tool for this control.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "A.8.17",
+     "title": "Clock synchronisation",
+     "asks": "Clocks of systems are synchronised to approved time sources.",
+     "coverage": "partly",
+     "note": "VRAS reads whether each machine's clock is kept in step with a time server (agent 0.14.0 or newer). It does not see which time source is used or network devices.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 4 machines checked for the clock setting: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.19",
+     "title": "Installation of software on operational systems",
+     "asks": "Software installation is controlled.",
+     "coverage": "partly",
+     "note": "VRAS can deploy only items from an approved catalog, with approval, and lists everything installed. It does not stop installs done by others.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "Software can only be deployed from an approved catalog (4 items listed); nothing is typed on the spot."
+      },
+      {
+       "status": "ok",
+       "text": "7 requests, 6 run (5 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "info",
+       "text": "4,960 installed packages (2,440 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.32",
+     "title": "Change management",
+     "asks": "Changes to systems follow a controlled process.",
+     "coverage": "partly",
+     "note": "Updates, installs and scripts run through VRAS need approval (a second admin when there are two), follow maintenance windows and are logged. Changes made outside VRAS are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "7 requests, 6 run (5 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      },
+      {
+       "status": "ok",
+       "text": "2 maintenance windows and 1 update policy defined."
+      },
+      {
+       "status": "info",
+       "text": "4 of 4 machines allow VRAS to install approved updates; the rest are patched by other means."
+      }
+     ]
+    },
+    {
+     "id": "A.5.15",
+     "title": "Access control",
+     "asks": "Access to information and assets follows business and security requirements.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS. It does not see access to your systems.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      }
+     ]
+    },
+    {
+     "id": "A.8.2",
+     "title": "Privileged access rights",
+     "asks": "Privileged access is restricted and managed.",
+     "coverage": "partly",
+     "note": "Admin rights inside VRAS are limited by role, and changes need a second admin when there are two.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      }
+     ]
+    },
+    {
+     "id": "A.8.7",
+     "title": "Protection against malware",
+     "asks": "Protection against malware is implemented.",
+     "coverage": "partly",
+     "note": "Windows Defender and macOS Gatekeeper settings are read on machines running agent 0.14.0 or newer. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 4 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.20",
+     "title": "Networks security",
+     "asks": "Networks and devices are secured and managed.",
+     "coverage": "partly",
+     "note": "VRAS reads the host firewall and a few network-service settings on each machine. It does not look at network devices.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines checked for the host firewall setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 1 with an insecure network service on (failed: SMBv1 is disabled)."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "1c3bb8f4d4573260a51eb5059e7e423ea61042a0239b3983f9bcaa975d5b30f0"
+  },
+  "pci_dss": {
+   "framework": {
+    "key": "pci_dss",
+    "name": "PCI DSS",
+    "version": "v4.0.x numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Core servers",
+    "label": "group Core servers"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 10,
+    "evidenced": 1,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 5,
+    "ok": 4
+   },
+   "controls": [
+    {
+     "id": "1.2",
+     "title": "Network security controls",
+     "asks": "Network security controls are configured and maintained.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the host firewall is on for each machine. It does not see network firewalls, rules or segmentation.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines checked for the host firewall setting: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "2.2",
+     "title": "System components configured securely",
+     "asks": "Secure configuration standards are applied and managed.",
+     "coverage": "partly",
+     "note": "VRAS flags operating systems past end of support, keeps a software inventory and reads a short list of hardening settings (its own checks, not your configuration standard or the CIS Benchmarks).",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "No machine runs an operating system past its vendor's end of support. 1 machine reaches end of support within 180 days."
+      },
+      {
+       "status": "info",
+       "text": "4,960 installed packages (2,440 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 1 with a hardening setting off (failed: SELinux or AppArmor is active)."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 1 with an insecure network service on (failed: SMBv1 is disabled)."
+      }
+     ]
+    },
+    {
+     "id": "5.2",
+     "title": "Malicious software prevented or detected",
+     "asks": "Anti-malware is deployed and kept current.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 4 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "6.3.1",
+     "title": "Security vulnerabilities identified and managed",
+     "asks": "Vulnerabilities are identified, ranked by risk and managed.",
+     "coverage": "evidenced",
+     "note": "Every finding is ranked by severity (CVSS), likelihood of exploitation (EPSS), public exploits and CISA's exploited list.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 open finding is on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "159 library versions checked or listed; 4 have published advisories."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 2 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "6.3.2",
+     "title": "Inventory of bespoke and custom software and third-party components",
+     "asks": "A list of custom software and third-party components is kept.",
+     "coverage": "partly",
+     "note": "VRAS lists installed software and the libraries in project folders you choose, and exports a CycloneDX SBOM. It does not know which software is in scope for your card-data environment.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A CycloneDX software bill of materials can be downloaded from the Packages page for one machine, group or the organization."
+      },
+      {
+       "status": "attention",
+       "text": "159 library versions checked or listed; 4 have published advisories."
+      }
+     ]
+    },
+    {
+     "id": "6.3.3",
+     "title": "Known vulnerabilities fixed by patching",
+     "asks": "Critical or high security patches are installed within one month of release.",
+     "coverage": "partly",
+     "note": "VRAS tracks open critical and high findings and their deadlines. Time is counted from when VRAS first saw a finding, not from the vendor's release date, so a patch released earlier may be older than VRAS shows.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high), within the 30 days this framework expects."
+      },
+      {
+       "status": "attention",
+       "text": "4 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "6 of 8 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "19 updates are waiting on 4 machines, 9 marked as security fixes."
+      },
+      {
+       "status": "ok",
+       "text": "4 of 4 machines checked for the automatic update setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine need a restart to finish installed updates."
+      }
+     ]
+    },
+    {
+     "id": "8.4.2",
+     "title": "Multi-factor authentication into the card-data environment",
+     "asks": "MFA is required for all access into the cardholder data environment.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see how people sign in to your systems. Answer from your identity provider.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "10.2",
+     "title": "Audit logs capture events",
+     "asks": "Audit logs record access and activity for system components.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "72 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "11.3.1",
+     "title": "Internal vulnerability scans",
+     "asks": "Internal vulnerability scans run at least every three months and findings are fixed.",
+     "coverage": "partly",
+     "note": "VRAS matches each machine's installed software to known vulnerabilities daily. It does not scan the network or probe services, so ask your assessor whether this satisfies the requirement.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines reported in the last 48 hours."
+      },
+      {
+       "status": "attention",
+       "text": "4 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "6 of 8 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "12.5.1",
+     "title": "Inventory of system components in scope",
+     "asks": "An inventory of in-scope system components is maintained.",
+     "coverage": "partly",
+     "note": "VRAS keeps a live inventory of enrolled machines. Groups can mark which machines are in scope; VRAS does not decide scope.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines reported in the last 48 hours."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 4 of 4 machines."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "c772f8fc9e3fa64276a1262cebc299190923de2f8216f56f64c372273221c8cc"
+  },
+  "hipaa": {
+   "framework": {
+    "key": "hipaa",
+    "name": "HIPAA Security Rule",
+    "version": "45 CFR 164 Subpart C"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Core servers",
+    "label": "group Core servers"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 9,
+    "evidenced": 0,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 4,
+    "ok": 4
+   },
+   "controls": [
+    {
+     "id": "164.308(a)(1)(ii)(A)",
+     "title": "Risk analysis",
+     "asks": "Assess risks to the confidentiality, integrity and availability of electronic health information.",
+     "coverage": "partly",
+     "note": "VRAS covers one input: known technical vulnerabilities on enrolled machines, with severity and exploit likelihood. A risk analysis also needs assets, threats and people.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines reported in the last 48 hours."
+      },
+      {
+       "status": "attention",
+       "text": "1 open finding is on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (10 findings closed, 15 open)."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(B)",
+     "title": "Risk management",
+     "asks": "Reduce risks to a reasonable and appropriate level.",
+     "coverage": "partly",
+     "note": "Findings get deadlines, an order to fix them in and a record of time to fix. Decisions on other risks are not recorded.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "4 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "6 of 8 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "ok",
+       "text": "No machine runs an operating system past its vendor's end of support. 1 machine reaches end of support within 180 days."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 2 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(D)",
+     "title": "Information system activity review",
+     "asks": "Regularly review records of activity such as audit logs.",
+     "coverage": "partly",
+     "note": "The audit log of actions in VRAS can be reviewed and exported. Machine and application logs are not collected.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "72 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(5)(ii)(B)",
+     "title": "Protection from malicious software",
+     "asks": "Guard against and detect malicious software.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 4 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(7)(i)",
+     "title": "Contingency plan",
+     "asks": "Plans for backups, disaster recovery and emergency operation of systems holding health information.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see backups or recovery plans. Answer from your backup system and test records.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "164.308(a)(8)",
+     "title": "Evaluation",
+     "asks": "Periodically evaluate technical safeguards.",
+     "coverage": "partly",
+     "note": "This pack and the dated remediation report can be produced for any period and saved as evidence of a review.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (10 findings closed, 15 open)."
+      },
+      {
+       "status": "attention",
+       "text": "6 of 8 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "164.310(d)(1)",
+     "title": "Device and media controls",
+     "asks": "Track hardware and electronic media that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS lists enrolled computers with make, model and serial number. It does not track removable media or disposal.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 of 4 machines reported in the last 48 hours."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 4 of 4 machines."
+      }
+     ]
+    },
+    {
+     "id": "164.312(a)(1)",
+     "title": "Access control",
+     "asks": "Limit access to systems holding health information to authorised people.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS, and reads whether disk encryption is on for each machine (agent 0.14.0 or newer).",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "attention",
+       "text": "4 of 4 machines checked: 3 without disk encryption (failed: BitLocker protects the system drive; The system disk is encrypted)."
+      }
+     ]
+    },
+    {
+     "id": "164.312(b)",
+     "title": "Audit controls",
+     "asks": "Record and examine activity in systems that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS logs actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "72 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "a393b70dfa288411240bdd1e110929e5e26fe04e3e64e7fed14986b68588f98d"
+  },
+  "insurer": {
+   "type": "insurer_evidence",
+   "version": 1,
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Core servers",
+    "label": "group Core servers"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "valid_until": "2000-01-31",
+   "headline": {
+    "machines": 4,
+    "reporting": 4,
+    "unsupported_systems": 0,
+    "open_findings": 15,
+    "critical_high_past_deadline": 4,
+    "open_known_exploited": 1,
+    "median_days_to_fix": 9
+   },
+   "answers": [
+    {
+     "id": "inventory",
+     "topic": "Assets",
+     "question": "Do you keep a current inventory of the computers and software you use?",
+     "answer": "yes",
+     "detail": "4 machines enrolled and all reported in the last 48 hours; 4,960 installed packages are listed."
+    },
+    {
+     "id": "supported_os",
+     "topic": "Assets",
+     "question": "Does every system run a version its vendor still supports with security updates?",
+     "answer": "yes",
+     "detail": "No enrolled machine runs an operating system past its vendor's end of support. 1 machine reach end of support within 180 days."
+    },
+    {
+     "id": "patching",
+     "topic": "Patching",
+     "question": "Are critical and high-severity patches installed within 30 days?",
+     "answer": "no",
+     "detail": "4 critical or high findings are past the deadline set in VRAS (7 days critical, 30 days high)."
+    },
+    {
+     "id": "exploited",
+     "topic": "Patching",
+     "question": "Are vulnerabilities that attackers are known to exploit (CISA's list) fixed?",
+     "answer": "no",
+     "detail": "1 open finding is on CISA's Known Exploited Vulnerabilities list."
+    },
+    {
+     "id": "speed",
+     "topic": "Patching",
+     "question": "How quickly are vulnerabilities fixed once found?",
+     "answer": "partly",
+     "detail": "6 of 8 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days (last 90 days)."
+    },
+    {
+     "id": "scanning",
+     "topic": "Monitoring",
+     "question": "Are your systems checked for known vulnerabilities regularly?",
+     "answer": "yes",
+     "detail": "All 4 machines report their software to VRAS about hourly and are matched against public vulnerability data (refreshed daily)."
+    },
+    {
+     "id": "libraries",
+     "topic": "Software supply chain",
+     "question": "Are the open-source libraries you use checked for known vulnerabilities?",
+     "answer": "yes",
+     "detail": "159 library versions checked against the OSV.dev database; 4 have published advisories. A software bill of materials is available."
+    },
+    {
+     "id": "admins",
+     "topic": "Access",
+     "question": "Is administrator access limited to the people who need it?",
+     "answer": "yes",
+     "detail": "2 of 5 VRAS users are administrators; API keys: 2 active, 0 without an expiry date. (This covers VRAS access only.)"
+    },
+    {
+     "id": "changes",
+     "topic": "Change control",
+     "question": "Are changes to systems approved and logged?",
+     "answer": "yes",
+     "detail": "72 actions by 4 people are logged; 7 update or install requests, none run without approval. A second administrator must approve each request."
+    },
+    {
+     "id": "host_firewall",
+     "topic": "Settings",
+     "question": "Is a firewall switched on on every computer?",
+     "answer": "yes",
+     "detail": "4 of 4 machines checked passed."
+    },
+    {
+     "id": "disk_encryption",
+     "topic": "Settings",
+     "question": "Is disk encryption switched on for every computer?",
+     "answer": "partly",
+     "detail": "3 of 4 machines checked have no disk encryption. Failed checks: BitLocker protects the system drive; The system disk is encrypted."
+    }
+   ],
+   "not_evidenced": [
+    {
+     "id": "mfa",
+     "topic": "Not visible to VRAS",
+     "question": "Is multi-factor authentication required for e-mail, remote access and administrator accounts?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your identity provider or e-mail service."
+    },
+    {
+     "id": "edr",
+     "topic": "Not visible to VRAS",
+     "question": "Is anti-malware or endpoint detection and response running on every device?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your endpoint security product."
+    },
+    {
+     "id": "backups",
+     "topic": "Not visible to VRAS",
+     "question": "Are backups kept offline or unchangeable, and is restoring from them tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your backup system and test records."
+    },
+    {
+     "id": "firewall",
+     "topic": "Not visible to VRAS",
+     "question": "Are network firewalls and segmentation in place?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your network and firewall configuration."
+    },
+    {
+     "id": "email",
+     "topic": "Not visible to VRAS",
+     "question": "Is e-mail filtered for phishing and malicious attachments?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your e-mail security settings."
+    },
+    {
+     "id": "encryption_data",
+     "topic": "Not visible to VRAS",
+     "question": "Is sensitive data encrypted in databases, backups, cloud storage and in transit?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your cloud, database and backup settings."
+    },
+    {
+     "id": "training",
+     "topic": "Not visible to VRAS",
+     "question": "Do staff receive security awareness training?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your training records."
+    },
+    {
+     "id": "incident",
+     "topic": "Not visible to VRAS",
+     "question": "Is there a written incident response plan that has been tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your incident response plan."
+    }
+   ],
+   "statement": "These answers come from VRAS, which the organization uses to inventory its computers and software and to track vulnerabilities. They are correct on the date shown and become out of date as machines change. Questions marked 'Not evidenced by VRAS' are outside what VRAS can see and must be answered from other sources. This page is not an audit, a certification or a guarantee of security.",
+   "fingerprint": "5209410b30b9f737d9014fb320461dfa4f4928bc6d138fa488ba13a1e892e8b0"
+  }
+ },
+ "demo-group-web": {
+  "cyber_essentials": {
+   "framework": {
+    "key": "cyber_essentials",
+    "name": "Cyber Essentials",
+    "version": "the five technical controls"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Web tier",
+    "label": "group Web tier"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 5,
+    "evidenced": 1,
+    "partly": 4,
+    "not_covered": 0,
+    "attention": 3,
+    "ok": 2
+   },
+   "controls": [
+    {
+     "id": "CE-FW",
+     "title": "Firewalls",
+     "asks": "Boundary firewalls or equivalent protect devices from the internet.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the firewall built into each machine is switched on (agent 0.14.0 or newer). It does not see your router or network firewall, or any rules.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "2 of 2 machines checked: 1 without an active host firewall (failed: A host firewall is active)."
+      }
+     ]
+    },
+    {
+     "id": "CE-SC",
+     "title": "Secure configuration",
+     "asks": "Devices and software are set up securely, with unused software removed and supported systems.",
+     "coverage": "partly",
+     "note": "VRAS lists all installed software, flags operating systems the vendor no longer supports and reads a short list of hardening settings on machines running agent 0.14.0 or newer (VRAS's own plain-language checks, not a full benchmark). It does not check passwords or most settings.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 2 machines reported in the last 48 hours."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS)."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for system hardening settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for network service settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "CE-SUM",
+     "title": "Security update management",
+     "asks": "Supported software only, with critical and high-risk updates installed within 14 days.",
+     "coverage": "evidenced",
+     "note": "VRAS finds known vulnerabilities per machine, sets a deadline for each, and records when each was fixed. Time is counted from when VRAS first saw the finding, which can be later than the vendor's release.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high); this framework expects no more than 14 days."
+      },
+      {
+       "status": "attention",
+       "text": "6 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS)."
+      },
+      {
+       "status": "attention",
+       "text": "23 updates are waiting on 2 machines, 12 marked as security fixes."
+      },
+      {
+       "status": "attention",
+       "text": "2 of 2 machines checked: 1 without automatic security updates (failed: Security updates install automatically)."
+      },
+      {
+       "status": "attention",
+       "text": "2 machines need a restart to finish installed updates."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "CE-UAC",
+     "title": "User access control",
+     "asks": "Accounts are limited to those needed, with admin rights restricted and strong sign-in.",
+     "coverage": "partly",
+     "note": "VRAS shows who has access to VRAS itself and at what role, and reads a few account settings on machines running agent 0.14.0 or newer (guest and empty-password accounts, root login over SSH). It does not list your users.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for account settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for remote access settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "CE-MP",
+     "title": "Malware protection",
+     "asks": "Anti-malware or an application allow-list is in place.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads whether Microsoft Defender protection is on and its definitions are recent; on macOS whether Gatekeeper is on. It does not see other anti-malware products, and has no check on Linux.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "56792d83d3929b210271320dd7e0af1ed228d78a0c69132dbae133193856e0ff"
+  },
+  "iso27001": {
+   "framework": {
+    "key": "iso27001",
+    "name": "ISO/IEC 27001:2022 (Annex A)",
+    "version": "2022 numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Web tier",
+    "label": "group Web tier"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 12,
+    "evidenced": 1,
+    "partly": 10,
+    "not_covered": 1,
+    "attention": 3,
+    "ok": 8
+   },
+   "controls": [
+    {
+     "id": "A.5.9",
+     "title": "Inventory of information and other associated assets",
+     "asks": "Assets are identified and an inventory is kept.",
+     "coverage": "partly",
+     "note": "VRAS keeps an inventory of machines, hardware and installed software. It does not hold information assets, owners or classification.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 2 machines reported in the last 48 hours."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.8",
+     "title": "Management of technical vulnerabilities",
+     "asks": "Vulnerabilities are identified, risk-assessed and acted on in time.",
+     "coverage": "evidenced",
+     "note": "Known vulnerabilities are matched to every machine's software, ranked by severity, likelihood of exploitation and CISA's exploited list, with deadlines and a record of time to fix.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "6 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "80 library versions checked or listed; 2 have published advisories."
+      },
+      {
+       "status": "attention",
+       "text": "2 of 2 machines checked: 1 without automatic security updates (failed: Security updates install automatically)."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (5 findings closed, 17 open)."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "A.8.9",
+     "title": "Configuration management",
+     "asks": "Configurations are defined, documented and monitored.",
+     "coverage": "partly",
+     "note": "VRAS records operating system versions, flags unsupported ones and reads a short list of settings (VRAS's own checks, not a baseline you define). It does not compare against your own written baseline.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS)."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for system hardening settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.15",
+     "title": "Logging",
+     "asks": "Logs of activities are produced, stored and protected.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of what people do inside VRAS. It does not collect logs from your machines or applications.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "A.8.16",
+     "title": "Monitoring activities",
+     "asks": "Networks, systems and applications are monitored for unusual behaviour.",
+     "coverage": "not_covered",
+     "note": "VRAS reports vulnerabilities and silent machines, not behaviour. Use a monitoring or SIEM tool for this control.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "A.8.17",
+     "title": "Clock synchronisation",
+     "asks": "Clocks of systems are synchronised to approved time sources.",
+     "coverage": "partly",
+     "note": "VRAS reads whether each machine's clock is kept in step with a time server (agent 0.14.0 or newer). It does not see which time source is used or network devices.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for the clock setting: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.19",
+     "title": "Installation of software on operational systems",
+     "asks": "Software installation is controlled.",
+     "coverage": "partly",
+     "note": "VRAS can deploy only items from an approved catalog, with approval, and lists everything installed. It does not stop installs done by others.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "Software can only be deployed from an approved catalog (4 items listed); nothing is typed on the spot."
+      },
+      {
+       "status": "ok",
+       "text": "4 requests, 3 run (2 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.32",
+     "title": "Change management",
+     "asks": "Changes to systems follow a controlled process.",
+     "coverage": "partly",
+     "note": "Updates, installs and scripts run through VRAS need approval (a second admin when there are two), follow maintenance windows and are logged. Changes made outside VRAS are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 requests, 3 run (2 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      },
+      {
+       "status": "ok",
+       "text": "2 maintenance windows and 1 update policy defined."
+      },
+      {
+       "status": "info",
+       "text": "2 of 2 machines allow VRAS to install approved updates; the rest are patched by other means."
+      }
+     ]
+    },
+    {
+     "id": "A.5.15",
+     "title": "Access control",
+     "asks": "Access to information and assets follows business and security requirements.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS. It does not see access to your systems.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      }
+     ]
+    },
+    {
+     "id": "A.8.2",
+     "title": "Privileged access rights",
+     "asks": "Privileged access is restricted and managed.",
+     "coverage": "partly",
+     "note": "Admin rights inside VRAS are limited by role, and changes need a second admin when there are two.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      }
+     ]
+    },
+    {
+     "id": "A.8.7",
+     "title": "Protection against malware",
+     "asks": "Protection against malware is implemented.",
+     "coverage": "partly",
+     "note": "Windows Defender and macOS Gatekeeper settings are read on machines running agent 0.14.0 or newer. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass."
+      }
+     ]
+    },
+    {
+     "id": "A.8.20",
+     "title": "Networks security",
+     "asks": "Networks and devices are secured and managed.",
+     "coverage": "partly",
+     "note": "VRAS reads the host firewall and a few network-service settings on each machine. It does not look at network devices.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "2 of 2 machines checked: 1 without an active host firewall (failed: A host firewall is active)."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for network service settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "adab71e8ddbfd766e6eca03604f5400ea51713e7803c4de11933ffe8ffd2a2b7"
+  },
+  "pci_dss": {
+   "framework": {
+    "key": "pci_dss",
+    "name": "PCI DSS",
+    "version": "v4.0.x numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Web tier",
+    "label": "group Web tier"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 10,
+    "evidenced": 1,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 6,
+    "ok": 3
+   },
+   "controls": [
+    {
+     "id": "1.2",
+     "title": "Network security controls",
+     "asks": "Network security controls are configured and maintained.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the host firewall is on for each machine. It does not see network firewalls, rules or segmentation.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "2 of 2 machines checked: 1 without an active host firewall (failed: A host firewall is active)."
+      }
+     ]
+    },
+    {
+     "id": "2.2",
+     "title": "System components configured securely",
+     "asks": "Secure configuration standards are applied and managed.",
+     "coverage": "partly",
+     "note": "VRAS flags operating systems past end of support, keeps a software inventory and reads a short list of hardening settings (its own checks, not your configuration standard or the CIS Benchmarks).",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS)."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for system hardening settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for network service settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "5.2",
+     "title": "Malicious software prevented or detected",
+     "asks": "Anti-malware is deployed and kept current.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass."
+      }
+     ]
+    },
+    {
+     "id": "6.3.1",
+     "title": "Security vulnerabilities identified and managed",
+     "asks": "Vulnerabilities are identified, ranked by risk and managed.",
+     "coverage": "evidenced",
+     "note": "Every finding is ranked by severity (CVSS), likelihood of exploitation (EPSS), public exploits and CISA's exploited list.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "80 library versions checked or listed; 2 have published advisories."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "6.3.2",
+     "title": "Inventory of bespoke and custom software and third-party components",
+     "asks": "A list of custom software and third-party components is kept.",
+     "coverage": "partly",
+     "note": "VRAS lists installed software and the libraries in project folders you choose, and exports a CycloneDX SBOM. It does not know which software is in scope for your card-data environment.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A CycloneDX software bill of materials can be downloaded from the Packages page for one machine, group or the organization."
+      },
+      {
+       "status": "attention",
+       "text": "80 library versions checked or listed; 2 have published advisories."
+      }
+     ]
+    },
+    {
+     "id": "6.3.3",
+     "title": "Known vulnerabilities fixed by patching",
+     "asks": "Critical or high security patches are installed within one month of release.",
+     "coverage": "partly",
+     "note": "VRAS tracks open critical and high findings and their deadlines. Time is counted from when VRAS first saw a finding, not from the vendor's release date, so a patch released earlier may be older than VRAS shows.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high), within the 30 days this framework expects."
+      },
+      {
+       "status": "attention",
+       "text": "6 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "23 updates are waiting on 2 machines, 12 marked as security fixes."
+      },
+      {
+       "status": "attention",
+       "text": "2 of 2 machines checked: 1 without automatic security updates (failed: Security updates install automatically)."
+      },
+      {
+       "status": "attention",
+       "text": "2 machines need a restart to finish installed updates."
+      }
+     ]
+    },
+    {
+     "id": "8.4.2",
+     "title": "Multi-factor authentication into the card-data environment",
+     "asks": "MFA is required for all access into the cardholder data environment.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see how people sign in to your systems. Answer from your identity provider.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "10.2",
+     "title": "Audit logs capture events",
+     "asks": "Audit logs record access and activity for system components.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "11.3.1",
+     "title": "Internal vulnerability scans",
+     "asks": "Internal vulnerability scans run at least every three months and findings are fixed.",
+     "coverage": "partly",
+     "note": "VRAS matches each machine's installed software to known vulnerabilities daily. It does not scan the network or probe services, so ask your assessor whether this satisfies the requirement.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 2 machines reported in the last 48 hours."
+      },
+      {
+       "status": "attention",
+       "text": "6 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "12.5.1",
+     "title": "Inventory of system components in scope",
+     "asks": "An inventory of in-scope system components is maintained.",
+     "coverage": "partly",
+     "note": "VRAS keeps a live inventory of enrolled machines. Groups can mark which machines are in scope; VRAS does not decide scope.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 2 machines reported in the last 48 hours."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "c922c28234072ecab854a6bfce8c3456591649e56bc2af8a222f0f99db43021f"
+  },
+  "hipaa": {
+   "framework": {
+    "key": "hipaa",
+    "name": "HIPAA Security Rule",
+    "version": "45 CFR 164 Subpart C"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Web tier",
+    "label": "group Web tier"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 9,
+    "evidenced": 0,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 3,
+    "ok": 5
+   },
+   "controls": [
+    {
+     "id": "164.308(a)(1)(ii)(A)",
+     "title": "Risk analysis",
+     "asks": "Assess risks to the confidentiality, integrity and availability of electronic health information.",
+     "coverage": "partly",
+     "note": "VRAS covers one input: known technical vulnerabilities on enrolled machines, with severity and exploit likelihood. A risk analysis also needs assets, threats and people.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 2 machines reported in the last 48 hours."
+      },
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (5 findings closed, 17 open)."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(B)",
+     "title": "Risk management",
+     "asks": "Reduce risks to a reasonable and appropriate level.",
+     "coverage": "partly",
+     "note": "Findings get deadlines, an order to fix them in and a record of time to fix. Decisions on other risks are not recorded.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "6 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-web02 (Ubuntu 20.04.6 LTS)."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(D)",
+     "title": "Information system activity review",
+     "asks": "Regularly review records of activity such as audit logs.",
+     "coverage": "partly",
+     "note": "The audit log of actions in VRAS can be reviewed and exported. Machine and application logs are not collected.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(5)(ii)(B)",
+     "title": "Protection from malicious software",
+     "asks": "Guard against and detect malicious software.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "No machine has reported malware protection settings yet. VRAS reads these settings with agent 0.14.0 or newer on Windows (Defender) and macOS (Gatekeeper); a missing result is not a pass."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(7)(i)",
+     "title": "Contingency plan",
+     "asks": "Plans for backups, disaster recovery and emergency operation of systems holding health information.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see backups or recovery plans. Answer from your backup system and test records.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "164.308(a)(8)",
+     "title": "Evaluation",
+     "asks": "Periodically evaluate technical safeguards.",
+     "coverage": "partly",
+     "note": "This pack and the dated remediation report can be produced for any period and saved as evidence of a review.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (5 findings closed, 17 open)."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "164.310(d)(1)",
+     "title": "Device and media controls",
+     "asks": "Track hardware and electronic media that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS lists enrolled computers with make, model and serial number. It does not track removable media or disposal.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 2 machines reported in the last 48 hours."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      }
+     ]
+    },
+    {
+     "id": "164.312(a)(1)",
+     "title": "Access control",
+     "asks": "Limit access to systems holding health information to authorised people.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS, and reads whether disk encryption is on for each machine (agent 0.14.0 or newer).",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 2 machines checked for disk encryption status: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "164.312(b)",
+     "title": "Audit controls",
+     "asks": "Record and examine activity in systems that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS logs actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "8dda2fda58599f36569d254a6bf4892b2bd92d8c43bacdc5e4371c46fb7592fd"
+  },
+  "insurer": {
+   "type": "insurer_evidence",
+   "version": 1,
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Web tier",
+    "label": "group Web tier"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "valid_until": "2000-01-31",
+   "headline": {
+    "machines": 2,
+    "reporting": 2,
+    "unsupported_systems": 1,
+    "open_findings": 17,
+    "critical_high_past_deadline": 6,
+    "open_known_exploited": 4,
+    "median_days_to_fix": 9
+   },
+   "answers": [
+    {
+     "id": "inventory",
+     "topic": "Assets",
+     "question": "Do you keep a current inventory of the computers and software you use?",
+     "answer": "yes",
+     "detail": "2 machines enrolled and all reported in the last 48 hours; 2,480 installed packages are listed."
+    },
+    {
+     "id": "supported_os",
+     "topic": "Assets",
+     "question": "Does every system run a version its vendor still supports with security updates?",
+     "answer": "no",
+     "detail": "1 machine run an operating system past end of support: nw-web02 (Ubuntu 20.04.6 LTS)."
+    },
+    {
+     "id": "patching",
+     "topic": "Patching",
+     "question": "Are critical and high-severity patches installed within 30 days?",
+     "answer": "no",
+     "detail": "6 critical or high findings are past the deadline set in VRAS (7 days critical, 30 days high)."
+    },
+    {
+     "id": "exploited",
+     "topic": "Patching",
+     "question": "Are vulnerabilities that attackers are known to exploit (CISA's list) fixed?",
+     "answer": "no",
+     "detail": "4 open findings are on CISA's Known Exploited Vulnerabilities list."
+    },
+    {
+     "id": "speed",
+     "topic": "Patching",
+     "question": "How quickly are vulnerabilities fixed once found?",
+     "answer": "partly",
+     "detail": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days (last 90 days)."
+    },
+    {
+     "id": "scanning",
+     "topic": "Monitoring",
+     "question": "Are your systems checked for known vulnerabilities regularly?",
+     "answer": "yes",
+     "detail": "All 2 machines report their software to VRAS about hourly and are matched against public vulnerability data (refreshed daily)."
+    },
+    {
+     "id": "libraries",
+     "topic": "Software supply chain",
+     "question": "Are the open-source libraries you use checked for known vulnerabilities?",
+     "answer": "yes",
+     "detail": "80 library versions checked against the OSV.dev database; 2 have published advisories. A software bill of materials is available."
+    },
+    {
+     "id": "admins",
+     "topic": "Access",
+     "question": "Is administrator access limited to the people who need it?",
+     "answer": "yes",
+     "detail": "2 of 5 VRAS users are administrators; API keys: 2 active, 0 without an expiry date. (This covers VRAS access only.)"
+    },
+    {
+     "id": "changes",
+     "topic": "Change control",
+     "question": "Are changes to systems approved and logged?",
+     "answer": "yes",
+     "detail": "36 actions by 4 people are logged; 4 update or install requests, none run without approval. A second administrator must approve each request."
+    },
+    {
+     "id": "host_firewall",
+     "topic": "Settings",
+     "question": "Is a firewall switched on on every computer?",
+     "answer": "partly",
+     "detail": "1 of 2 machines checked have no active host firewall. Failed checks: A host firewall is active."
+    },
+    {
+     "id": "disk_encryption",
+     "topic": "Settings",
+     "question": "Is disk encryption switched on for every computer?",
+     "answer": "yes",
+     "detail": "2 of 2 machines checked passed."
+    }
+   ],
+   "not_evidenced": [
+    {
+     "id": "mfa",
+     "topic": "Not visible to VRAS",
+     "question": "Is multi-factor authentication required for e-mail, remote access and administrator accounts?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your identity provider or e-mail service."
+    },
+    {
+     "id": "edr",
+     "topic": "Not visible to VRAS",
+     "question": "Is anti-malware or endpoint detection and response running on every device?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your endpoint security product."
+    },
+    {
+     "id": "backups",
+     "topic": "Not visible to VRAS",
+     "question": "Are backups kept offline or unchangeable, and is restoring from them tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your backup system and test records."
+    },
+    {
+     "id": "firewall",
+     "topic": "Not visible to VRAS",
+     "question": "Are network firewalls and segmentation in place?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your network and firewall configuration."
+    },
+    {
+     "id": "email",
+     "topic": "Not visible to VRAS",
+     "question": "Is e-mail filtered for phishing and malicious attachments?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your e-mail security settings."
+    },
+    {
+     "id": "encryption_data",
+     "topic": "Not visible to VRAS",
+     "question": "Is sensitive data encrypted in databases, backups, cloud storage and in transit?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your cloud, database and backup settings."
+    },
+    {
+     "id": "training",
+     "topic": "Not visible to VRAS",
+     "question": "Do staff receive security awareness training?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your training records."
+    },
+    {
+     "id": "incident",
+     "topic": "Not visible to VRAS",
+     "question": "Is there a written incident response plan that has been tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your incident response plan."
+    }
+   ],
+   "statement": "These answers come from VRAS, which the organization uses to inventory its computers and software and to track vulnerabilities. They are correct on the date shown and become out of date as machines change. Questions marked 'Not evidenced by VRAS' are outside what VRAS can see and must be answered from other sources. This page is not an audit, a certification or a guarantee of security.",
+   "fingerprint": "181f225262a7d84891b099c6dd97831629b2994ff211e4429e83581f4f9d951d"
+  }
+ },
+ "demo-group-workstations": {
+  "cyber_essentials": {
+   "framework": {
+    "key": "cyber_essentials",
+    "name": "Cyber Essentials",
+    "version": "the five technical controls"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Workstations",
+    "label": "group Workstations"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 5,
+    "evidenced": 1,
+    "partly": 4,
+    "not_covered": 0,
+    "attention": 2,
+    "ok": 3
+   },
+   "controls": [
+    {
+     "id": "CE-FW",
+     "title": "Firewalls",
+     "asks": "Boundary firewalls or equivalent protect devices from the internet.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the firewall built into each machine is switched on (agent 0.14.0 or newer). It does not see your router or network firewall, or any rules.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for the host firewall setting: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "CE-SC",
+     "title": "Secure configuration",
+     "asks": "Devices and software are set up securely, with unused software removed and supported systems.",
+     "coverage": "partly",
+     "note": "VRAS lists all installed software, flags operating systems the vendor no longer supports and reads a short list of hardening settings on machines running agent 0.14.0 or newer (VRAS's own plain-language checks, not a full benchmark). It does not check passwords or most settings.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 of 2 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for system hardening settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for network service settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "CE-SUM",
+     "title": "Security update management",
+     "asks": "Supported software only, with critical and high-risk updates installed within 14 days.",
+     "coverage": "evidenced",
+     "note": "VRAS finds known vulnerabilities per machine, sets a deadline for each, and records when each was fixed. Time is counted from when VRAS first saw the finding, which can be later than the vendor's release.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high); this framework expects no more than 14 days."
+      },
+      {
+       "status": "attention",
+       "text": "5 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "attention",
+       "text": "8 updates are waiting on 1 machine, 5 marked as security fixes."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for the automatic update setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine need a restart to finish installed updates."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "CE-UAC",
+     "title": "User access control",
+     "asks": "Accounts are limited to those needed, with admin rights restricted and strong sign-in.",
+     "coverage": "partly",
+     "note": "VRAS shows who has access to VRAS itself and at what role, and reads a few account settings on machines running agent 0.14.0 or newer (guest and empty-password accounts, root login over SSH). It does not list your users.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for account settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for remote access settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "CE-MP",
+     "title": "Malware protection",
+     "asks": "Anti-malware or an application allow-list is in place.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads whether Microsoft Defender protection is on and its definitions are recent; on macOS whether Gatekeeper is on. It does not see other anti-malware products, and has no check on Linux.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "f35005a6f56118661c21740bf00af41666ab257e2daf75da126cd457407ce8fe"
+  },
+  "iso27001": {
+   "framework": {
+    "key": "iso27001",
+    "name": "ISO/IEC 27001:2022 (Annex A)",
+    "version": "2022 numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Workstations",
+    "label": "group Workstations"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 12,
+    "evidenced": 1,
+    "partly": 10,
+    "not_covered": 1,
+    "attention": 3,
+    "ok": 8
+   },
+   "controls": [
+    {
+     "id": "A.5.9",
+     "title": "Inventory of information and other associated assets",
+     "asks": "Assets are identified and an inventory is kept.",
+     "coverage": "partly",
+     "note": "VRAS keeps an inventory of machines, hardware and installed software. It does not hold information assets, owners or classification.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 of 2 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.8",
+     "title": "Management of technical vulnerabilities",
+     "asks": "Vulnerabilities are identified, risk-assessed and acted on in time.",
+     "coverage": "evidenced",
+     "note": "Known vulnerabilities are matched to every machine's software, ranked by severity, likelihood of exploitation and CISA's exploited list, with deadlines and a record of time to fix.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "5 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "80 library versions checked or listed; 2 have published advisories."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for the automatic update setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (5 findings closed, 6 open)."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "A.8.9",
+     "title": "Configuration management",
+     "asks": "Configurations are defined, documented and monitored.",
+     "coverage": "partly",
+     "note": "VRAS records operating system versions, flags unsupported ones and reads a short list of settings (VRAS's own checks, not a baseline you define). It does not compare against your own written baseline.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for system hardening settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.15",
+     "title": "Logging",
+     "asks": "Logs of activities are produced, stored and protected.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of what people do inside VRAS. It does not collect logs from your machines or applications.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "A.8.16",
+     "title": "Monitoring activities",
+     "asks": "Networks, systems and applications are monitored for unusual behaviour.",
+     "coverage": "not_covered",
+     "note": "VRAS reports vulnerabilities and silent machines, not behaviour. Use a monitoring or SIEM tool for this control.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "A.8.17",
+     "title": "Clock synchronisation",
+     "asks": "Clocks of systems are synchronised to approved time sources.",
+     "coverage": "partly",
+     "note": "VRAS reads whether each machine's clock is kept in step with a time server (agent 0.14.0 or newer). It does not see which time source is used or network devices.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "No machine has reported the clock setting yet. VRAS reads these settings with agent 0.14.0 or newer; a missing result is not a pass."
+      }
+     ]
+    },
+    {
+     "id": "A.8.19",
+     "title": "Installation of software on operational systems",
+     "asks": "Software installation is controlled.",
+     "coverage": "partly",
+     "note": "VRAS can deploy only items from an approved catalog, with approval, and lists everything installed. It does not stop installs done by others.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "Software can only be deployed from an approved catalog (4 items listed); nothing is typed on the spot."
+      },
+      {
+       "status": "ok",
+       "text": "4 requests, 3 run (2 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      }
+     ]
+    },
+    {
+     "id": "A.8.32",
+     "title": "Change management",
+     "asks": "Changes to systems follow a controlled process.",
+     "coverage": "partly",
+     "note": "Updates, installs and scripts run through VRAS need approval (a second admin when there are two), follow maintenance windows and are logged. Changes made outside VRAS are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "4 requests, 3 run (2 succeeded, 1 failed); 0 ran without approval."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      },
+      {
+       "status": "ok",
+       "text": "2 maintenance windows and 1 update policy defined."
+      },
+      {
+       "status": "info",
+       "text": "2 of 2 machines allow VRAS to install approved updates; the rest are patched by other means."
+      }
+     ]
+    },
+    {
+     "id": "A.5.15",
+     "title": "Access control",
+     "asks": "Access to information and assets follows business and security requirements.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS. It does not see access to your systems.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 API keys active (read-only), 0 without an expiry date."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      }
+     ]
+    },
+    {
+     "id": "A.8.2",
+     "title": "Privileged access rights",
+     "asks": "Privileged access is restricted and managed.",
+     "coverage": "partly",
+     "note": "Admin rights inside VRAS are limited by role, and changes need a second admin when there are two.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "ok",
+       "text": "A second admin must approve each request (0 approved by their own requester in this period)."
+      }
+     ]
+    },
+    {
+     "id": "A.8.7",
+     "title": "Protection against malware",
+     "asks": "Protection against malware is implemented.",
+     "coverage": "partly",
+     "note": "Windows Defender and macOS Gatekeeper settings are read on machines running agent 0.14.0 or newer. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "A.8.20",
+     "title": "Networks security",
+     "asks": "Networks and devices are secured and managed.",
+     "coverage": "partly",
+     "note": "VRAS reads the host firewall and a few network-service settings on each machine. It does not look at network devices.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for the host firewall setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for network service settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "cafa174467d1717c980ed1803e9bc32cac1030850e6ff7e28d0b97b2c2d5a30c"
+  },
+  "pci_dss": {
+   "framework": {
+    "key": "pci_dss",
+    "name": "PCI DSS",
+    "version": "v4.0.x numbering"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Workstations",
+    "label": "group Workstations"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 10,
+    "evidenced": 1,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 6,
+    "ok": 3
+   },
+   "controls": [
+    {
+     "id": "1.2",
+     "title": "Network security controls",
+     "asks": "Network security controls are configured and maintained.",
+     "coverage": "partly",
+     "note": "VRAS reads whether the host firewall is on for each machine. It does not see network firewalls, rules or segmentation.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for the host firewall setting: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "2.2",
+     "title": "System components configured securely",
+     "asks": "Secure configuration standards are applied and managed.",
+     "coverage": "partly",
+     "note": "VRAS flags operating systems past end of support, keeps a software inventory and reads a short list of hardening settings (its own checks, not your configuration standard or the CIS Benchmarks).",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "info",
+       "text": "2,480 installed packages (1,220 distinct programs) are listed across the machines."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for system hardening settings: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for network service settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "5.2",
+     "title": "Malicious software prevented or detected",
+     "asks": "Anti-malware is deployed and kept current.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "6.3.1",
+     "title": "Security vulnerabilities identified and managed",
+     "asks": "Vulnerabilities are identified, ranked by risk and managed.",
+     "coverage": "evidenced",
+     "note": "Every finding is ranked by severity (CVSS), likelihood of exploitation (EPSS), public exploits and CISA's exploited list.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "attention",
+       "text": "80 library versions checked or listed; 2 have published advisories."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "6.3.2",
+     "title": "Inventory of bespoke and custom software and third-party components",
+     "asks": "A list of custom software and third-party components is kept.",
+     "coverage": "partly",
+     "note": "VRAS lists installed software and the libraries in project folders you choose, and exports a CycloneDX SBOM. It does not know which software is in scope for your card-data environment.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A CycloneDX software bill of materials can be downloaded from the Packages page for one machine, group or the organization."
+      },
+      {
+       "status": "attention",
+       "text": "80 library versions checked or listed; 2 have published advisories."
+      }
+     ]
+    },
+    {
+     "id": "6.3.3",
+     "title": "Known vulnerabilities fixed by patching",
+     "asks": "Critical or high security patches are installed within one month of release.",
+     "coverage": "partly",
+     "note": "VRAS tracks open critical and high findings and their deadlines. Time is counted from when VRAS first saw a finding, not from the vendor's release date, so a patch released earlier may be older than VRAS shows.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "Remediation deadlines are 7 days (critical) and 30 days (high), within the 30 days this framework expects."
+      },
+      {
+       "status": "attention",
+       "text": "5 critical or high findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "8 updates are waiting on 1 machine, 5 marked as security fixes."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for the automatic update setting: all passed. Machines that do not report these checks are not covered."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine need a restart to finish installed updates."
+      }
+     ]
+    },
+    {
+     "id": "8.4.2",
+     "title": "Multi-factor authentication into the card-data environment",
+     "asks": "MFA is required for all access into the cardholder data environment.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see how people sign in to your systems. Answer from your identity provider.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "10.2",
+     "title": "Audit logs capture events",
+     "asks": "Audit logs record access and activity for system components.",
+     "coverage": "partly",
+     "note": "VRAS keeps an audit log of actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "11.3.1",
+     "title": "Internal vulnerability scans",
+     "asks": "Internal vulnerability scans run at least every three months and findings are fixed.",
+     "coverage": "partly",
+     "note": "VRAS matches each machine's installed software to known vulnerabilities daily. It does not scan the network or probe services, so ask your assessor whether this satisfies the requirement.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 of 2 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "attention",
+       "text": "5 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "12.5.1",
+     "title": "Inventory of system components in scope",
+     "asks": "An inventory of in-scope system components is maintained.",
+     "coverage": "partly",
+     "note": "VRAS keeps a live inventory of enrolled machines. Groups can mark which machines are in scope; VRAS does not decide scope.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 of 2 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "2e5f44acabe43763a85bea4330f20faad661535c8b9b31f14195d4a6ee9bb890"
+  },
+  "hipaa": {
+   "framework": {
+    "key": "hipaa",
+    "name": "HIPAA Security Rule",
+    "version": "45 CFR 164 Subpart C"
+   },
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Workstations",
+    "label": "group Workstations"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "summary": {
+    "controls": 9,
+    "evidenced": 0,
+    "partly": 8,
+    "not_covered": 1,
+    "attention": 4,
+    "ok": 4
+   },
+   "controls": [
+    {
+     "id": "164.308(a)(1)(ii)(A)",
+     "title": "Risk analysis",
+     "asks": "Assess risks to the confidentiality, integrity and availability of electronic health information.",
+     "coverage": "partly",
+     "note": "VRAS covers one input: known technical vulnerabilities on enrolled machines, with severity and exploit likelihood. A risk analysis also needs assets, threats and people.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 of 2 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "attention",
+       "text": "4 open findings are on CISA's list of vulnerabilities being exploited."
+      },
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (5 findings closed, 6 open)."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(B)",
+     "title": "Risk management",
+     "asks": "Reduce risks to a reasonable and appropriate level.",
+     "coverage": "partly",
+     "note": "Findings get deadlines, an order to fix them in and a record of time to fix. Decisions on other risks are not recorded.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "5 open findings are past the deadline."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      },
+      {
+       "status": "attention",
+       "text": "1 machine runs an operating system that no longer gets security updates: nw-design-03 (Windows 10 Pro 22H2)."
+      },
+      {
+       "status": "info",
+       "text": "Finding history is kept from 2026-08-03; 1 findings were already open when it began and have estimated ages."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(1)(ii)(D)",
+     "title": "Information system activity review",
+     "asks": "Regularly review records of activity such as audit logs.",
+     "coverage": "partly",
+     "note": "The audit log of actions in VRAS can be reviewed and exported. Machine and application logs are not collected.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(5)(ii)(B)",
+     "title": "Protection from malicious software",
+     "asks": "Guard against and detect malicious software.",
+     "coverage": "partly",
+     "note": "On Windows VRAS reads Defender protection and definition age; on macOS Gatekeeper. Other products, and Linux, are not seen.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for malware protection settings: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "164.308(a)(7)(i)",
+     "title": "Contingency plan",
+     "asks": "Plans for backups, disaster recovery and emergency operation of systems holding health information.",
+     "coverage": "not_covered",
+     "note": "VRAS does not see backups or recovery plans. Answer from your backup system and test records.",
+     "result": "not_assessed",
+     "checks": []
+    },
+    {
+     "id": "164.308(a)(8)",
+     "title": "Evaluation",
+     "asks": "Periodically evaluate technical safeguards.",
+     "coverage": "partly",
+     "note": "This pack and the dated remediation report can be produced for any period and saved as evidence of a review.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "info",
+       "text": "A dated remediation report for this period is part of this pack (5 findings closed, 6 open)."
+      },
+      {
+       "status": "attention",
+       "text": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days."
+      }
+     ]
+    },
+    {
+     "id": "164.310(d)(1)",
+     "title": "Device and media controls",
+     "asks": "Track hardware and electronic media that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS lists enrolled computers with make, model and serial number. It does not track removable media or disposal.",
+     "result": "attention",
+     "checks": [
+      {
+       "status": "attention",
+       "text": "1 of 2 machines reported in the last 48 hours. Silent: nw-design-03."
+      },
+      {
+       "status": "ok",
+       "text": "Hardware and operating-system details are held for 2 of 2 machines."
+      }
+     ]
+    },
+    {
+     "id": "164.312(a)(1)",
+     "title": "Access control",
+     "asks": "Limit access to systems holding health information to authorised people.",
+     "coverage": "partly",
+     "note": "VRAS shows roles inside VRAS, and reads whether disk encryption is on for each machine (agent 0.14.0 or newer).",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "info",
+       "text": "5 people: 2 admin, 2 analyst, 1 read-only. Roles limit who can change machines, deploy or approve."
+      },
+      {
+       "status": "ok",
+       "text": "2 of 5 members have admin rights."
+      },
+      {
+       "status": "info",
+       "text": "Two-factor sign-in is available to every user, but VRAS does not report who has turned it on: evidence that must come from your identity provider."
+      },
+      {
+       "status": "ok",
+       "text": "1 of 2 machines checked for disk encryption status: all passed. Machines that do not report these checks are not covered."
+      }
+     ]
+    },
+    {
+     "id": "164.312(b)",
+     "title": "Audit controls",
+     "asks": "Record and examine activity in systems that hold health information.",
+     "coverage": "partly",
+     "note": "VRAS logs actions inside VRAS only.",
+     "result": "ok",
+     "checks": [
+      {
+       "status": "ok",
+       "text": "36 actions by 4 people were logged in this period (log kept since 2026-08-03)."
+      },
+      {
+       "status": "info",
+       "text": "The audit log records actions taken inside VRAS (who changed what and when). It is not a log of the machines themselves."
+      }
+     ]
+    }
+   ],
+   "disclaimer": "This pack is produced by VRAS from the data VRAS holds. It is evidence to support an assessment, not a certification, an audit result or legal advice. Control wording is VRAS's own short summary; confirm the exact requirements and what your assessor accepts as evidence before relying on it. Controls VRAS cannot evidence are listed as such.",
+   "fingerprint": "5364b917aff28e8aedd2dd52b4fdf4fe4960593b0f6a790c2fd6cd538f26132b"
+  },
+  "insurer": {
+   "type": "insurer_evidence",
+   "version": 1,
+   "organization": "Northwind Logistics (sample)",
+   "scope": {
+    "group": "Workstations",
+    "label": "group Workstations"
+   },
+   "period_days": 90,
+   "generated_at": "2000-01-01T00:00:00Z",
+   "valid_until": "2000-01-31",
+   "headline": {
+    "machines": 2,
+    "reporting": 1,
+    "unsupported_systems": 1,
+    "open_findings": 6,
+    "critical_high_past_deadline": 5,
+    "open_known_exploited": 4,
+    "median_days_to_fix": 9
+   },
+   "answers": [
+    {
+     "id": "inventory",
+     "topic": "Assets",
+     "question": "Do you keep a current inventory of the computers and software you use?",
+     "answer": "partly",
+     "detail": "1 of 2 enrolled machines reported in the last 48 hours. Silent: nw-design-03."
+    },
+    {
+     "id": "supported_os",
+     "topic": "Assets",
+     "question": "Does every system run a version its vendor still supports with security updates?",
+     "answer": "no",
+     "detail": "1 machine run an operating system past end of support: nw-design-03 (Windows 10 Pro 22H2)."
+    },
+    {
+     "id": "patching",
+     "topic": "Patching",
+     "question": "Are critical and high-severity patches installed within 30 days?",
+     "answer": "no",
+     "detail": "5 critical or high findings are past the deadline set in VRAS (7 days critical, 30 days high)."
+    },
+    {
+     "id": "exploited",
+     "topic": "Patching",
+     "question": "Are vulnerabilities that attackers are known to exploit (CISA's list) fixed?",
+     "answer": "no",
+     "detail": "4 open findings are on CISA's Known Exploited Vulnerabilities list."
+    },
+    {
+     "id": "speed",
+     "topic": "Patching",
+     "question": "How quickly are vulnerabilities fixed once found?",
+     "answer": "partly",
+     "detail": "3 of 4 fixes (75.0%) were within their deadline; median 9 days, 9 in 10 within 24 days (last 90 days)."
+    },
+    {
+     "id": "scanning",
+     "topic": "Monitoring",
+     "question": "Are your systems checked for known vulnerabilities regularly?",
+     "answer": "partly",
+     "detail": "1 of 2 machines have not reported in 48 hours, so they are not being checked."
+    },
+    {
+     "id": "libraries",
+     "topic": "Software supply chain",
+     "question": "Are the open-source libraries you use checked for known vulnerabilities?",
+     "answer": "yes",
+     "detail": "80 library versions checked against the OSV.dev database; 2 have published advisories. A software bill of materials is available."
+    },
+    {
+     "id": "admins",
+     "topic": "Access",
+     "question": "Is administrator access limited to the people who need it?",
+     "answer": "yes",
+     "detail": "2 of 5 VRAS users are administrators; API keys: 2 active, 0 without an expiry date. (This covers VRAS access only.)"
+    },
+    {
+     "id": "changes",
+     "topic": "Change control",
+     "question": "Are changes to systems approved and logged?",
+     "answer": "yes",
+     "detail": "36 actions by 4 people are logged; 4 update or install requests, none run without approval. A second administrator must approve each request."
+    },
+    {
+     "id": "host_firewall",
+     "topic": "Settings",
+     "question": "Is a firewall switched on on every computer?",
+     "answer": "partly",
+     "detail": "1 of 1 machines checked passed. 1 machine did not report this check, so it is not counted."
+    },
+    {
+     "id": "disk_encryption",
+     "topic": "Settings",
+     "question": "Is disk encryption switched on for every computer?",
+     "answer": "partly",
+     "detail": "1 of 1 machines checked passed. 1 machine did not report this check, so it is not counted."
+    }
+   ],
+   "not_evidenced": [
+    {
+     "id": "mfa",
+     "topic": "Not visible to VRAS",
+     "question": "Is multi-factor authentication required for e-mail, remote access and administrator accounts?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your identity provider or e-mail service."
+    },
+    {
+     "id": "edr",
+     "topic": "Not visible to VRAS",
+     "question": "Is anti-malware or endpoint detection and response running on every device?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your endpoint security product."
+    },
+    {
+     "id": "backups",
+     "topic": "Not visible to VRAS",
+     "question": "Are backups kept offline or unchangeable, and is restoring from them tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your backup system and test records."
+    },
+    {
+     "id": "firewall",
+     "topic": "Not visible to VRAS",
+     "question": "Are network firewalls and segmentation in place?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your network and firewall configuration."
+    },
+    {
+     "id": "email",
+     "topic": "Not visible to VRAS",
+     "question": "Is e-mail filtered for phishing and malicious attachments?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your e-mail security settings."
+    },
+    {
+     "id": "encryption_data",
+     "topic": "Not visible to VRAS",
+     "question": "Is sensitive data encrypted in databases, backups, cloud storage and in transit?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your cloud, database and backup settings."
+    },
+    {
+     "id": "training",
+     "topic": "Not visible to VRAS",
+     "question": "Do staff receive security awareness training?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your training records."
+    },
+    {
+     "id": "incident",
+     "topic": "Not visible to VRAS",
+     "question": "Is there a written incident response plan that has been tested?",
+     "answer": "not_evidenced",
+     "detail": "VRAS does not see this. Answer from your incident response plan."
+    }
+   ],
+   "statement": "These answers come from VRAS, which the organization uses to inventory its computers and software and to track vulnerabilities. They are correct on the date shown and become out of date as machines change. Questions marked 'Not evidenced by VRAS' are outside what VRAS can see and must be answered from other sources. This page is not an audit, a certification or a guarantee of security.",
+   "fingerprint": "d78473fd4cb4105c992e662149b7d846d768889cab6256870e3b028d1eb96a1e"
+  }
+ }
+}

@@ -350,3 +350,8 @@ Findings on `pip` and `npm` packages take `fixed_version` only from OSV (`pipeli
 
 - **Windows update says "ran out of time":** Windows may still be installing it in the background. On the machine open Settings, Windows Update, View update history, and look for a restart prompt. Run `& "$env:ProgramFiles\VRAS\vras-agent.exe" run` and look at the machine's Details in VRAS: if the update is no longer listed it was installed. *Try again* is refused with "no waiting update" in that case, which is correct. If the update is stuck at "Downloading 0%", fix Windows Update on the machine first (network, disk space, `net stop wuauserv` / `net start wuauserv`).
 - **"The job has expired" on a new machine:** the message shows the machine's UTC clock. A wrong clock or time zone is the usual cause; set the time zone, resync (`w32tm /resync`), and if jobs still wait, disable and enable both VRAS scheduled tasks and run `Start-ScheduledTask 'VRAS Agent Jobs'`.
+
+
+## Demo data (9z17)
+
+The `/demo` pages run on `dashboard/src/lib/demo/data.ts` (machines, findings, actions) and `dashboard/src/lib/demo/packs.json` (sample compliance and insurer packs). To change the sample fleet: edit `data.ts`, dump its counts with a one-off vitest that writes `snapshot()` for the org and the three groups to `/tmp/demo-snap.json`, then from the repo root run `python dashboard/scripts/build_demo_packs.py /tmp/demo-snap.json dashboard/src/lib/demo/packs.json` with the server requirements installed. `dashboard/src/__tests__/demo.test.ts` fails if the packs and the fleet disagree.

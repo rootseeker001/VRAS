@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../lib/router";
 import { useAuth } from "../auth/AuthProvider";
 import { useGroups } from "../components/GroupSelect";
 import {

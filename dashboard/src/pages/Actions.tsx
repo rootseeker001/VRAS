@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link } from "../lib/router";
 import { useAuth } from "../auth/AuthProvider";
 import { ActionCard } from "../components/ActionCard";
 import { GroupSelect, useGroupParam } from "../components/GroupSelect";

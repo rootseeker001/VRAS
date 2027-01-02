@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "../lib/router";
 import { CONTACT_EMAIL } from "../lib/config";
 
 const UPDATED = "5 December 2026";

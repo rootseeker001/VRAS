@@ -101,6 +101,34 @@ export function setApiOrg(id: string | null): void {
   currentOrgId = id;
 }
 
+/**
+ * Demo mode (the public /demo): every call is answered from sample data in the browser, and nothing reaches the server.
+ * It is switched on only while the demo pages are on screen.
+ */
+let demoMode = false;
+export function setDemoMode(on: boolean): void {
+  demoMode = on;
+}
+export function isDemoMode(): boolean {
+  return demoMode;
+}
+async function demoRequest<T>(method: string, path: string): Promise<T> {
+  const demo = await import("./demo");
+  const r = demo.demoHandle(method, path);
+  if (r.status >= 400) {
+    throw new ApiError(
+      r.status,
+      r.code ?? `HTTP_${r.status}`,
+      r.message ?? "Not available in the demo.",
+    );
+  }
+  return r.body as T;
+}
+async function demoDownloadRefused(): Promise<never> {
+  const demo = await import("./demo");
+  throw new ApiError(403, "DEMO_READ_ONLY", demo.DEMO_DOWNLOAD_MESSAGE);
+}
+
 /** Builds a query string, skipping empty values. */
 export function buildQuery(
   params: Record<string, string | number | undefined | null>,
@@ -137,6 +165,7 @@ async function request<T>(
   body?: unknown,
   useOrg = true,
 ): Promise<T> {
+  if (demoMode) return demoRequest<T>(method, path);
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -182,6 +211,7 @@ async function download(
   path: string,
   useOrg = true,
 ): Promise<{ blob: Blob; filename: string }> {
+  if (demoMode) return demoDownloadRefused();
   const { data } = await supabase.auth.getSession();
   const headers: Record<string, string> = {};
   if (data.session?.access_token)
@@ -226,6 +256,7 @@ async function download(
 
 /** Sends a file as the request body (the partner logo). */
 async function upload<T>(path: string, file: Blob): Promise<T> {
+  if (demoMode) return demoDownloadRefused();
   const { data } = await supabase.auth.getSession();
   const headers: Record<string, string> = {
     Accept: "application/json",
